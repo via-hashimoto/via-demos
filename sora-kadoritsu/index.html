@@ -1,0 +1,2765 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>稼働率アップ 月次ボード（サンプル）</title>
+<style>
+/* 稼働率アップ 月次ボード — 見た目
+   方向：デイサービスの「連絡帳」「施設だより」。紙の書類のように、影を使わず枠線と罫線で区切る。
+   色：墨茶（文字）・常磐緑（操作・見出し・済み）・柿色（今日・目印）・若菜（ラベル・記入欄）・罫線・用紙の白。赤は注意だけに使う。
+   書体：見出しは丸ゴシック（Mac：筑紫A丸ゴシック／ヒラギノ丸ゴ、Windows：HG丸ゴシックM-PRO）、本文はUD書体（BIZ UDPゴシック／BIZ UDゴシック）。 */
+:root{
+  color-scheme: light;
+  --ink:#3A3027;        /* 墨茶：本文 */
+  --sub:#5E5246;        /* 説明の文字（白の上で7.5:1） */
+  --green:#2F6B45;      /* 常磐緑：操作・見出し・済み */
+  --green-d:#24563A;    /* 押したとき・ボタンの縁 */
+  --green-soft:#E2EFDA; /* 済みのしるしの地 */
+  --wakana:#EAF2E2;     /* 若菜：ラベル帯・メニュー */
+  --tint:#F4F8F0;       /* 記入欄の地 */
+  --kaki:#E0812B;       /* 柿色：見出しの点・目印 */
+  --kaki-d:#9A4B10;     /* 柿色の文字 */
+  --kaki-ring:#C96A17;  /* 今日の枠・選んでいる所の枠 */
+  --kaki-soft:#FCE9D4;
+  --kaki-tint:#FEF6EC;
+  --line:#C5D0B9;       /* 罫線・枠 */
+  --line-in:#7D8C72;    /* 入力欄の枠（白の上で3.5:1） */
+  --paper:#FFFFFF;
+  --gray-soft:#F0EEE9;
+  --red:#B3261E; --red-soft:#FBE6E3; --red-line:#E3A59F;
+  --ai:#2D5FA8; --ai-soft:#E6EDF8;  /* 進行中・土曜 */
+  --round:"Tsukushi A Round Gothic","筑紫A丸ゴシック","HG丸ｺﾞｼｯｸM-PRO","HGMaruGothicMPRO","Hiragino Maru Gothic ProN","ヒラギノ丸ゴ ProN","BIZ UDPGothic","BIZ UDGothic",sans-serif;
+  --ud:"BIZ UDPGothic","BIZ UDGothic","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic",YuGothic,Meiryo,sans-serif;
+  /* 前の名前（古い記録や書き足しの style から使われても色がそろうように） */
+  --navy:var(--green); --navy2:var(--green-d); --amber-tint:var(--kaki-tint);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--ud);font-size:17px;line-height:1.75;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3,h4,p{margin:0}
+h1,h2,h3,h4{font-family:var(--round);font-weight:700;line-height:1.45}
+/* 丸ゴシックはかなを詰めて組む（筑紫A丸ゴシックはかなが小さく、そのままだと字の間があきすぎる） */
+h1,h2,h3,h4,.demo-badge,.top .today,.tab,.tile .lb,.tile .val,.btn,.seg button,.chip,.step .t,.stamp,.wkrow .d,.calhead .m,.cal .wh,.tbl th,.item .nm,.ai .t,.strcard .h,.candbtn b,.nav-title,.a4 .a4-title,.a4 .a4-fac b,.a4 th,.a4 ol b,.a4 .a4-ev b,.a4-draft{font-feature-settings:"palt" 1}
+:focus-visible{outline:3px solid var(--kaki-ring);outline-offset:2px}
+
+/* ---- 上の帯（連絡帳の表紙のように：題・見本の印・今日の日付・二重線） ---- */
+.top{background:var(--paper);border-bottom:4px solid var(--green);box-shadow:0 3px 0 var(--paper),0 5px 0 var(--green);margin-bottom:5px}
+.top-in{max-width:1320px;margin:0 auto;padding:14px 16px 12px;display:flex;gap:8px 16px;align-items:center}
+.brand{min-width:0;flex:1 1 auto}
+.title-row{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+h1{font-size:25px;color:var(--green);letter-spacing:.06em}
+.demo-badge{font-family:var(--round);font-weight:700;font-size:14px;line-height:1.5;color:var(--kaki-d);background:var(--paper);border:2px solid var(--kaki-d);box-shadow:inset 0 0 0 2px var(--paper),inset 0 0 0 3px var(--kaki-d);border-radius:3px;padding:3px 10px;white-space:nowrap}
+.lede{color:var(--sub);font-size:15.5px;margin-top:2px}
+/* 今日の日付（上の帯だけ。カレンダーの「今日」のます目も class="today" なので、.top の中に限る） */
+.top .today{font-family:var(--round);font-weight:700;font-size:15.5px;color:var(--green-d);border:2px solid var(--green);border-radius:10px;padding:4px 12px;white-space:nowrap}
+.menu-btn{display:none;align-items:center;justify-content:center;width:48px;height:48px;flex:none;border:2px solid var(--green);border-radius:12px;background:var(--paper);color:var(--green);cursor:pointer}
+.menu-btn svg,.nav-close svg{width:24px;height:24px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round}
+
+/* ---- 左：見出しのついたインデックス ---- */
+.layout{max-width:1320px;margin:0 auto;padding:0 16px;display:grid;grid-template-columns:248px minmax(0,1fr);gap:0 28px;align-items:start}
+.sidenav{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto;margin-top:20px;padding:10px;background:var(--wakana);border-radius:18px}
+.nav-top{display:none}
+.tab{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;margin:2px 0;background:transparent;border:0;border-radius:12px;color:var(--ink);font-family:var(--round);font-weight:700;font-size:16.5px;line-height:1.35;text-align:left;cursor:pointer}
+.tab:hover{background:rgba(255,255,255,.8)}
+.tab .no{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--paper);border:2px solid var(--green);color:var(--green-d);font-size:15px;flex:none}
+.tab .ic{width:30px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;color:var(--green)}
+.tab .tt{flex:1 1 auto;min-width:0}
+.tab .cnt{font-family:var(--ud);font-size:14px;font-weight:700;line-height:1;min-width:26px;height:26px;padding:0 7px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;background:var(--red);color:#fff}
+.tab .cnt:empty{display:none}
+.tab[aria-selected="true"]{background:var(--green);color:#fff}
+.tab[aria-selected="true"] .ic{color:#fff}
+.tab[aria-selected="true"] .no{background:#fff;border-color:#fff;color:var(--green-d)}
+.tab[aria-selected="true"] .cnt{background:#fff;color:var(--red)}
+.tab-sep{height:0;border-top:2px dotted #A9B79C;margin:8px 10px}
+.nav-note{margin:12px 6px 4px;padding-top:10px;border-top:2px dotted #A9B79C;font-size:15.5px;color:var(--sub);line-height:1.65}
+.scrim{position:fixed;inset:0;background:rgba(58,48,39,.45);z-index:35}
+.wrap{min-width:0;padding:20px 0 110px}
+.savewarn{background:var(--red-soft);color:var(--red);border:2px solid var(--red-line);border-radius:12px;padding:10px 14px;font-size:16px;font-weight:700;margin-bottom:12px}
+.backupnote{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;background:var(--kaki-tint);border:2px dashed var(--kaki-ring);border-radius:12px;padding:8px 10px 8px 16px;font-size:16px;margin-bottom:14px}
+
+/* ---- 画面の共通 ---- */
+.panel{display:none}
+.panel.on{display:block}
+/* 画面を切りかえたとき、読み上げのために画面そのものへフォーカスを移す（押す所ではないので枠は出さない） */
+.panel:focus,.panel:focus-visible{outline:none}
+.ph{margin:0 0 16px}
+.ph h2{font-size:28px;color:var(--green);letter-spacing:.05em}
+.lead1{display:block;color:var(--sub);font-size:16px;margin-top:2px}
+/* 囲み枠：施設だよりの枠のように。見出しの前に柿色の点、下に点線 */
+.card{background:var(--paper);border:2px solid var(--line);border-radius:18px;padding:18px 20px 20px;min-width:0}
+.card+.card,.card+.grid2,.grid2+.card,.tiles+.card,.card+.tiles{margin-top:18px}
+.card h3{position:relative;font-size:19.5px;color:var(--green-d);margin:0 0 14px;padding:0 0 10px 22px;border-bottom:2px dotted var(--line)}
+.card h3::before{content:"";position:absolute;left:2px;top:.5em;width:12px;height:12px;border-radius:50%;background:var(--kaki)}
+.card h3>*{margin-left:10px;vertical-align:.1em}
+.card h3 .muted{font-family:var(--ud);font-weight:400;vertical-align:baseline}
+.muted{color:var(--sub);font-size:16px}
+.small{font-size:16px}
+.note{color:var(--sub);font-size:16px;margin-top:10px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid2>.card+.card{margin-top:0}
+.sec-h{font-size:17.5px;color:var(--green-d);margin-bottom:8px}
+.sec-h .muted{font-family:var(--ud);font-weight:400}
+.done-t{color:var(--sub);text-decoration:line-through;text-decoration-color:#A9B79C}
+.miss{color:var(--red);font-weight:700}
+/* 小さな札：角は小さく丸める（ボタンの丸みと分ける） */
+.pill{display:inline-block;font-family:var(--ud);font-size:14px;font-weight:700;line-height:1.6;border-radius:5px;padding:1px 8px;white-space:nowrap;background:var(--paper);color:var(--green-d);border:1.5px solid var(--green)}
+.pill.red{background:var(--red-soft);color:var(--red);border-color:var(--red-soft)}
+.pill.amber{background:var(--kaki-soft);color:var(--kaki-d);border-color:var(--kaki-soft)}
+.pill.green{background:var(--green-soft);color:var(--green-d);border-color:var(--green-soft)}
+.pill.gray{background:var(--gray-soft);color:var(--sub);border-color:var(--gray-soft)}
+.pill.violet{background:var(--ai-soft);color:var(--ai);border-color:var(--ai-soft)}
+.auto{display:inline-block;font-family:var(--ud);font-size:13.5px;font-weight:700;line-height:1.55;color:var(--green-d);background:var(--paper);border:1.5px dashed var(--green);border-radius:5px;padding:0 7px;white-space:nowrap}
+.sample-tag{display:inline-block;font-size:14px;font-weight:700;line-height:1.55;color:var(--kaki-d);background:var(--kaki-soft);border-radius:5px;padding:0 7px;white-space:nowrap}
+
+/* ---- ボタン・入力（大きく。下の縁で「押せる」ことが分かるように） ---- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:8px 18px;border-radius:12px;border:2px solid var(--green);background:var(--paper);color:var(--green-d);font-family:var(--round);font-weight:700;font-size:16.5px;line-height:1.4;text-align:center;cursor:pointer;text-decoration:none;box-shadow:0 3px 0 var(--line)}
+.btn:hover{background:var(--tint)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff;box-shadow:0 3px 0 var(--green-d)}
+.btn.primary:hover{background:#2A6140}
+.btn.primary:active{box-shadow:0 1px 0 var(--green-d)}
+.btn.small{min-height:44px;padding:6px 14px;font-size:15.5px}
+.btn.ghost{border-color:transparent;background:transparent;box-shadow:none;text-decoration:underline;text-underline-offset:4px;padding-left:8px;padding-right:8px}
+.btn.ghost:hover{background:var(--tint)}
+.btn.danger{color:var(--red);border-color:var(--red-line)}
+.btn.ghost.danger{border-color:transparent}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btns+.btns{margin-top:10px}
+.linkbtn{background:none;border:0;padding:10px 3px;margin:-10px -1px;color:var(--green-d);font-weight:700;text-decoration:underline;text-underline-offset:4px;cursor:pointer;font-size:inherit;font-family:inherit;line-height:inherit}
+.fld{display:grid;gap:5px;min-width:0}
+.fld>span{font-size:15.5px;font-weight:700;color:var(--sub)}
+.fld input,.fld select,.fld textarea,.inp{width:100%;min-height:50px;padding:9px 12px;border:2px solid var(--line-in);border-radius:10px;background:var(--paper);font-family:var(--ud);font-size:17px;color:var(--ink)}
+.fld textarea,textarea.inp{min-height:100px;resize:vertical;line-height:1.7}
+.fld input:focus,.fld select:focus,.fld textarea:focus,.inp:focus{border-color:var(--green);outline:3px solid rgba(201,106,23,.5);outline-offset:1px}
+/* 記入欄：点線で囲んだ、書きこむ所 */
+.form{display:grid;gap:14px;border:2px dashed #A9B79C;background:var(--tint);border-radius:16px;padding:16px;margin-top:12px}
+.form .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;justify-content:center;width:50px;height:50px;padding:0;border:2px solid var(--line-in);border-radius:50%;background:var(--paper);font-family:var(--round);font-weight:700;font-size:18px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
+.seg{display:inline-flex;flex-wrap:wrap;border:2px solid var(--green);border-radius:14px;overflow:hidden;background:var(--paper)}
+.seg button{border:0;background:transparent;min-height:48px;padding:6px 16px;font-family:var(--round);font-weight:700;font-size:16px;color:var(--green-d);cursor:pointer}
+.seg button+button{border-left:2px solid var(--green)}
+.seg button[aria-pressed="true"]{background:var(--green);color:#fff}
+.seg button:focus-visible{outline-offset:-4px}
+.seg .c{font-family:var(--ud);font-size:14px;font-weight:700;margin-left:6px}
+
+/* ---- 数字の欄：連絡帳の「体温・血圧」の欄のように、1本の枠を区切る ---- */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));border:2px solid var(--line);border-radius:18px;overflow:hidden;background:var(--paper)}
+.tile{min-width:0;padding:0 0 14px;box-shadow:-2px 0 0 var(--line),0 -2px 0 var(--line)}
+.tile .lb{display:inline-block;background:var(--wakana);color:var(--green-d);font-family:var(--round);font-weight:700;font-size:15.5px;line-height:1.45;padding:6px 14px;border-radius:0 0 12px 0}
+.tile .val{font-family:var(--round);font-weight:700;font-size:38px;line-height:1.2;color:var(--ink);padding:8px 16px 0}
+.tile .val small{font-family:var(--ud);font-size:16px;font-weight:700;color:var(--sub);margin-left:4px}
+.tile .sub{font-size:15.5px;color:var(--sub);padding:2px 16px 0}
+.tile.hero .val{font-size:58px;line-height:1.1}
+.tile.warn{background:var(--kaki-tint)}
+.tile.warn .lb{background:var(--kaki-soft);color:var(--kaki-d)}
+.tile .seats.mini{width:auto;margin:10px 16px 0;max-width:calc(var(--n) * 17px)}
+
+/* ---- 今月やること：罫線の表。右に「確認」の印 ---- */
+.steps{list-style:none;margin:0;padding:0}
+.step{display:grid;grid-template-columns:40px minmax(0,1fr) 84px auto;gap:12px;align-items:center;padding:12px 6px 12px 2px;background:var(--paper)}
+.step+.step{border-top:2px dotted var(--line)}
+.step .n{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:2px solid var(--green);color:var(--green-d);font-family:var(--round);font-weight:700;font-size:16px}
+.step.done .n{background:var(--green);color:#fff}
+.step .t{font-family:var(--round);font-weight:700;font-size:17.5px;line-height:1.5}
+.step .s{font-size:16px;color:var(--sub);line-height:1.6;margin-top:2px}
+/* 済の印（認め印のように二重の丸。赤は注意に使うので緑） */
+.stamp{justify-self:center;display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:50%;border:2.5px solid var(--green);box-shadow:inset 0 0 0 2px var(--paper),inset 0 0 0 3.5px var(--green);color:var(--green);font-family:var(--round);font-weight:700;font-size:22px;line-height:1;transform:rotate(-8deg)}
+.todo{justify-self:center;display:inline-flex;align-items:center;justify-content:center;min-width:72px;min-height:38px;padding:2px 8px;border:2px dashed #A9B79C;border-radius:10px;font-size:15px;font-weight:700;color:var(--sub);text-align:center;line-height:1.3}
+.todo.is-todo{color:var(--kaki-d);border-color:#E3B07E}
+.todo.is-warn{color:var(--red);border:2px solid var(--red-line);background:var(--red-soft)}
+.todo.is-look{color:var(--green-d);border-style:solid;border-color:var(--line)}
+.howto{margin:0;padding-left:1.5em;display:grid;gap:6px;font-size:16.5px}
+.howto li::marker{color:var(--green-d);font-family:var(--round);font-weight:700}
+
+/* ---- ① 曜日ごとの予定：マグネットボードのように、席の丸を並べる ---- */
+.wk{display:grid}
+.wkrow{display:grid;grid-template-columns:44px 150px minmax(0,1fr) 150px;gap:14px;align-items:center;min-height:62px;padding:6px 0;border-bottom:2px dotted var(--line)}
+.wkrow:last-child{border-bottom:0}
+.wkrow .d{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;background:var(--wakana);font-family:var(--round);font-weight:700;font-size:19px;color:var(--green-d)}
+.stepper{display:inline-flex;align-items:center;border:2px solid var(--line-in);border-radius:12px;overflow:hidden;background:var(--paper);width:max-content}
+.stepper button{width:46px;height:46px;border:0;background:var(--wakana);font-family:var(--round);font-size:24px;font-weight:700;line-height:1;color:var(--green-d);cursor:pointer}
+.stepper button:active{background:#D9E8CE}
+.stepper input{width:56px;height:46px;border:0;text-align:center;font-family:var(--round);font-weight:700;font-size:21px;-moz-appearance:textfield;appearance:textfield;background:var(--paper);color:var(--ink)}
+.stepper input:focus-visible{outline:3px solid var(--kaki-ring);outline-offset:-3px}
+.stepper input::-webkit-outer-spin-button,.stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.bar{position:relative;display:block;height:26px;border-radius:13px;background:var(--wakana);overflow:hidden;cursor:default}
+.bar>i{position:absolute;left:0;top:0;bottom:0;background:var(--green);border-radius:13px}
+.bar.over>i{background:var(--red)}
+.bar.seatbar{height:auto;border-radius:0;background:none;overflow:visible}
+.seats{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;width:100%;max-width:calc(var(--n) * 28px)}
+.seats>i{display:block;aspect-ratio:1/1;border-radius:50%;border:2px solid var(--line-in);background:var(--paper)}
+.seats>i.on{background:var(--green);border-color:var(--green)}
+.seats>i.half{background:linear-gradient(90deg,var(--green) 50%,var(--paper) 50%);border-color:var(--green)}
+.seats>i.over{background:var(--red);border-color:var(--red)}
+.wkrow .v{font-size:16px;color:var(--sub);white-space:nowrap}
+.wkrow .v b{font-family:var(--round);color:var(--ink);font-size:22px}
+.wkfoot{display:flex;flex-wrap:wrap;gap:6px 20px;border-top:2px solid var(--line);padding-top:10px;margin-top:10px;font-size:16px;color:var(--sub)}
+.wkfoot b{font-family:var(--round);color:var(--ink);font-size:18px}
+
+/* ---- 月の空き：壁にかける月間予定表のように ---- */
+.calhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.calhead .m{font-family:var(--round);font-weight:700;font-size:21px;min-width:140px;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1.5px;background:var(--line);border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.cal .wh{background:var(--wakana);text-align:center;font-family:var(--round);font-size:15.5px;font-weight:700;color:var(--green-d);padding:5px 0}
+.cal .wh.sun{color:var(--red)}
+.cal .wh.sat{color:var(--ai)}
+.cell{min-height:66px;border:0;border-radius:0;background:var(--paper);padding:4px 7px;display:flex;flex-direction:column;justify-content:space-between;font-family:var(--ud);font-size:15px;line-height:1.4;text-align:left;cursor:pointer;color:var(--ink)}
+.cell .dn{font-family:var(--round);font-weight:700;font-size:15.5px}
+.cell .vv{font-weight:700;font-size:17px;color:var(--green-d)}
+.cell .vl{font-size:13.5px;margin-right:2px}
+.cell.many{background:var(--kaki-tint)}
+.cell.many .vv{color:var(--kaki-d)}
+.cell.off{background:var(--gray-soft);color:var(--sub);cursor:default}
+.cell.closed{background-color:var(--gray-soft);background-image:repeating-linear-gradient(135deg,var(--gray-soft) 0 6px,#E2DED6 6px 8px);color:var(--sub)}
+.cell.today{box-shadow:inset 0 0 0 3px var(--kaki-ring)}
+.cell.blank{cursor:default}
+button.cell:hover{background:var(--tint)}
+button.cell.many:hover{background:#FCEBD8}
+.cell:focus-visible{outline:3px solid var(--kaki-ring);outline-offset:-3px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;color:var(--sub);margin-top:10px}
+.legend .sw{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-2px;margin-right:5px;border:1.5px solid var(--line-in);background:var(--paper)}
+.legend .sw.many{background:var(--kaki-tint);border-color:#E3B07E}
+.legend .sw.closed{background:#E2DED6}
+.seatkey .sw{border-radius:50%;border-width:2px}
+.seatkey .sw.on{background:var(--green);border-color:var(--green)}
+
+/* ---- 表 ---- */
+.tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:2px solid var(--line);border-radius:12px}
+table.tbl{width:100%;border-collapse:collapse;font-size:16px;background:var(--paper)}
+.tbl th,.tbl td{padding:9px 12px;border-bottom:1.5px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+.tbl th{background:var(--wakana);color:var(--green-d);font-family:var(--round);font-size:15px;font-weight:700}
+.tbl td.num,.tbl th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td.wrap{white-space:normal;min-width:220px}
+
+/* ---- 1行の一覧 ---- */
+.list{display:grid;gap:8px}
+.item{border:2px solid var(--line);border-radius:12px;background:var(--paper)}
+.item.open{border-color:var(--green)}
+.item>.sum{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;width:100%;min-height:56px;padding:9px 14px;background:none;border:0;border-radius:10px;text-align:left;cursor:pointer;color:var(--ink);font-family:var(--ud);font-size:16.5px;line-height:1.55}
+.item>button.sum:hover{background:var(--tint)}
+.item .nm{font-family:var(--round);font-weight:700}
+.item .meta{color:var(--sub);font-size:16px}
+.item .grow{flex:1 1 auto}
+.item .chev{width:20px;height:20px;stroke:var(--green);fill:none;stroke-width:2.4;flex:none;transition:transform .15s}
+.item.open .chev{transform:rotate(90deg)}
+.item>.body{border-top:2px dotted var(--line);padding:14px;display:grid;gap:12px}
+.dots{display:inline-flex;align-items:center;gap:4px;font-size:14.5px;color:var(--sub);flex-wrap:wrap}
+.dots .dt{display:inline-flex;align-items:center;gap:3px;padding:0 7px;border-radius:5px;background:var(--gray-soft);white-space:nowrap}
+.dots .dt.on{background:var(--wakana);color:var(--green-d);font-weight:700}
+.dots .dt.drop{background:var(--red-soft);color:var(--red);font-weight:700}
+/* 項目と中身：連絡帳の「項目」の欄のように */
+.kv{display:grid;grid-template-columns:160px minmax(0,1fr);gap:6px 14px;font-size:16px;align-items:start}
+.kv dt{color:var(--green-d);font-weight:700;background:var(--wakana);border-radius:8px;padding:4px 10px}
+.kv dd{margin:0;padding:4px 0}
+.reach{display:grid;gap:8px}
+.reach li{list-style:none}
+.reach-row{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;border:2px solid var(--line);border-radius:12px;padding:8px 10px 8px 14px;background:var(--paper)}
+
+/* ---- 横の棒（紹介元） ---- */
+.hbars{display:grid;gap:8px}
+.hb{display:grid;grid-template-columns:200px minmax(0,1fr) 56px;gap:12px;align-items:center;font-size:16px}
+.hb .lb{min-width:0}
+.hb .tr{height:22px;position:relative;background:var(--tint);border-radius:11px}
+.hb .tr i{position:absolute;left:0;top:0;bottom:0;background:var(--green);border-radius:11px;min-width:6px}
+.hb .n{font-family:var(--round);font-weight:700;text-align:right}
+
+/* ---- AIの欄 ---- */
+.ai{border:2px solid var(--line);border-radius:16px;background:var(--tint);padding:16px;display:grid;gap:12px}
+.ai ol{margin:0;padding:0;list-style:none;display:grid;gap:16px}
+.ai li{display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:start}
+.ai .k{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--green);color:#fff;font-family:var(--round);font-weight:700;font-size:18px}
+.ai .t{font-family:var(--round);font-weight:700;font-size:17.5px;margin-bottom:6px}
+.ai pre{white-space:pre-wrap;background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:12px;font-family:var(--ud);font-size:15px;line-height:1.7;max-height:300px;overflow:auto;margin:8px 0 0}
+.ai details summary{cursor:pointer;color:var(--green-d);font-weight:700;font-size:16px;min-height:44px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
+.ai-done{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;border:2px solid var(--line);border-radius:14px;background:var(--tint);padding:10px 14px;font-size:16px}
+.err{background:var(--red-soft);color:var(--red);border:2px solid var(--red-line);border-radius:10px;padding:10px 12px;font-size:16px;font-weight:700}
+.warnbox{background:var(--kaki-tint);border:2px solid #EBC394;color:#6B3A0C;border-radius:10px;padding:10px 12px;font-size:16px}
+.okbox{background:#E8F2E1;border:2px solid #A9C99A;color:var(--green-d);border-radius:10px;padding:10px 12px;font-size:16px;font-weight:700}
+
+/* ---- 確かめる欄 ---- */
+.chk{display:grid;gap:12px}
+.chkitem{border:2px solid var(--line);border-radius:14px;padding:14px;background:var(--paper);display:grid;gap:10px}
+.chkitem.bad{border-color:var(--red-line);background:#FFF8F7}
+.chkitem.good{border-color:#B5CDA6}
+.flags{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.flags li{font-size:16px;font-weight:700;line-height:1.6;border-radius:8px;padding:5px 10px 5px 12px;border-left:5px solid transparent}
+.flags li.red{background:var(--red-soft);color:#9C2018;border-left-color:var(--red)}
+.flags li.amber{background:var(--kaki-soft);color:#7A3F0B;border-left-color:var(--kaki)}
+.flags li.ok{background:#E6F1E0;color:var(--green-d);border-left-color:var(--green)}
+.flags li.info{background:var(--gray-soft);color:var(--sub);font-weight:600;border-left-color:#B8AE9F}
+.evid{display:grid;gap:4px;font-size:16px;color:var(--sub);border-left:4px solid var(--wakana);padding-left:12px}
+.evid b{color:var(--green-d)}
+.tick{display:flex;align-items:flex-start;gap:10px;font-weight:700;line-height:1.55;cursor:pointer;min-height:44px;padding:8px 0}
+.tick input{width:26px;height:26px;flex:none;margin:0;accent-color:var(--green)}
+.tick.boxed{border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper)}
+.strcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.strcard{border:2px solid var(--line);border-radius:14px;padding:14px;background:var(--paper)}
+.strcard .h{font-family:var(--round);font-weight:700;font-size:17.5px;color:var(--green-d);margin-bottom:6px}
+.strcard .d{font-size:16px}
+.strcard .e{font-size:15.5px;color:var(--sub);margin-top:8px}
+/* 送付文・告知文：連絡帳の罫線の上に書いたように */
+.cover{white-space:pre-wrap;background-color:var(--paper);background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(1.9em - 1.5px),#DCE5D2 calc(1.9em - 1.5px),#DCE5D2 1.9em);background-origin:content-box;border:2px solid var(--line);border-radius:12px;padding:10px 16px 14px;font-size:16.5px;line-height:1.9}
+
+/* ---- お知らせ（A4）：白黒のFAXでもつぶれないように、太い線・塗らない・灰色の文字を使わない ---- */
+.a4box{border:2px solid var(--line);border-radius:14px;background:#E9E6DF;padding:12px;overflow:hidden}
+.a4scale{transform-origin:top left}
+.a4{position:relative;width:794px;min-height:1123px;background:#fff;color:#000;border:1px solid #B9B2A4;padding:52px 58px;font-family:var(--ud);font-size:17px;line-height:1.7}
+.a4 .a4-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 16px;padding-bottom:12px;border-bottom:4px solid #000;box-shadow:0 3px 0 #fff,0 5px 0 #000;margin-bottom:5px}
+.a4 .a4-top>div:first-child{flex:1 1 360px}
+.a4 .a4-title{font-family:var(--round);font-size:32px;font-weight:700;line-height:1.3;letter-spacing:.04em}
+.a4 .a4-ym{font-size:18px;font-weight:700;margin-top:4px}
+.a4 .a4-fac{margin-left:auto;text-align:right;font-size:16px;line-height:1.5;white-space:nowrap}
+.a4 .a4-fac b{display:block;font-family:var(--round);font-size:22px}
+.a4 .a4-lead{font-size:20px;font-weight:700;margin:22px 0 14px;line-height:1.6}
+.a4 table{width:100%;border-collapse:collapse;table-layout:fixed;margin:6px 0 8px;border:3px solid #000}
+.a4 th,.a4 td{border:2px solid #000;text-align:center;padding:8px 4px}
+.a4 th{font-family:var(--round);font-size:21px;font-weight:700;background:#fff}
+.a4 tr:first-child th{border-bottom-width:3px}
+.a4 tr th:first-child{font-size:17px;width:15%}
+.a4 td{font-family:var(--round);font-size:50px;font-weight:700;line-height:1.05;height:104px}
+.a4 td small{display:block;font-family:var(--ud);font-size:15.5px;font-weight:700;line-height:1.3;margin-top:8px}
+.a4 .a4-key{font-size:16px;line-height:1.6}
+.a4 .a4-key span{display:block}
+.a4 .a4-key .a4-marks{font-weight:700}
+.a4 h4{font-size:20px;margin:26px 0 10px;padding:3px 0 3px 12px;border-left:8px solid #000;line-height:1.4}
+.a4 ol{margin:0;padding-left:1.6em;display:grid;gap:10px;font-size:17px}
+.a4 ol b{display:block;font-family:var(--round);font-size:19px}
+.a4 .a4-ev{border:2.5px solid #000;border-radius:14px;padding:12px 18px;font-size:18px}
+.a4 .a4-ev b{font-family:var(--round);font-size:20px}
+.a4 .a4-contact{margin-top:28px;border:3px solid #000;padding:12px 18px;font-size:19px;font-weight:700}
+.a4-draft{position:absolute;top:18px;right:20px;border:3px solid var(--red);color:var(--red);background:#fff;font-family:var(--round);font-weight:700;font-size:16px;padding:2px 12px;border-radius:6px}
+
+/* ---- ⑤ 行事 ---- */
+.cand{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.candbtn{display:grid;gap:2px;text-align:left;border:2px solid var(--line-in);border-radius:14px;background:var(--paper);padding:12px 14px;cursor:pointer;min-height:72px;box-shadow:0 3px 0 var(--line);font-family:var(--ud)}
+.candbtn:hover{background:var(--tint)}
+.candbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+.candbtn b{font-family:var(--round);color:var(--green-d);font-size:17px}
+.candbtn span{font-size:15px;color:var(--sub)}
+.checklist{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.checklist li+li{border-top:1.5px dotted var(--line)}
+.progress{height:12px;border-radius:6px;background:var(--wakana);overflow:hidden;margin:6px 0 10px}
+.progress i{display:block;height:100%;background:var(--green);border-radius:6px}
+
+/* ---- グラフ ---- */
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart text{font-family:var(--ud);fill:var(--sub);font-size:13px}
+.chart .grid{stroke:#DCE3D3;stroke-width:1}
+.chart .ln{fill:none;stroke:var(--green);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.chart .tg{stroke:var(--kaki-ring);stroke-width:2;stroke-dasharray:7 5}
+.chart .dot{fill:var(--green);stroke:#fff;stroke-width:2.5}
+.chart .hit{fill:transparent;cursor:crosshair}
+.chart .xh{stroke:var(--line-in);stroke-width:1}
+.chart .lbl{fill:var(--ink);font-weight:700;font-size:14px}
+.chart .tgl{fill:var(--kaki-d);font-weight:700}
+.tip{position:fixed;z-index:60;pointer-events:none;background:var(--paper);border:2px solid var(--green);border-radius:10px;padding:8px 12px;font-size:15px;line-height:1.55;max-width:280px}
+.tip b{font-size:16px;color:var(--ink)}
+.tip .k{color:var(--sub)}
+
+/* ---- ⑥ 打ち手 ---- */
+.acts{display:grid;gap:10px}
+.actrow{display:grid;grid-template-columns:minmax(0,1fr) 140px 190px 64px;gap:10px;align-items:end}
+.actrow input{min-width:0}
+.ins{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ins li{display:flex;align-items:flex-start;gap:8px 12px;flex-wrap:wrap;border:2px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--paper);font-size:16px}
+.ins li.warn{border-color:#EBC394;background:var(--kaki-tint)}
+.ins .tx{flex:1 1 300px}
+
+/* ---- ダイアログ・知らせ ---- */
+.overlay{position:fixed;inset:0;background:rgba(58,48,39,.5);display:flex;align-items:center;justify-content:center;z-index:70;padding:16px}
+.dialog{background:var(--paper);border:3px solid var(--green);border-radius:20px;max-width:480px;width:100%;padding:22px;display:grid;gap:16px}
+.dialog p{font-size:17px;line-height:1.75;white-space:pre-wrap}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:14px;padding:12px 18px;font-size:16px;font-weight:700;line-height:1.6;z-index:80;max-width:calc(100vw - 32px)}
+
+#printRoot{display:none}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition:none!important}
+  .btn:active,.candbtn:active{transform:none}
+}
+
+/* ---- タブレット・スマホ ---- */
+@media (max-width: 960px){
+  .menu-btn{display:inline-flex}
+  .layout{grid-template-columns:minmax(0,1fr);padding:0 16px}
+  .sidenav{position:fixed;left:0;top:0;bottom:0;width:min(310px,86vw);max-height:none;margin:0;border-radius:0 20px 20px 0;border-right:3px solid var(--green);z-index:40;padding:12px 12px 20px;transform:translateX(-104%);transition:transform .2s}
+  .sidenav.open{transform:none}
+  .nav-top{display:flex;align-items:center;justify-content:space-between;padding:2px 2px 10px;border-bottom:2px dotted #A9B79C;margin-bottom:8px}
+  .nav-title{font-family:var(--round);font-weight:700;font-size:18px;color:var(--green-d)}
+  .nav-close{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border:2px solid var(--green);border-radius:12px;background:var(--paper);color:var(--green);cursor:pointer}
+  .top .today{display:none}
+  .strcards{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width: 720px){
+  .top-in{padding:10px 16px}
+  h1{font-size:19px;letter-spacing:.02em}
+  .lede{display:none}
+  .demo-badge{font-size:13px;padding:2px 8px}
+  .ph h2{font-size:23px}
+  .card{padding:14px 14px 16px;border-radius:16px}
+  .card h3{font-size:18px}
+  .grid2{grid-template-columns:minmax(0,1fr)}
+  /* 数字の欄：1列に積む（左上の項目の札はそのまま） */
+  .tiles{grid-template-columns:minmax(0,1fr)}
+  .tile{padding-bottom:12px}
+  .tile .val{font-size:32px;padding:6px 14px 0}
+  .tile.hero .val{font-size:46px}
+  .tile .sub{padding:2px 14px 0}
+  .tile .seats.mini{margin:8px 14px 0}
+  .step{grid-template-columns:36px minmax(0,1fr) auto;gap:8px 10px;padding:12px 0}
+  .step .stx{grid-column:2 / 4}
+  .step .stamp,.step .todo{grid-column:2;grid-row:2;justify-self:start}
+  .step .go{grid-column:3;grid-row:2;justify-self:end}
+  .stamp{width:50px;height:50px;font-size:20px}
+  .todo{min-width:60px}
+  .wkrow{grid-template-columns:38px auto minmax(0,1fr);gap:8px 10px;padding:10px 0}
+  .wkrow .d{width:38px;height:38px;font-size:18px}
+  .stepper button{width:44px}
+  .stepper input{width:50px}
+  .wkrow .v{font-size:14.5px}
+  .wkrow .v b{font-size:19px}
+  .wkrow .bar{grid-column:1 / -1;grid-row:2}
+  .wkrow .bar.seatbar{padding-left:0}
+  .wkrow .v{grid-row:1;grid-column:3;text-align:right}
+  .seats{gap:3px}
+  .hb{grid-template-columns:120px minmax(0,1fr) 46px}
+  .actrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-bottom:2px dotted var(--line);padding-bottom:10px}
+  .actrow .fld:first-child{grid-column:1 / 3}
+  .actrow>.btn{grid-column:1 / 3;justify-self:end}
+  .cell{min-height:56px;padding:3px 4px}
+  .cell .vl{display:none}
+  .cell .vv{font-size:15.5px}
+  .tbl.wrapcells th,.tbl.wrapcells td{white-space:normal}
+  .kv{grid-template-columns:minmax(0,1fr);gap:4px}
+  .kv dd{padding:0 0 6px 4px}
+  .a4box{padding:8px}
+}
+
+/* ---- 印刷：A4（お知らせ・月の振り返りシート） ---- */
+@media print{
+  @page{size:A4 portrait;margin:10mm}
+  body{background:#fff}
+  body.printing>*:not(#printRoot){display:none!important}
+  body.printing #printRoot{display:block!important}
+  #printRoot .a4{width:auto;min-height:0;border:0;padding:4mm 6mm}
+  #printRoot .rep{font-size:13px}
+  .chart text{fill:#333}
+}
+/* 月の振り返りシート（白黒で印刷しても読める） */
+.rep{background:#fff;color:#000;font-family:var(--ud);font-size:13.5px;line-height:1.6}
+.rep h2{font-size:22px;padding-bottom:6px;margin-bottom:14px;border-bottom:4px solid #000;box-shadow:0 3px 0 #fff,0 5px 0 #000}
+.rep h3{font-size:15.5px;margin:14px 0 6px;border-left:6px solid #000;padding-left:8px}
+.rep table{width:100%;border-collapse:collapse}
+.rep th,.rep td{border:1px solid #000;padding:4px 7px;text-align:left}
+.rep th{font-weight:700}
+.rep td.num{text-align:right}
+.rep ul{margin:0;padding-left:1.3em}
+.rep .rep-foot{margin-top:12px;font-size:12.5px;color:#000}
+.rep .chart .grid{stroke:#bbb}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <button type="button" class="menu-btn" id="menuBtn" aria-controls="sidenav" aria-expanded="false" aria-label="メニューを開く"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="brand">
+      <div class="title-row"><h1>稼働率アップ 月次ボード</h1><span class="demo-badge">サンプル（架空のデータ）</span></div>
+      <p class="lede">定員18名の地域密着型デイサービス向け・管理者さんと月1回の振り返りで使う</p>
+    </div>
+    <span class="today" id="todayChip"></span>
+  </div>
+</header>
+<div class="layout">
+  <nav class="sidenav" id="sidenav" aria-label="画面の切り替え">
+    <div class="nav-top"><span class="nav-title">メニュー</span><button type="button" class="nav-close" id="navClose" aria-label="メニューを閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div id="tabs" role="tablist" aria-orientation="vertical"></div>
+    <p class="nav-note">事業所・ケアマネさん・数字はすべて架空です。利用者さんのお名前は扱いません（人数だけ）。</p>
+  </nav>
+  <div class="scrim" id="scrim" hidden></div>
+  <main class="wrap" id="main">
+    <div id="saveWarn" class="savewarn" hidden>この環境では記録を保存できません（画面を閉じると消えます）。試すことはそのまま続けられます。</div>
+    <div id="backupNote" class="backupnote" role="status" hidden></div>
+    <section class="panel" id="panel-home" role="tabpanel" tabindex="-1"></section>
+    <section class="panel" id="panel-kuuki" role="tabpanel" tabindex="-1"></section>
+    <section class="panel" id="panel-shokai" role="tabpanel" tabindex="-1"></section>
+    <section class="panel" id="panel-tsuyomi" role="tabpanel" tabindex="-1"></section>
+    <section class="panel" id="panel-oshirase" role="tabpanel" tabindex="-1"></section>
+    <section class="panel" id="panel-gyoji" role="tabpanel" tabindex="-1"></section>
+    <section class="panel" id="panel-review" role="tabpanel" tabindex="-1"></section>
+    <section class="panel" id="panel-settings" role="tabpanel" tabindex="-1"></section>
+  </main>
+</div>
+<div id="overlay" class="overlay" hidden>
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlgMsg">
+    <p id="dlgMsg"></p>
+    <div class="btns"><button type="button" class="btn primary" id="dlgOk">はい</button><button type="button" class="btn" id="dlgCancel">やめる</button></div>
+  </div>
+</div>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="printRoot" aria-hidden="true"></div>
+<script>
+/* 稼働率アップ 月次ボード — 計算のまとまり（画面を持たない。Node のテストでも同じものを使う）
+   ・利用者さんのお名前は扱わない。扱うのは「人数」「事業所」「日付」だけ
+   ・AIの部分は「指示文をコピー → AIに貼る → 返答を貼り戻す」。返答は必ず決まりで照らし合わせてから人が確かめる */
+(function (root) {
+  'use strict';
+
+  // ---- 決まった言葉 ----------------------------------------------------------
+  const WD = ['日', '月', '火', '水', '木', '金', '土'];
+  const STAGES = [
+    {k: 'inq', label: '問い合わせ'},
+    {k: 'visit', label: '見学'},
+    {k: 'trial', label: '体験'},
+    {k: 'start', label: '利用開始'},
+  ];
+  const KINDS = ['居宅介護支援事業所', '地域包括支援センター', '病院（地域連携室など）', 'その他'];
+  const KIND_SHORT = {'居宅介護支援事業所': '居宅', '地域包括支援センター': '包括', '病院（地域連携室など）': '病院', 'その他': 'その他'};
+  const HOWS = ['FAX', '持参', '実績を届けるときに一緒に', 'メール', '電話', '運営推進会議で', '会議・研修で'];
+  const WHATS = ['空き状況', '行事のご案内', 'お礼', 'デイの様子', 'その他'];
+  const REASONS = ['曜日・時間が合わない', '送迎の範囲・時間', 'ご本人・ご家族の希望', '他の事業所に決まった', '入院・入所・体調', 'その他'];
+  const MEMO_KINDS = ['スタッフの声', '利用者さんの様子', 'ご家族の声', 'ケアマネさんの声'];
+  const DIRECT = 'direct'; // 紹介元なし（ご家族からの直接など）
+  const DIRECT_NAME = 'ご家族などから直接';
+  const WINDOW_DAYS = 182; // 「直近6か月」
+
+  // 行事の候補（仮）。季節の行事の一般的な例。御社の行事に合わせて差し替える
+  const EVENT_CANDIDATES = {
+    1: [['新年会', 'ご家族を招きやすい', true], ['書き初め', '作品を飾れる', false], ['初詣に見立てたお参り（館内）', '季節を感じる', false]],
+    2: [['節分の豆まき', '季節を感じる', false], ['梅の作品づくり', '作品を飾れる', false], ['ミニ音楽会', 'ご家族を招きやすい', true]],
+    3: [['ひな祭り', '季節を感じる', false], ['春の作品展', 'ご家族・ケアマネさんを招きやすい', true], ['お彼岸のおやつづくり', 'みんなで作る', false]],
+    4: [['お花見', '外に出る・季節を感じる', false], ['春のミニ運動会（室内）', 'からだを動かす', false], ['ミニ音楽会', 'ご家族を招きやすい', true]],
+    5: [['端午の節句', '季節を感じる', false], ['母の日の手紙', 'ご家族に届く', false], ['新緑の散歩', '外に出る', false]],
+    6: [['あじさいの作品づくり', '作品を飾れる', false], ['父の日の手紙', 'ご家族に届く', false], ['梅雨のミニ縁日', 'ご家族を招きやすい', true]],
+    7: [['七夕の短冊', '季節を感じる', false], ['夏祭り・縁日', 'ご家族・ケアマネさんを招きやすい', true], ['うちわ作り', '作品を飾れる', false]],
+    8: [['夏祭り・縁日', 'ご家族・ケアマネさんを招きやすい', true], ['すいか割り', 'みんなで参加', false], ['夏の思い出の写真展', '作品を飾れる', false]],
+    9: [['敬老会', 'ご家族を招きやすい', true], ['お月見', '季節を感じる', false], ['秋の散歩', '外に出る', false]],
+    10: [['秋の運動会（室内）', 'からだを動かす', false], ['ハロウィン', 'みんなで参加', false], ['秋の作品展', 'ご家族・ケアマネさんを招きやすい', true]],
+    11: [['秋の作品展', 'ご家族・ケアマネさんを招きやすい', true], ['紅葉の散歩', '外に出る', false], ['収穫祭のおやつづくり', 'みんなで作る', false]],
+    12: [['クリスマス会', 'ご家族・ケアマネさんを招きやすい', true], ['ゆず湯', '季節を感じる', false], ['年忘れ会', 'みんなで参加', false]],
+  };
+  const CHECKLIST = [
+    '日にちを決める（空きの多い曜日も考える）',
+    'まとめ役と係を決める（スタッフで分担）',
+    '必要なもの・費用を書き出す',
+    '安全を確かめる（転倒・誤嚥・アレルギー。食べ物を出すときは食事の形も）',
+    '写真の扱いを確かめる（顔が写る写真は同意のある方だけ）',
+    'ご家族への案内（連絡帳・掲示）',
+    'ケアマネさんへの案内（見学・体験を受け付けるとき）',
+    '当日の流れ（時間割）を作る',
+    '終わったら振り返る（参加人数・見学につながったか・次に直すこと）',
+  ];
+
+  // ---- 日付 ------------------------------------------------------------------
+  const pad = n => String(n).padStart(2, '0');
+  const sod = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  function parse(s) {
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(s == null ? '' : s).trim());
+    if (!m) return null;
+    const d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] ? d : null;
+  }
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const dayNum = d => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  const diffDays = (a, b) => dayNum(a) - dayNum(b);
+  const ymOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+  function ymAdd(ym, n) { const [y, m] = ym.split('-').map(Number); return ymOf(new Date(y, m - 1 + n, 1)); }
+  function ymLabel(ym) { const [y, m] = ym.split('-').map(Number); return `${y}年${m}月`; }
+  const ymShort = ym => `${Number(ym.split('-')[1])}月`;
+  function md(s) { const d = parse(s); return d ? `${d.getMonth() + 1}/${d.getDate()}` : ''; }
+  function mdw(s) { const d = parse(s); return d ? `${d.getMonth() + 1}/${d.getDate()}（${WD[d.getDay()]}）` : ''; }
+  function jdw(s) { const d = parse(s); return d ? `${d.getMonth() + 1}月${d.getDate()}日（${WD[d.getDay()]}）` : ''; }
+  function ymdJ(s) { const d = parse(s); return d ? `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日（${WD[d.getDay()]}）` : ''; }
+  function monthDays(ym) {
+    const [y, m] = ym.split('-').map(Number);
+    const n = new Date(y, m, 0).getDate();
+    const out = [];
+    for (let i = 1; i <= n; i++) out.push(new Date(y, m - 1, i));
+    return out;
+  }
+
+  // ---- 小さな道具 ------------------------------------------------------------
+  const toNum = v => { const n = Number(String(v == null ? '' : v).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/,/g, '').trim()); return Number.isFinite(n) ? n : NaN; };
+  const clampInt = (v, lo, hi) => { const n = Math.round(toNum(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo; };
+  const isBlank = v => v == null || String(v).trim() === '';
+  const pct = x => (x == null || !Number.isFinite(x) ? '—' : `${Math.round(x * 100)}%`);
+  const fix1 = x => (x == null || !Number.isFinite(x) ? '—' : (Math.round(x * 10) / 10).toFixed(1));
+  const len = s => [...String(s || '')].length;
+  const zen2han = s => String(s || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/／/g, '/');
+  let seq = 0;
+  const uid = p => `${p}${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+  // ---- 最初の状態（サンプル・架空）------------------------------------------
+  function defaultSettings(today) {
+    const T = sod(today);
+    // 年末年始の休み（サンプル）。今日より後の年末年始
+    const y = T.getMonth() === 11 && T.getDate() > 30 ? T.getFullYear() + 1 : T.getFullYear();
+    return {
+      facility: 'デイサービス（サンプル）',
+      contact: '［電話・FAX：事業所の番号を入れる］',
+      capacity: 18,
+      open: [false, true, true, true, true, true, true],
+      planned: [0, 16, 6, 10, 5, 8, 6],
+      closed: [`${y}-12-30`, `${y}-12-31`, `${y + 1}-01-01`, `${y + 1}-01-02`, `${y + 1}-01-03`],
+      target: 11,
+      horizon: 6,
+      perWeek: 2,
+      staleDays: 45,
+      markOk: 3,
+      noticeMode: 'mark',
+    };
+  }
+
+  function suggestEventDate(st, ym) {
+    // その月で空きがいちばん多い曜日の、第3週あたりの営業日
+    const w = weekStats(st);
+    const order = [...w.rows].sort((a, b) => b.vacant - a.vacant || a.w - b.w);
+    const days = monthStats(st, ym).days.filter(x => x.open);
+    for (const r of order) {
+      const hit = days.filter(x => x.w === r.w);
+      const mid = hit.find(x => x.d.getDate() >= 15) || hit[hit.length - 1];
+      if (mid) return mid.date;
+    }
+    return days[0] ? days[0].date : `${ym}-15`;
+  }
+
+  function newEvent(st, ym, cand) {
+    const date = suggestEventDate(st, ym);
+    return {
+      id: uid('e'), name: cand ? cand[0] : '', aim: cand ? cand[1] : '', invite: cand ? !!cand[2] : false,
+      date, purpose: '', lead: '', checklist: CHECKLIST.map(t => ({t, done: false})),
+      announce: null, review: null,
+    };
+  }
+
+  function defaultState(today) {
+    const T = sod(today);
+    const off = n => ymd(addDays(T, n));
+    const settings = defaultSettings(T);
+    const offices = [
+      {id: 'o1', name: 'A居宅介護支援事業所', kind: KINDS[0], cms: '田中さん・小林さん', memo: ''},
+      {id: 'o2', name: 'B居宅介護支援事業所', kind: KINDS[0], cms: '佐藤さん', memo: ''},
+      {id: 'o3', name: 'C居宅介護支援事業所', kind: KINDS[0], cms: '鈴木さん', memo: ''},
+      {id: 'o4', name: 'D地域包括支援センター', kind: KINDS[1], cms: '高橋さん', memo: ''},
+      {id: 'o5', name: 'E病院 地域連携室', kind: KINDS[2], cms: '伊藤さん', memo: '退院に合わせた相談が来る'},
+      {id: 'o6', name: 'F居宅介護支援事業所', kind: KINDS[0], cms: '', memo: ''},
+      {id: 'o7', name: 'G居宅介護支援事業所', kind: KINDS[0], cms: '', memo: ''},
+      {id: 'o8', name: 'H居宅介護支援事業所', kind: KINDS[0], cms: '', memo: ''},
+      {id: 'o9', name: 'I居宅介護支援事業所', kind: KINDS[0], cms: '渡辺さん', memo: ''},
+    ];
+    // 相談（お名前は入れない）。[紹介元, 受付（今日から何日前）, 見学, 体験, 利用開始, 見送り（受付から何日後）, 理由, 希望曜日, 担当ケアマネ, メモ]
+    const raw = [
+      ['o1', -170, 5, 12, 20, null, '', [1, 3], '田中さん', '入浴の希望あり'],
+      ['o2', -160, 6, null, null, 8, 'ご本人・ご家族の希望', [1], '佐藤さん', '見学のあと、もう少し考えたいとのこと'],
+      ['o1', -150, 4, 10, 18, null, '', [5], '小林さん', ''],
+      ['o9', -140, 7, null, 16, null, '', [1, 4], '渡辺さん', ''],
+      ['o3', -128, null, null, null, 3, '曜日・時間が合わない', [1], '鈴木さん', '月曜の希望。月曜は空きが少なかった'],
+      ['o2', -115, 5, 12, null, 15, '他の事業所に決まった', [3], '佐藤さん', ''],
+      ['o1', -100, 6, 11, 20, null, '', [2, 5], '田中さん', ''],
+      ['o5', -90, 8, null, 15, null, '', [1, 3, 5], '伊藤さん', '退院に合わせての相談'],
+      ['o2', -76, null, null, null, 2, '送迎の範囲・時間', [4], '佐藤さん', ''],
+      ['o4', -66, 6, 13, null, 16, '入院・入所・体調', [2], '高橋さん', ''],
+      ['o1', -52, 5, 12, 19, null, '', [3, 5], '小林さん', ''],
+      ['o2', -40, 6, null, null, 9, '曜日・時間が合わない', [1, 3], '佐藤さん', '月・水の希望。月曜は空きが少ない'],
+      ['o3', -30, 7, 14, null, null, '', [2, 4], '鈴木さん', ''],
+      ['o1', -16, 6, null, null, null, '', [1], '田中さん', ''],
+      ['o2', -5, null, null, null, null, '', [1], '佐藤さん', ''],
+    ];
+    const cases = raw.map((r, i) => {
+      const inq = r[1];
+      const d = {inq: off(inq), visit: r[2] == null ? '' : off(inq + r[2]), trial: r[3] == null ? '' : off(inq + r[3]), start: r[4] == null ? '' : off(inq + r[4])};
+      return {id: `c${i + 1}`, officeId: r[0], cm: r[8], want: r[7], d, drop: r[5] == null ? null : {date: off(inq + r[5]), reason: r[6]}, memo: r[9]};
+    });
+    const contacts = [
+      ['o1', -12, 'FAX', '空き状況'], ['o1', -45, '持参', '空き状況'], ['o1', -80, 'FAX', '空き状況'],
+      ['o2', -20, '実績を届けるときに一緒に', '空き状況'], ['o2', -60, 'FAX', '空き状況'],
+      ['o3', -70, 'FAX', '空き状況'], ['o4', -95, '会議・研修で', 'デイの様子'], ['o5', -50, 'FAX', 'お礼'],
+      ['o6', -120, 'FAX', '空き状況'], ['o9', -30, '持参', '行事のご案内'],
+    ].map((r, i) => ({id: `t${i + 1}`, officeId: r[0], date: off(r[1]), how: r[2], what: r[3], memo: ''}));
+    const memos = [
+      ['利用者さんの様子', 'お風呂は一人ずつ。「ゆっくり話しながら入れるのがいい」と話す方が多い'],
+      ['スタッフの声', 'スタッフが長く続いているので、利用者さんが毎回、顔なじみの職員に会える'],
+      ['利用者さんの様子', '少人数なので、その日の体調や気分で、午後の過ごし方（散歩・手作業・休む）を選べている'],
+      ['ご家族の声', '連絡帳の様子の報告がくわしくて、家での声かけの参考になる'],
+      ['ケアマネさんの声', '曜日の変更の相談にも、できる範囲で調整してくれて助かる'],
+      ['スタッフの声', 'スタッフ同士の声かけが多く、新しく来た方も早くなじんでいる'],
+      ['ご家族の声', '送迎のときに少し話せるので、家での様子を伝えやすい'],
+      ['利用者さんの様子', '行事の作品を家に持ち帰り、ご家族に見せるのを楽しみにしている'],
+    ].map((r, i) => ({id: `m${i + 1}`, kind: r[0], text: r[1]}));
+
+    const st = {v: 1, sample: true, settings, offices, cases, contacts, memos, strengths: {items: [], confirmedAt: '', withStaff: false}, notices: {}, events: [], monthly: {}, ai: {}};
+
+    // 月の記録（サンプル）：4か月前〜2か月前は入力済み。先月はこれから入れる
+    const cur = ymOf(T);
+    const avgs = [8.3, 8.6, 8.4, 8.7], ends = [1, 0, 2, 1];
+    for (let i = 0; i < 4; i++) {
+      const ym = ymAdd(cur, -5 + i);
+      const opDays = monthStats(st, ym).openDays;
+      st.monthly[ym] = {opDays, total: Math.round(avgs[i] * opDays), ends: ends[i], actions: [], reviewedAt: `${ymAdd(ym, 1)}-05`};
+    }
+    st.monthly[ymAdd(cur, -3)].actions = [
+      {t: '月曜を希望された方に、火・木の過ごし方も伝えてみる', who: '相談員', due: '', done: true},
+    ];
+    st.monthly[ymAdd(cur, -2)].actions = [
+      {t: '紹介の多いA・B以外の事業所にも、空き状況を届ける', who: '管理者', due: '', done: false},
+      {t: '行事の写真を、ご家族向けの便りに使ってよいか確かめる', who: '相談員', due: '', done: true},
+    ];
+
+    // 行事：先月に開いたもの（振り返り済み）と、来月の予定（準備中）
+    const pm = ymAdd(cur, -1), nm = ymAdd(cur, 1);
+    const pc = EVENT_CANDIDATES[Number(pm.split('-')[1])][0];
+    const past = newEvent(st, pm, pc);
+    past.purpose = '利用者さん同士で声をかけ合い、楽しく体を動かす';
+    past.lead = 'Aさん（介護職）';
+    past.checklist.forEach(c => { c.done = true; });
+    past.review = {attend: 9, visits: 0, good: '利用者さん同士で声をかけ合う場面が多かった', next: 'ご家族・ケアマネさんにも見に来てもらえるよう、2週間前に案内する', at: past.date};
+    const nc = EVENT_CANDIDATES[Number(nm.split('-')[1])].find(c => c[2]) || EVENT_CANDIDATES[Number(nm.split('-')[1])][0];
+    const next = newEvent(st, nm, nc);
+    next.purpose = 'ご家族・ケアマネさんにも来ていただき、デイの雰囲気を知ってもらう';
+    next.lead = 'Bさん（介護職）';
+    next.checklist[0].done = true; next.checklist[1].done = true;
+    st.events = [past, next];
+    return st;
+  }
+
+  // 空の状態（サンプルを消して始める）。事業所の名前・定員・営業する曜日などの設定は引き継ぐ
+  function emptyState(today, keep) {
+    const base = defaultSettings(today);
+    const s = Object.assign({}, base, keep || {});
+    s.open = [...(s.open || base.open)];
+    s.closed = [...(s.closed || [])];
+    s.planned = [0, 0, 0, 0, 0, 0, 0];
+    if (s.facility === base.facility) s.facility = '';
+    if (s.contact === base.contact) s.contact = '';
+    return {v: 1, sample: false, settings: s, offices: [], cases: [], contacts: [], memos: [], strengths: {items: [], confirmedAt: '', withStaff: false}, notices: {}, events: [], monthly: {}, ai: {}};
+  }
+
+  // ---- 今の空き ----------------------------------------------------------------
+  function weekStats(st) {
+    const s = st.settings, cap = clampInt(s.capacity, 1, 999);
+    const rows = [];
+    for (let w = 0; w < 7; w++) {
+      if (!s.open[w]) continue;
+      const p = clampInt(s.planned[w], 0, 999);
+      rows.push({w, label: WD[w], planned: p, cap, vacant: Math.max(0, cap - p), over: Math.max(0, p - cap), rate: p / cap});
+    }
+    const openDays = rows.length;
+    const sumP = rows.reduce((a, r) => a + r.planned, 0);
+    const avg = openDays ? sumP / openDays : 0;
+    return {rows, openDays, sumP, avg, cap, rate: avg / cap, weekSlots: cap * openDays, weekVacant: rows.reduce((a, r) => a + r.vacant, 0)};
+  }
+
+  function monthStats(st, ym) {
+    const s = st.settings, cap = clampInt(s.capacity, 1, 999);
+    const closed = new Set(s.closed || []);
+    const days = monthDays(ym).map(d => {
+      const k = ymd(d), w = d.getDay();
+      const isOpenWd = !!s.open[w];
+      const open = isOpenWd && !closed.has(k);
+      const planned = open ? clampInt(s.planned[w], 0, 999) : 0;
+      return {date: k, d, w, open, closedDay: isOpenWd && closed.has(k), planned, vacant: open ? Math.max(0, cap - planned) : 0};
+    });
+    const openDays = days.filter(x => x.open).length;
+    const slots = openDays * cap;
+    const planned = days.reduce((a, x) => a + x.planned, 0);
+    const vacant = days.reduce((a, x) => a + x.vacant, 0);
+    return {ym, cap, days, openDays, slots, planned, vacant, rate: slots ? planned / slots : 0};
+  }
+
+  function markOf(st, vacant) {
+    const ok = clampInt(st.settings.markOk, 1, 99);
+    if (vacant <= 0) return '×';
+    return vacant >= ok ? '○' : '△';
+  }
+  const MARK_WORD = {'○': '空きあり', '△': '少しあり', '×': '空きなし'};
+
+  // ---- 月の数字 ----------------------------------------------------------------
+  function monthCounts(st, ym) {
+    const inMonth = s => !!s && String(s).slice(0, 7) === ym;
+    const c = {inq: 0, visit: 0, trial: 0, start: 0, drop: 0};
+    for (const x of st.cases) {
+      for (const g of STAGES) if (inMonth(x.d[g.k])) c[g.k]++;
+      if (x.drop && inMonth(x.drop.date)) c.drop++;
+    }
+    const cs = st.contacts.filter(x => inMonth(x.date));
+    c.contacts = cs.length;
+    c.contactOffices = new Set(cs.map(x => x.officeId)).size;
+    c.events = st.events.filter(e => inMonth(e.date)).length;
+    return c;
+  }
+
+  function monthRow(st, ym) {
+    const rec = st.monthly[ym] || {};
+    const opDays = !isBlank(rec.opDays) && Number.isFinite(toNum(rec.opDays)) ? toNum(rec.opDays) : monthStats(st, ym).openDays;
+    const total = isBlank(rec.total) || !Number.isFinite(toNum(rec.total)) ? null : toNum(rec.total);
+    const ends = isBlank(rec.ends) || !Number.isFinite(toNum(rec.ends)) ? null : toNum(rec.ends);
+    const cap = clampInt(st.settings.capacity, 1, 999);
+    const avg = total != null && opDays > 0 ? total / opDays : null;
+    const rate = avg != null ? avg / cap : null;
+    return Object.assign({ym, opDays, total, ends, avg, rate, actions: rec.actions || [], reviewedAt: rec.reviewedAt || '', note: rec.note || ''}, monthCounts(st, ym));
+  }
+
+  function monthList(st, today, n = 6) {
+    const cur = ymOf(today);
+    const out = [];
+    for (let i = n; i >= 1; i--) out.push(ymAdd(cur, -i));
+    out.push(cur);
+    return out;
+  }
+
+  // ---- 相談の流れ ------------------------------------------------------------
+  function stageOf(c) {
+    if (c.drop) return 'drop';
+    if (c.d.start) return 'start';
+    if (c.d.trial) return 'trial';
+    if (c.d.visit) return 'visit';
+    return 'inq';
+  }
+  const STAGE_LABEL = {inq: '問い合わせ', visit: '見学', trial: '体験', start: '利用開始', drop: '見送り'};
+
+  function inWindow(today, days = WINDOW_DAYS) {
+    const T = sod(today), from = addDays(T, -days);
+    return s => { const d = parse(s); return !!d && d >= from && d <= T; };
+  }
+
+  function funnel(st, today) {
+    const win = inWindow(today);
+    const cs = st.cases.filter(x => win(x.d.inq));
+    const inq = cs.length, visited = cs.filter(x => x.d.visit).length;
+    const vs = st.cases.filter(x => win(x.d.visit));
+    const visitN = vs.length, started = vs.filter(x => x.d.start).length;
+    return {inq, visited, visitN, started, inqToVisit: inq ? visited / inq : null, visitToStart: visitN ? started / visitN : null};
+  }
+
+  function pace(st, today, n = 3) {
+    const cur = ymOf(today), months = [];
+    for (let i = n; i >= 1; i--) months.push(ymAdd(cur, -i));
+    const t = {inq: 0, visit: 0, start: 0};
+    for (const m of months) { const c = monthCounts(st, m); t.inq += c.inq; t.visit += c.visit; t.start += c.start; }
+    return {months, inq: t.inq / n, visit: t.visit / n, start: t.start / n, totals: t};
+  }
+
+  function churn(st, today, n = 6) {
+    const cur = ymOf(today), vals = [];
+    for (let i = n; i >= 1; i--) { const r = monthRow(st, ymAdd(cur, -i)); if (r.ends != null) vals.push(r.ends); }
+    return {n: vals.length, avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null};
+  }
+
+  // 目標から逆算：1日平均を target に上げるには、毎月 何人の利用開始・何件の見学・何件の問い合わせが要るか
+  function backcast(st, today) {
+    const s = st.settings, w = weekStats(st), f = funnel(st, today), p = pace(st, today), ch = churn(st, today);
+    const target = Math.max(0, toNum(s.target) || 0);
+    const M = clampInt(s.horizon, 1, 36);
+    const perWeek = Math.max(1, Math.min(7, toNum(s.perWeek) || 2));
+    const gap = Math.max(0, target - w.avg);
+    const perUser = w.openDays ? perWeek / w.openDays : 0; // 新しい方1人で、1日平均が何人ぶん増えるか
+    const netUsers = perUser ? gap / perUser : null;
+    const churnM = ch.avg == null ? 0 : ch.avg;
+    const startsTotal = netUsers == null ? null : netUsers + churnM * M;
+    const startsPerMonth = startsTotal == null ? null : startsTotal / M;
+    const visitsPerMonth = startsPerMonth != null && f.visitToStart ? startsPerMonth / f.visitToStart : null;
+    const inqPerMonth = visitsPerMonth != null && f.inqToVisit ? visitsPerMonth / f.inqToVisit : null;
+    return {target, M, perWeek, gap, perUser, netUsers, churn: ch, churnM, startsTotal, startsPerMonth, visitsPerMonth, inqPerMonth, funnel: f, pace: p, week: w, targetRate: target / w.cap, over: target > w.cap};
+  }
+
+  // ---- 紹介元 ------------------------------------------------------------------
+  const byDateDesc = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+
+  function officeName(st, id) {
+    if (id === DIRECT) return DIRECT_NAME;
+    const o = st.offices.find(x => x.id === id);
+    return o ? o.name : '（消した事業所）';
+  }
+
+  function officeStats(st, today) {
+    const T = sod(today), win = inWindow(T), stale = clampInt(st.settings.staleDays, 1, 999);
+    return st.offices.map(o => {
+      const cs = st.contacts.filter(c => c.officeId === o.id).sort(byDateDesc);
+      const last = cs[0] ? cs[0].date : null;
+      const since = last ? diffDays(T, parse(last)) : null;
+      const mine = st.cases.filter(c => c.officeId === o.id);
+      const refs = mine.filter(c => win(c.d.inq));
+      const status = !last ? 'never' : since > stale ? 'stale' : 'ok';
+      let rank;
+      if (status !== 'ok' && mine.length) rank = 0; // 紹介をいただいたことがあるのに、しばらく届けていない
+      else if (status === 'never') rank = 1;
+      else if (status === 'stale') rank = 2;
+      else rank = 3;
+      let why = '';
+      if (status === 'stale') why = mine.length ? `紹介をいただいたことがあるのに、${since}日届けていない` : `${since}日届けていない`;
+      else if (status === 'never') why = mine.length ? '紹介をいただいたことがあるのに、まだ届けていない' : 'まだ一度も届けていない';
+      return {o, last, since, refs: refs.length, refsAll: mine.length, starts: refs.filter(c => c.d.start).length, status, rank, why, contacts: cs.length};
+    });
+  }
+
+  function nextToReach(st, today) {
+    return officeStats(st, today).filter(x => x.status !== 'ok')
+      .sort((a, b) => a.rank - b.rank || (b.since == null ? 1e9 : b.since) - (a.since == null ? 1e9 : a.since) || b.refsAll - a.refsAll);
+  }
+
+  function refsByOffice(st, today) {
+    const win = inWindow(today), map = new Map();
+    for (const c of st.cases) if (win(c.d.inq)) map.set(c.officeId, (map.get(c.officeId) || 0) + 1);
+    const rows = [...map.entries()].map(([id, n]) => ({id, name: officeName(st, id), n})).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'ja'));
+    return {rows, total: rows.reduce((a, r) => a + r.n, 0)};
+  }
+
+  function wantDays(st, today) {
+    const win = inWindow(today), cnt = [0, 0, 0, 0, 0, 0, 0];
+    for (const c of st.cases) if (win(c.d.inq)) for (const w of c.want || []) cnt[w]++;
+    return cnt;
+  }
+
+  function topReasons(st, today) {
+    const win = inWindow(today), map = new Map();
+    for (const c of st.cases) if (c.drop && win(c.drop.date)) map.set(c.drop.reason || 'その他', (map.get(c.drop.reason || 'その他') || 0) + 1);
+    return [...map.entries()].map(([r, n]) => ({r, n})).sort((a, b) => b.n - a.n);
+  }
+
+  // ---- 数字から見えること（決まりで出す。AIではない）-------------------------
+  function shortName(name) { return String(name).replace(/居宅介護支援事業所$/, '居宅').replace(/地域包括支援センター$/, '包括'); }
+
+  function insights(st, today, ym) {
+    const out = [];
+    const w = weekStats(st), b = backcast(st, today), os = officeStats(st, today);
+    const row = monthRow(st, ym), prev = monthRow(st, ymAdd(ym, -1));
+    if (row.rate != null) {
+      let t = `${ymShort(ym)}の稼働率は${pct(row.rate)}（1日平均${fix1(row.avg)}人）`;
+      if (prev.rate != null) { const d = Math.round(row.rate * 100) - Math.round(prev.rate * 100); t += `。${ymShort(prev.ym)}より${d > 0 ? '＋' : d < 0 ? '−' : '±'}${Math.abs(d)}ポイント`; }
+      out.push({k: 'rate', text: t, tab: 'review'});
+    } else {
+      out.push({k: 'rate', text: `${ymShort(ym)}の延べ利用者数がまだです（入れると稼働率が出ます）`, tab: 'review', warn: true});
+    }
+    const want = wantDays(st, today);
+    const top = [...w.rows].filter(r => r.vacant > 0).sort((a, b) => b.vacant - a.vacant || a.w - b.w).slice(0, 2);
+    const wantTop = w.rows.map(r => ({r, n: want[r.w]})).sort((a, b) => b.n - a.n)[0];
+    if (top.length) {
+      let t = `空きが多いのは${top.map(r => `${r.label}曜（空き${r.vacant}）`).join('・')}`;
+      if (wantTop && wantTop.n > 0 && wantTop.r.vacant <= 2) t += `。希望が多い${wantTop.r.label}曜は空き${wantTop.r.vacant}`;
+      out.push({k: 'days', text: t, tab: 'kuuki', action: `空きの多い${top.map(r => r.label).join('・')}曜に、見学・体験を受けやすい日をつくる（行事の日など）`});
+    }
+    const stale = os.filter(x => x.status !== 'ok');
+    if (stale.length) {
+      const withRef = stale.filter(x => x.refsAll);
+      const pick = nextToReach(st, today).slice(0, 3).map(x => shortName(x.o.name));
+      out.push({k: 'reach', text: `しばらく届けていない事業所が${stale.length}か所（うち紹介をいただいたことがある所${withRef.length}か所）`, tab: 'shokai', action: `しばらく届けていない${pick.join('・')}に、空き状況のお知らせを届ける`});
+    }
+    const rb = refsByOffice(st, today);
+    if (rb.total >= 4) {
+      const top2 = rb.rows.slice(0, 2), sum2 = top2.reduce((a, r) => a + r.n, 0);
+      if (sum2 / rb.total >= 0.5) {
+        const none = os.filter(x => !x.refsAll).slice(0, 3).map(x => shortName(x.o.name));
+        out.push({k: 'bias', text: `直近6か月の紹介${rb.total}件のうち${sum2}件が${top2.map(r => shortName(r.name)).join('と')}から`, tab: 'shokai', action: none.length ? `紹介をいただいたことがない${none.join('・')}に、ごあいさつとお知らせを届ける` : ''});
+      }
+    }
+    if (b.inqPerMonth != null && !b.over) {
+      out.push({k: 'pace', text: `問い合わせは月平均${fix1(b.pace.inq)}件。目標（1日平均${b.target}人・${b.M}か月）には月約${fix1(b.inqPerMonth)}件が要る（仮の計算）`, tab: 'kuuki'});
+    }
+    const f = b.funnel;
+    if (f.visitToStart != null) {
+      const rs = topReasons(st, today);
+      out.push({k: 'conv', text: `見学から利用開始は${pct(f.visitToStart)}（${f.started}/${f.visitN}件）${rs.length ? `。見送りの理由で多いのは「${rs[0].r}」（${rs[0].n}件）` : ''}`, tab: 'shokai', action: '見学のあと利用につながらなかった相談を、管理者さんと1件ずつふり返る'});
+    }
+    const T = sod(today);
+    const upcoming = st.events.filter(e => parse(e.date) && parse(e.date) >= T).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
+    if (upcoming) {
+      const done = upcoming.checklist.filter(c => c.done).length;
+      out.push({k: 'event', text: `次の行事：${mdw(upcoming.date)} ${upcoming.name}（準備 ${done}/${upcoming.checklist.length}）`, tab: 'gyoji', action: upcoming.invite ? `${upcoming.name}の案内を、ケアマネさん・ご家族に2週間前までに届ける` : ''});
+    } else {
+      out.push({k: 'event', text: 'この先の行事がまだ決まっていません', tab: 'gyoji', warn: true, action: '来月の行事を1つ選んで、まとめ役を決める'});
+    }
+    if (!st.strengths.confirmedAt) out.push({k: 'str', text: '強み3つがまだ確かめられていません', tab: 'tsuyomi', warn: true, action: 'スタッフの声を集めて、強み3つを確かめる'});
+    return out;
+  }
+
+  // ---- AI：指示文・返答の読み込み・照らし合わせ ---------------------------------
+  const RISKY = /治る|治り|治せ|治す|改善|回復|予防|防げ|防ぐ|効果|効く|必ず|絶対|一番|日本一|No\.?\s?1|ナンバーワン|最高|どこよりも|唯一|業界初|保証/g;
+  // 「〇〇さん」でも人の名前ではない言葉（末尾が一致すればよいもの／1字で完全に一致するもの）
+  const NAME_OK_SUFFIX = ['利用者', 'ケアマネ', '家族', 'スタッフ', '職員', '管理者', '相談員', '看護師', '息子', '旦那', '運転手', '先生', 'ドライバー', '担当者', '介護職', '事業所', '地域', 'サンタ', '地蔵', '釈迦'];
+  const NAME_OK_EXACT = ['皆', '客', '娘', '奥', '母', '父', '嫁', '孫', '子', '月', '日', '神', '仏', '鬼', '雛', '姫', '王'];
+  function riskyWords(text) { return [...new Set(String(text || '').match(RISKY) || [])]; }
+  function nameLike(text) {
+    const out = new Set(), re = /([一-龥々ァ-ヴー]{1,4})(さん|様|さま|氏)/g;
+    let m;
+    const s = String(text || '');
+    while ((m = re.exec(s))) { const w = m[1]; if (!NAME_OK_EXACT.includes(w) && !NAME_OK_SUFFIX.some(ok => w.endsWith(ok))) out.add(m[0]); }
+    return [...out];
+  }
+  function phoneLike(text) { return [...new Set(zen2han(text).match(/\d{2,4}[-‐－ー―]\d{2,4}[-‐－ー―]\d{3,4}/g) || [])]; }
+  // 時刻（「14時」「10時半」「13:30」）。「午後のひととき」のような言い方は時刻として扱わない
+  function timeLike(text) { return [...new Set(zen2han(text).match(/\d{1,2}\s*時(?:\s*\d{1,2}\s*分|半)?|\d{1,2}:\d{2}/g) || [])]; }
+
+  function weekdayNumbers(text) {
+    const out = [], s = zen2han(text);
+    const re = /([月火水木金土日])(?:曜日|曜)[^。\n\d月火水木金土日]{0,8}?(\d{1,2})\s*(?:名|人|枠)/g;
+    let m;
+    while ((m = re.exec(s))) out.push({w: WD.indexOf(m[1]), n: Number(m[2]), raw: m[0]});
+    return out;
+  }
+  function weekdaysMentioned(text) {
+    const s = String(text || ''), out = new Set(), re = /([月火水木金土日])(?:曜日|曜)/g;
+    let m;
+    while ((m = re.exec(s))) out.add(WD.indexOf(m[1]));
+    // 「火・木曜」「月、水曜日」のような並べ方
+    const re2 = /([月火水木金土日])[・、,]\s*(?=[月火水木金土日])/g;
+    while ((m = re2.exec(s))) out.add(WD.indexOf(m[1]));
+    return [...out];
+  }
+  function dateMentions(text) {
+    const s = zen2han(text), out = [];
+    const re = /(\d{1,2})\s*月\s*(\d{1,2})\s*日(?:\s*[（(]\s*([日月火水木金土])(?:曜日?)?\s*[）)])?|(\d{1,2})\/(\d{1,2})(?:\s*[（(]\s*([日月火水木金土])(?:曜日?)?\s*[）)])?/g;
+    let m;
+    while ((m = re.exec(s))) {
+      const mo = Number(m[1] || m[4]), da = Number(m[2] || m[5]), w = m[3] || m[6] || '';
+      out.push({mo, da, w, raw: m[0]});
+    }
+    return out;
+  }
+  // 年の書いていない「M月D日」を、基準の月にいちばん近い年の日付にする
+  function inferDate(mo, da, refYm) {
+    const [ry, rm] = String(refYm).split('-').map(Number);
+    let best = null;
+    for (const y of [ry - 1, ry, ry + 1]) {
+      const d = new Date(y, mo - 1, da);
+      if (d.getMonth() !== mo - 1) continue; // 2月30日などはない
+      const diff = Math.abs((y * 12 + mo) - (ry * 12 + rm));
+      if (!best || diff < best.diff) best = {d, diff};
+    }
+    return best ? best.d : null;
+  }
+  // 文に出てくる日付を、分かっている日付（行事・休みの日・時点の日）と照らし合わせる
+  //  ・分かっている日付と同じ → 曜日だけ確かめる
+  //  ・分かっていない日付 → 注意（黄）。ただし行事の欄で、行事の日がなく別の日付だけ → 赤
+  //  ・曜日の食い違い → 赤
+  function checkDatesKnown(text, known, refYm, eventDate) {
+    const flags = [], unknown = [];
+    let eventHit = false;
+    for (const x of dateMentions(text)) {
+      const hit = known.find(k => { const d = parse(k); return d && d.getMonth() + 1 === x.mo && d.getDate() === x.da; });
+      const d = hit ? parse(hit) : inferDate(x.mo, x.da, refYm);
+      if (!d) { flags.push({lv: 'red', t: `ない日付です：「${x.raw}」`}); continue; }
+      if (x.w && x.w !== WD[d.getDay()]) flags.push({lv: 'red', t: `曜日が違います：文では（${x.w}）／${d.getMonth() + 1}月${d.getDate()}日は${WD[d.getDay()]}曜日`});
+      if (hit) { if (eventDate && hit === eventDate) eventHit = true; } else unknown.push(x.raw);
+    }
+    if (eventDate && unknown.length && !eventHit) flags.push({lv: 'red', t: `行事の日にちと違います：文では「${unknown.join('」「')}」／行事は${jdw(eventDate)}`});
+    else if (unknown.length) flags.push({lv: 'amber', t: `予定・休みの日にない日付です：「${unknown.join('」「')}」。正しいか確かめてください`});
+    return flags;
+  }
+  // 行事1つの日付と照らし合わせる（行事の告知文など）
+  function checkDates(text, dateStr, closed) {
+    if (!parse(dateStr)) return [];
+    return checkDatesKnown(text, [dateStr, ...(closed || [])], String(dateStr).slice(0, 7), dateStr);
+  }
+
+  function extractJson(text) {
+    if (isBlank(text)) return null;
+    const t = String(text).replace(/```(?:json|JSON)?/g, '').replace(/[“”]/g, '"');
+    const s = t.indexOf('{'), e = t.lastIndexOf('}');
+    if (s < 0 || e <= s) return null;
+    const body = t.slice(s, e + 1);
+    try { return JSON.parse(body); } catch (err) { /* 次を試す */ }
+    try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1')); } catch (err) { return null; }
+  }
+  const str = v => (v == null ? '' : String(v)).trim();
+
+  // 強み
+  function strengthsPrompt(st) {
+    const lines = st.memos.map((m, i) => `${i + 1}.（${m.kind}）${m.text}`).join('\n');
+    return [
+      'あなたは、デイサービス（通所介護）の良さを、ケアマネジャーさんやご家族に伝わる言葉にまとめる手伝いをします。',
+      '',
+      '【お願い】',
+      '・下の【メモ】から、この事業所の強みを3つにまとめてください。',
+      '・メモに書いてあることだけを使ってください。書いていないこと（数字・資格・設備・料金）は足さないでください。',
+      '・「治る」「改善」「予防」「必ず」「一番」など、効果や順位を言い切る言葉は使わないでください。',
+      '・人の名前・病名は書かないでください。',
+      '・強みごとに、もとにしたメモの番号を付けてください。',
+      '',
+      '【返し方】次の形のJSONだけを返してください（説明の文はいりません）。',
+      '{"strengths":[{"title":"見出し（15字以内）","desc":"説明（60字以内）","memo":[1,2]}]}',
+      '',
+      '【メモ】',
+      lines,
+    ].join('\n');
+  }
+  function memoWarnings(st) {
+    const out = [];
+    st.memos.forEach((m, i) => {
+      const n = nameLike(m.text), p = phoneLike(m.text);
+      if (n.length || p.length) out.push({i, words: [...n, ...p]});
+    });
+    return out;
+  }
+  function parseStrengths(text) {
+    const j = extractJson(text);
+    if (!j) return {ok: false, error: '読めませんでした。AIの返答のうち { から } までを、そのまま貼ってください。'};
+    const arr = Array.isArray(j) ? j : (j.strengths || j['強み'] || j.items);
+    if (!Array.isArray(arr) || !arr.length) return {ok: false, error: '強みの一覧（strengths）が見つかりませんでした。返し方の形で返すよう、AIにもう一度頼んでください。'};
+    const items = arr.slice(0, 3).map(x => {
+      let memo = x.memo || x.memos || x['根拠'] || [];
+      if (!Array.isArray(memo)) memo = String(memo).split(/[,、\s・]+/);
+      memo = [...new Set(memo.map(v => parseInt(zen2han(String(v)).replace(/[^\d]/g, ''), 10)).filter(n => Number.isFinite(n)))];
+      return {title: str(x.title || x['見出し']), desc: str(x.desc || x['説明']), memo};
+    });
+    const notes = [];
+    if (arr.length > 3) notes.push(`強みが${arr.length}つ返ってきました。最初の3つを使います。`);
+    if (arr.length < 3) notes.push(`強みが${arr.length}つしか返ってきませんでした（お願いは3つ）。`);
+    return {ok: true, items, notes};
+  }
+  // メモに出てこない言葉（漢字2字以上・カタカナ2字以上・数と単位）。言いかえも拾うので「確かめる目印」として使う
+  const WORD_RE = /[一-龥々]{2,}|[ァ-ヴー]{2,}|\d+\s*(?:名|人|回|日|時間|分|年|歳|%|％|か所|件)/g;
+  const WORD_OK = ['利用者', '家族', 'スタッフ', '職員', 'ケアマネ', 'ケアマネジャー', 'デイ', 'デイサービス', '事業所'];
+  function unknownWords(text, memos) {
+    const hay = (memos || []).map(m => `${m.kind || ''} ${m.text || ''}`).join(' ');
+    const risky = riskyWords(text);
+    return [...new Set(zen2han(text).match(WORD_RE) || [])].filter(w => !hay.includes(w) && !WORD_OK.includes(w) && !risky.includes(w));
+  }
+  function checkStrength(it, memos) {
+    const flags = [];
+    const memoCount = Array.isArray(memos) ? memos.length : Number(memos) || 0;
+    if (!it.title) flags.push({lv: 'red', t: '見出しが空です'});
+    else if (len(it.title) > 15) flags.push({lv: 'amber', t: `見出しが長め（${len(it.title)}字・目安15字）`});
+    if (!it.desc) flags.push({lv: 'red', t: '説明が空です'});
+    else if (len(it.desc) > 60) flags.push({lv: 'amber', t: `説明が長め（${len(it.desc)}字・目安60字）`});
+    const bad = it.memo.filter(n => n < 1 || n > memoCount);
+    if (!it.memo.length) flags.push({lv: 'red', t: 'もとにしたメモの番号がありません（メモにない内容かもしれません）'});
+    if (bad.length) flags.push({lv: 'red', t: `メモ${bad.join('・')}はありません（メモにない内容かもしれません）`});
+    const r = riskyWords(it.title + it.desc);
+    if (r.length) flags.push({lv: 'red', t: `効果や順位を言い切る言葉：「${r.join('」「')}」`});
+    const n = nameLike(it.title + it.desc);
+    if (n.length) flags.push({lv: 'red', t: `名前のような言葉：「${n.join('」「')}」`});
+    if (Array.isArray(memos)) {
+      const u = unknownWords(`${it.title} ${it.desc}`, memos);
+      if (u.length) flags.push({lv: 'amber', t: `メモに出てこない言葉：「${u.join('」「')}」。メモにない内容でないか確かめてください`});
+    }
+    return flags;
+  }
+  // 見本の返答（最初から入っているメモ8件に合わせて書いた見本。AIの答えではない。わざと1か所、言い切りの言葉を入れている）
+  function sampleStrengthsReply() {
+    const j = {strengths: [
+      {title: '顔なじみの職員が続けて関わる', desc: 'スタッフが長く続いているので、毎回なじみの職員がお迎えし、新しい方も早くなじめます。', memo: [2, 6]},
+      {title: 'その日に合わせて過ごせる', desc: 'お風呂は一人ずつゆっくり。午後はその日の体調に合わせて過ごし方を選べます。認知症の予防にもつながります。', memo: [1, 3]},
+      {title: 'ご家族・ケアマネさんと細やかに', desc: '連絡帳や送迎のときの会話で様子をお伝えし、曜日の相談にもできる範囲で応じています。', memo: [4, 5, 7]},
+    ]};
+    return 'メモをもとに、強みを3つにまとめました。\n```json\n' + JSON.stringify(j, null, 2) + '\n```';
+  }
+
+  // 休みの日を、ふだん休みの曜日（日曜など）をはさんでも一続きにまとめる（例：12/30〜1/3）
+  function closedRuns(st) {
+    const s = st.settings, ds = [...new Set((s.closed || []).filter(d => parse(d)))].sort(), runs = [];
+    for (const k of ds) {
+      const d = parse(k), last = runs[runs.length - 1];
+      if (last) {
+        let x = addDays(parse(last.end), 1), bridge = true;
+        while (x < d) { if (s.open[x.getDay()]) { bridge = false; break; } x = addDays(x, 1); }
+        if (bridge) { last.end = k; continue; }
+      }
+      runs.push({start: k, end: k});
+    }
+    return runs;
+  }
+  function isOpenDay(st, d) { return !!st.settings.open[d.getDay()] && !(st.settings.closed || []).includes(ymd(d)); }
+  function openDayFrom(st, dateStr, step) {
+    let d = addDays(parse(dateStr), step);
+    for (let i = 0; i < 60; i++, d = addDays(d, step)) if (isOpenDay(st, d)) return ymd(d);
+    return null;
+  }
+  // その月のお知らせに出す休み：月にかかる休みを、月の初めから休みの終わりまで（12月は12/30〜1/3、1月は1/1〜1/3）
+  function closedForMonth(st, ym) {
+    const first = `${ym}-01`, last = ymd(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0));
+    return closedRuns(st).filter(r => r.end >= first && r.start <= last).map(r => ({start: r.start < first ? first : r.start, end: r.end, reopen: openDayFrom(st, r.end, 1), before: openDayFrom(st, r.start, -1)}));
+  }
+  function runsText(runs) { return runs.map(r => (r.start === r.end ? md(r.start) : `${md(r.start)}〜${md(r.end)}`)).join('・'); }
+  // 文に出てきても正しい日付として扱う、休みのまわりの日（休みの日・休み明けの日・休み前の最後の営業日）
+  function closedKnown(st) {
+    const out = new Set((st.settings.closed || []).filter(d => parse(d)));
+    for (const r of closedRuns(st)) { const a = openDayFrom(st, r.end, 1), b = openDayFrom(st, r.start, -1); if (a) out.add(a); if (b) out.add(b); }
+    return [...out];
+  }
+
+  // 空き状況のお知らせ
+  function noticeContext(st, today, ym) {
+    const w = weekStats(st), ms = monthStats(st, ym);
+    const rows = w.rows.map(r => ({w: r.w, label: r.label, vacant: r.vacant, mark: markOf(st, r.vacant)}));
+    const T = sod(today);
+    const evs = st.events.filter(e => String(e.date).slice(0, 7) === ym && parse(e.date) && parse(e.date) >= T).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const closedInMonth = ms.days.filter(x => x.closedDay).map(x => x.date);
+    const runs = closedForMonth(st, ym);
+    return {ym, rows, mode: st.settings.noticeMode === 'number' ? 'number' : 'mark', strengths: st.strengths.confirmedAt ? st.strengths.items : [], event: evs[0] || null, closed: closedInMonth, closedRuns: runs, closedLabel: runsText(runs), reopen: runs.map(r => r.reopen).filter(Boolean), allClosed: closedKnown(st), markOk: clampInt(st.settings.markOk, 1, 99), facility: st.settings.facility, asOf: ymd(T)};
+  }
+  function closedText(dates) {
+    if (!dates.length) return '';
+    // 続いている日はまとめる（例：12/30〜12/31）
+    const ds = dates.map(parse).sort((a, b) => a - b), parts = [];
+    let s = ds[0], p = ds[0];
+    for (let i = 1; i <= ds.length; i++) {
+      const d = ds[i];
+      if (d && diffDays(d, p) === 1) { p = d; continue; }
+      parts.push(diffDays(p, s) === 0 ? md(ymd(s)) : `${md(ymd(s))}〜${md(ymd(p))}`);
+      s = d; p = d;
+    }
+    return parts.join('・');
+  }
+  function noticePrompt(ctx) {
+    const lines = ['あなたは、デイサービスの相談員を手伝って、ケアマネジャーさんへ届ける「空き状況のお知らせ」の文を下書きします。',
+      '売り込む調子ではなく、日ごろのお礼と、空き状況・デイの様子をお伝えする、落ち着いた文にしてください。', '',
+      `【空き状況】${ymLabel(ctx.ym)}（${md(ctx.asOf)}時点の予定から、この画面が数えたもの）`];
+    for (const r of ctx.rows) lines.push(ctx.mode === 'number' ? `・${r.label}曜：空き${r.vacant}名` : `・${r.label}曜：${r.mark}（${MARK_WORD[r.mark]}）`);
+    if (ctx.closedLabel) lines.push(`・休み：${ctx.closedLabel}${ctx.reopen.length ? `（${ctx.reopen.map(d => mdw(d)).join('・')}から通常どおり）` : ''}`);
+    lines.push(ctx.mode === 'number' ? '※人数は、上のとおりに書いてください（数字を変えない）。' : '※人数は書かず、「空きあり」「少しあり」「空きなし」の言葉で書いてください。');
+    lines.push('', '【強み】（スタッフと確かめた3つ）');
+    if (ctx.strengths.length) ctx.strengths.forEach((s, i) => lines.push(`${i + 1}. ${s.title}：${s.desc}`));
+    else lines.push('（まだ確かめていません。強みには触れないでください）');
+    lines.push('', '【行事】');
+    lines.push(ctx.event ? `${ymdJ(ctx.event.date)} ${ctx.event.name}${ctx.event.invite ? '（見学・体験の方もご一緒いただけます）' : ''}` : '（この月の行事はありません。行事には触れないでください）');
+    lines.push('', '【お願い】',
+      '・上に書いてあること以外（料金・加算・資格・設備・効果）は足さないでください。',
+      '・「治る」「改善」「必ず」「一番」など、効果や順位を言い切る言葉は使わないでください。',
+      '・人の名前・電話番号は書かないでください（事業所の連絡先は、あとで入れます）。', '',
+      '【返し方】次の形のJSONだけを返してください（説明の文はいりません）。',
+      '{"cover":"送付状の本文（200字以内）","title":"お知らせの見出し（20字以内）","lead":"見出しの下の一文（60字以内）","points":["強み1の短い説明（30字以内）","強み2の短い説明","強み3の短い説明"],"event":"行事の一言（日にちと行事の名前はお知らせに自動で入るので書かない・40字以内）"}');
+    return lines.join('\n');
+  }
+  function parseNotice(text) {
+    const j = extractJson(text);
+    if (!j) return {ok: false, error: '読めませんでした。AIの返答のうち { から } までを、そのまま貼ってください。'};
+    if (!('cover' in j) && !('title' in j) && !('lead' in j)) return {ok: false, error: '返し方の形（cover・title・lead・points・event）が見つかりませんでした。'};
+    const pts = Array.isArray(j.points) ? j.points.map(str) : [];
+    return {ok: true, v: {cover: str(j.cover), title: str(j.title), lead: str(j.lead), points: [pts[0] || '', pts[1] || '', pts[2] || ''], event: str(j.event)}};
+  }
+  const NOTICE_LIMITS = {cover: 200, title: 20, lead: 60, point: 30, event: 40};
+  // 「満員」「空きなし」などの言葉と、表の空きの食い違い（文ごとに、その文に出てくる曜日と照らし合わせる）
+  const FULL_RE = /満員|満席|空きなし|空きが(?:ない|ありません|ございません)|空きは(?:ない|ありません|ございません)|いっぱい|受け入れ(?:が|は)?(?:できません|難しい|むずかしい)|お受けできません|受付を終了/;
+  function checkFullWords(text, ctx) {
+    const out = [], vac = {};
+    ctx.rows.forEach(r => { vac[r.w] = r.vacant; });
+    const ok = ctx.markOk || 3;
+    for (const sent of String(text || '').split(/[。\n！!？?]/)) {
+      const m = sent.match(FULL_RE);
+      if (!m) continue;
+      const days = weekdaysMentioned(sent).filter(w => vac[w] != null);
+      const hasVac = (days.length ? days : ctx.rows.map(r => r.w)).filter(w => vac[w] > 0);
+      if (!hasVac.length) continue;
+      const lv = hasVac.some(w => vac[w] >= ok) ? 'red' : 'amber';
+      const label = days.length ? hasVac.map(w => `${WD[w]}曜は空き${vac[w]}名`).join('・') : '表には空きのある曜日があります';
+      out.push({lv, t: `「${m[0]}」と書かれていますが、${label}`});
+    }
+    return out;
+  }
+  function checkNotice(v, ctx) {
+    const flags = {cover: [], title: [], lead: [], points: [[], [], []], event: [], all: []};
+    const vac = {}; ctx.rows.forEach(r => { vac[r.w] = r.vacant; });
+    // 正しい日付として扱うもの：この月の行事・設定にある休みの日（年末年始など）・時点の日
+    const known = [...(ctx.event ? [ctx.event.date] : []), ...(ctx.allClosed || ctx.closed || []), ctx.asOf].filter(Boolean);
+    const field = (key, text, limit, list) => {
+      if (!text) { if (key !== 'event' || ctx.event) list.push({lv: 'amber', t: '空です'}); return; }
+      if (len(text) > limit) list.push({lv: 'amber', t: `長め（${len(text)}字・目安${limit}字）`});
+      for (const x of weekdayNumbers(text)) {
+        if (vac[x.w] == null) list.push({lv: 'red', t: `休みの${WD[x.w]}曜に人数が書かれています（「${x.raw}」）`});
+        else if (x.n !== vac[x.w]) list.push({lv: 'red', t: `${WD[x.w]}曜の空き：文では${x.n}名／表では${vac[x.w]}名`});
+        else if (ctx.mode === 'mark') list.push({lv: 'amber', t: `人数が書かれています（${WD[x.w]}曜 ${x.n}名・表と同じ）。記号で出す設定です`});
+      }
+      for (const w of weekdaysMentioned(text)) {
+        if (vac[w] == null) list.push({lv: 'red', t: `休みの${WD[w]}曜が文に出ています`});
+        else if (vac[w] === 0) list.push({lv: 'red', t: `空きのない${WD[w]}曜が文に出ています（「空きあり」と読めないか確かめる）`});
+      }
+      list.push(...checkFullWords(text, ctx));
+      list.push(...checkDatesKnown(text, known, ctx.ym, key === 'event' && ctx.event ? ctx.event.date : null));
+      const r = riskyWords(text); if (r.length) list.push({lv: 'red', t: `効果や順位を言い切る言葉：「${r.join('」「')}」`});
+      const n = nameLike(text); if (n.length) list.push({lv: 'red', t: `名前のような言葉：「${n.join('」「')}」`});
+      const p = phoneLike(text); if (p.length) list.push({lv: 'red', t: `電話番号のような数字：「${p.join('」「')}」（連絡先は下の欄で入れます）`});
+    };
+    field('cover', v.cover, NOTICE_LIMITS.cover, flags.cover);
+    field('title', v.title, NOTICE_LIMITS.title, flags.title);
+    field('lead', v.lead, NOTICE_LIMITS.lead, flags.lead);
+    v.points.forEach((p, i) => field('point', p, NOTICE_LIMITS.point, flags.points[i]));
+    field('event', v.event, NOTICE_LIMITS.event, flags.event);
+    flags.all = [...flags.cover, ...flags.title, ...flags.lead, ...flags.points.flat(), ...flags.event];
+    return flags;
+  }
+  // 見本の返答（この画面が今の数字から作る見本。わざと1か所、人数を違えている）
+  function sampleNoticeReply(ctx) {
+    const M = Number(ctx.ym.split('-')[1]);
+    const open = ctx.rows.filter(r => r.vacant > 0).sort((a, b) => b.vacant - a.vacant || a.w - b.w);
+    const w1 = open[0] || ctx.rows[0], w2 = open[1] || w1;
+    const few = ctx.rows.find(r => r.mark === '△') || w2;
+    const wrong = few.vacant >= 4 ? few.vacant - 2 : few.vacant + 2;
+    const ev = ctx.event;
+    const evMD = ev ? (() => { const d = parse(ev.date); return `${d.getMonth() + 1}月${d.getDate()}日（${WD[d.getDay()]}）`; })() : '';
+    const pts = (ctx.strengths.length ? ctx.strengths : [{title: ''}, {title: ''}, {title: ''}]).slice(0, 3).map(s => {
+      const k = SAMPLE_POINTS[s.title];
+      return k || (s.title ? `${s.title}を大切にしています。` : '');
+    });
+    const j = {
+      cover: `いつも大変お世話になっております。${M}月の空き状況をお知らせいたします。${w1.label}曜日と${w2.label}曜日は、特にゆとりがございます。${few.label}曜日は残り${wrong}名です。見学・体験は、いつでもご相談ください。${ev ? `${evMD}には「${ev.name}」をひらきます。` : ''}今後ともどうぞよろしくお願いいたします。`,
+      title: `${M}月の空き状況のお知らせ`,
+      lead: `${w1.label}・${w2.label}曜日を中心に、新しい方をお迎えできます。`,
+      points: pts,
+      event: ev ? (ev.invite ? '見学・体験の方も、ご一緒いただけます。' : 'ご家族の皆さまも、どうぞお越しください。') : '',
+    };
+    return `${M}月の空き状況のお知らせを下書きしました。\n\`\`\`json\n${JSON.stringify(j, null, 2)}\n\`\`\``;
+  }
+  const SAMPLE_POINTS = {
+    '顔なじみの職員が続けて関わる': '毎回、なじみの職員がお迎えします。',
+    'その日に合わせて過ごせる': 'お風呂は一人ずつ、ゆっくりと。',
+    'ご家族・ケアマネさんと細やかに': '連絡帳や送迎のときに様子をお伝えします。',
+  };
+
+  // 行事の告知文
+  function eventPrompt(ev) {
+    return [
+      'あなたは、デイサービスの行事のお知らせ文を下書きします。読む人は、利用者さんのご家族と、ケアマネジャーさんです。', '',
+      '【行事】',
+      `・名前：${ev.name}`,
+      `・日にち：${ymdJ(ev.date)}`,
+      `・ねらい：${ev.purpose || ev.aim || '（なし）'}`,
+      `・見学・体験の方：${ev.invite ? '受け付ける' : '受け付けない'}`, '',
+      '【お願い】',
+      '・日にちと曜日は、上のとおりに書いてください。',
+      '・上に書いてあること以外（時間・料金・持ち物）は足さないでください。決まっていないことは「くわしくは後日お知らせします」としてください。',
+      '・人の名前は書かないでください。', '',
+      '【返し方】次の形のJSONだけを返してください（説明の文はいりません）。',
+      '{"family":"ご家族向け（連絡帳・掲示に使う）150字以内","cm":"ケアマネジャーさん向けの一言（80字以内）"}',
+    ].join('\n');
+  }
+  function parseEvent(text) {
+    const j = extractJson(text);
+    if (!j) return {ok: false, error: '読めませんでした。AIの返答のうち { から } までを、そのまま貼ってください。'};
+    if (!('family' in j) && !('cm' in j)) return {ok: false, error: '返し方の形（family・cm）が見つかりませんでした。'};
+    return {ok: true, v: {family: str(j.family), cm: str(j.cm)}};
+  }
+  function checkEvent(v, ev, closed) {
+    const out = {family: [], cm: []};
+    const run = (text, limit, list) => {
+      if (!text) { list.push({lv: 'amber', t: '空です'}); return; }
+      if (len(text) > limit) list.push({lv: 'amber', t: `長め（${len(text)}字・目安${limit}字）`});
+      list.push(...checkDates(text, ev.date, closed));
+      const tm = timeLike(text); if (tm.length) list.push({lv: 'red', t: `時間が書かれています：「${tm.join('」「')}」（予定に時間は入れていません）`});
+      const r = riskyWords(text); if (r.length) list.push({lv: 'red', t: `効果や順位を言い切る言葉：「${r.join('」「')}」`});
+      const n = nameLike(text); if (n.length) list.push({lv: 'red', t: `名前のような言葉：「${n.join('」「')}」`});
+      if (!dateMentions(text).length) list.push({lv: 'amber', t: '日にちが書かれていません'});
+    };
+    run(v.family, 150, out.family);
+    run(v.cm, 80, out.cm);
+    out.all = [...out.family, ...out.cm];
+    return out;
+  }
+  function sampleEventReply(ev) {
+    const d = parse(ev.date), dd = `${d.getMonth() + 1}月${d.getDate()}日（${WD[d.getDay()]}）`;
+    const j = {
+      family: `${dd}に「${ev.name}」をひらきます。${ev.purpose ? ev.purpose.replace(/。$/, '') + '時間にしたいと考えています。' : ''}くわしくは後日お知らせします。ご家族の皆さまも、どうぞお気軽にお越しください。`,
+      cm: ev.invite ? `${dd}の「${ev.name}」は、見学・体験の方もご一緒いただけます。デイの雰囲気を知っていただく機会になれば幸いです。` : `${dd}に「${ev.name}」をひらきます。`,
+    };
+    return `行事のお知らせを下書きしました。\n\`\`\`json\n${JSON.stringify(j, null, 2)}\n\`\`\``;
+  }
+
+  // ---- 書き出し（CSV）----------------------------------------------------------
+  // 表をそのまま貼る用（タブ区切り）。Excel・スプレッドシートに貼ると列に分かれる
+  function tsv(rows) { return rows.map(r => r.map(v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n'); }
+  function csv(rows) {
+    return rows.map(r => r.map(v => {
+      const s = v == null ? '' : String(v);
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }).join(',')).join('\r\n');
+  }
+  function tableWeek(st) {
+    const w = weekStats(st);
+    return [['曜日', '定員', '利用予定の人数', '空き', '稼働率(%)'], ...w.rows.map(r => [r.label, r.cap, r.planned, r.vacant, Math.round(r.rate * 100)]), ['1日平均', w.cap, fix1(w.avg), fix1(w.cap - w.avg), Math.round(w.rate * 100)]];
+  }
+  function tableMonthly(st, today) {
+    const head = ['年月', '営業日数', '延べ利用者数', '1日平均', '稼働率(%)', '新規の問い合わせ', '見学', '体験', '利用開始', '利用終了', '届けた回数', '届けた事業所数', '行事', '翌月の打ち手'];
+    const rows = monthList(st, today).map(ym => {
+      const r = monthRow(st, ym);
+      return [ymLabel(ym), r.opDays, r.total == null ? '' : r.total, r.avg == null ? '' : fix1(r.avg), r.rate == null ? '' : Math.round(r.rate * 100), r.inq, r.visit, r.trial, r.start, r.ends == null ? '' : r.ends, r.contacts, r.contactOffices, r.events, r.actions.map(a => a.t + (a.who ? `（${a.who}）` : '')).join(' / ')];
+    });
+    return [head, ...rows];
+  }
+  function tableCases(st) {
+    const head = ['受付日', '紹介元', '担当ケアマネ', '希望の曜日', '見学日', '体験日', '利用開始日', '見送りの日', '見送りの理由', '今の段階', 'メモ'];
+    const rows = [...st.cases].sort((a, b) => (a.d.inq < b.d.inq ? 1 : -1)).map(c => [c.d.inq, officeName(st, c.officeId), c.cm || '', (c.want || []).map(w => WD[w]).join('・'), c.d.visit, c.d.trial, c.d.start, c.drop ? c.drop.date : '', c.drop ? c.drop.reason : '', STAGE_LABEL[stageOf(c)], c.memo || '']);
+    return [head, ...rows];
+  }
+  function tableContacts(st) {
+    return [['日付', '事業所', '届け方', '届けたもの', 'メモ'], ...[...st.contacts].sort(byDateDesc).map(c => [c.date, officeName(st, c.officeId), c.how, c.what, c.memo || ''])];
+  }
+  function tableOffices(st, today) {
+    return [['事業所', '種類', 'ケアマネさん', '直近6か月の紹介', 'うち利用開始', '最後に届けた日', '届けてからの日数', '状態', 'メモ'],
+      ...officeStats(st, today).map(x => [x.o.name, x.o.kind, x.o.cms || '', x.refs, x.starts, x.last || '', x.since == null ? '' : x.since, x.status === 'ok' ? '最近届けた' : x.status === 'stale' ? 'しばらく届けていない' : 'まだ届けたことがない', x.o.memo || ''])];
+  }
+  function tableEvents(st) {
+    return [['日付', '行事', 'ねらい', 'まとめ役', '見学・体験の受付', '準備（済み/全部）', '参加した利用者の人数', '見学・体験につながった件数', 'よかったこと', '次に直すこと'],
+      ...[...st.events].sort((a, b) => (a.date < b.date ? -1 : 1)).map(e => [e.date, e.name, e.purpose || e.aim || '', e.lead || '', e.invite ? '受け付ける' : '受け付けない', `${e.checklist.filter(c => c.done).length}/${e.checklist.length}`, e.review ? e.review.attend : '', e.review ? e.review.visits : '', e.review ? e.review.good : '', e.review ? e.review.next : ''])];
+  }
+
+  // ---- 読み込んだ記録の形を確かめる（バックアップ・この端末の記録）------------------
+  // id は英数字・_・- だけ、メモの番号と曜日は整数。合わないファイルは読み込まない（細工したファイルで画面を書きかえられないように）
+  const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  const isId = v => typeof v === 'string' && ID_RE.test(v);
+  const isInt = v => (typeof v === 'number' && Number.isInteger(v)) || (typeof v === 'string' && /^\d{1,4}$/.test(v));
+  const isWd = v => isInt(v) && Number(v) >= 0 && Number(v) <= 6;
+  const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  function validState(x) {
+    try {
+      if (!isObj(x) || x.v !== 1) return false;
+      const s = x.settings;
+      if (!isObj(s) || !Array.isArray(s.open) || s.open.length !== 7 || !Array.isArray(s.planned) || s.planned.length !== 7) return false;
+      if (!['offices', 'cases', 'contacts', 'memos', 'events'].every(k => Array.isArray(x[k]))) return false;
+      if (!isObj(x.monthly) || !Object.keys(x.monthly).every(k => /^\d{4}-\d{2}$/.test(k) && isObj(x.monthly[k]))) return false;
+      if (x.notices != null && (!isObj(x.notices) || !Object.keys(x.notices).every(k => /^\d{4}-\d{2}$/.test(k) && isObj(x.notices[k])))) return false;
+      if (!isObj(x.strengths) || !Array.isArray(x.strengths.items)) return false;
+      if (!x.offices.every(o => isObj(o) && isId(o.id))) return false;
+      if (!x.cases.every(c => isObj(c) && isId(c.id) && isId(c.officeId) && isObj(c.d) && (c.want == null || (Array.isArray(c.want) && c.want.every(isWd))) && (c.planAdded == null || (Array.isArray(c.planAdded) && c.planAdded.every(isWd))))) return false;
+      if (!x.contacts.every(c => isObj(c) && isId(c.id) && isId(c.officeId))) return false;
+      if (!x.memos.every(m => isObj(m) && isId(m.id))) return false;
+      if (!x.events.every(e => isObj(e) && isId(e.id) && Array.isArray(e.checklist) && e.checklist.every(isObj))) return false;
+      if (!x.strengths.items.every(it => isObj(it) && Array.isArray(it.memo) && it.memo.every(isInt))) return false;
+      if (x.ai != null && (!isObj(x.ai) || !Object.keys(x.ai).every(k => /^(strengths|notice|ev_[A-Za-z0-9_-]{1,64})$/.test(k)))) return false;
+      return true;
+    } catch (e) { return false; }
+  }
+  // 形の合った記録を、計算で使う形にそろえる（数は数に、日付は日付に、文字は文字に）
+  function normalizeState(x) {
+    const s = x.settings, str = v => (v == null ? '' : String(v));
+    s.open = s.open.map(Boolean);
+    s.planned = s.planned.map(v => clampInt(v, 0, 999));
+    s.closed = (Array.isArray(s.closed) ? s.closed : []).filter(d => typeof d === 'string' && parse(d));
+    ['facility', 'contact', 'noticeMode'].forEach(k => { s[k] = str(s[k]); });
+    x.strengths.items.forEach(it => { it.memo = it.memo.map(Number); it.title = str(it.title); it.desc = str(it.desc); });
+    x.cases.forEach(c => { c.want = (c.want || []).map(Number); if (c.planAdded) c.planAdded = c.planAdded.map(Number); ['inq', 'visit', 'trial', 'start'].forEach(k => { c.d[k] = parse(c.d[k]) ? String(c.d[k]) : ''; }); });
+    x.contacts.forEach(c => { c.date = parse(c.date) ? String(c.date) : ''; });
+    x.events.forEach(e => { e.date = parse(e.date) ? String(e.date) : ''; });
+    if (isObj(x.ai)) Object.values(x.ai).forEach(a => { if (isObj(a) && isObj(a.edit) && Array.isArray(a.edit.items)) a.edit.items.forEach(it => { it.memo = (Array.isArray(it.memo) ? it.memo : []).filter(isInt).map(Number); }); });
+    return x;
+  }
+
+  const api = {
+    WD, STAGES, STAGE_LABEL, KINDS, KIND_SHORT, HOWS, WHATS, REASONS, MEMO_KINDS, DIRECT, DIRECT_NAME, WINDOW_DAYS, EVENT_CANDIDATES, CHECKLIST, MARK_WORD, NOTICE_LIMITS,
+    pad, sod, ymd, parse, addDays, diffDays, ymOf, ymAdd, ymLabel, ymShort, md, mdw, jdw, ymdJ, monthDays,
+    toNum, clampInt, isBlank, pct, fix1, len, uid, zen2han,
+    defaultSettings, defaultState, emptyState, suggestEventDate, newEvent,
+    weekStats, monthStats, markOf, monthCounts, monthRow, monthList, stageOf, funnel, pace, churn, backcast,
+    officeName, officeStats, nextToReach, refsByOffice, wantDays, topReasons, shortName, insights, closedText, closedRuns, closedForMonth, closedKnown, runsText, unknownWords, checkFullWords,
+    riskyWords, nameLike, phoneLike, timeLike, weekdayNumbers, weekdaysMentioned, dateMentions, inferDate, checkDatesKnown, checkDates, extractJson,
+    strengthsPrompt, memoWarnings, parseStrengths, checkStrength, sampleStrengthsReply,
+    noticeContext, noticePrompt, parseNotice, checkNotice, sampleNoticeReply,
+    eventPrompt, parseEvent, checkEvent, sampleEventReply,
+    csv, tsv, tableWeek, tableMonthly, tableCases, tableContacts, tableOffices, tableEvents, validState, normalizeState,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.KC = api;
+})(typeof self !== 'undefined' ? self : globalThis);
+
+/* 稼働率アップ 月次ボード — 画面（表示と操作）。計算は core.js（KC） */
+(function () {
+  'use strict';
+  const C = self.KC;
+  const KEY = 'kadoritsu_board_v1';
+  const qs = new URLSearchParams(location.search);
+  const TODAY = C.parse(qs.get('today') || '') || C.sod(new Date());
+  const TODAY_S = C.ymd(TODAY);
+  const CUR = C.ymOf(TODAY);
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const fix2 = x => (x == null || !Number.isFinite(x) ? '—' : (Math.round(x * 100) / 100).toFixed(2));
+
+  // ---- 保存（この端末のブラウザの中だけ）--------------------------------------
+  let saveOk = true;
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      const x = JSON.parse(raw);
+      return C.validState(x) ? C.normalizeState(x) : null;
+    } catch (e) { saveOk = false; return null; }
+  }
+  const nowStamp = () => { const d = new Date(); return `${C.ymd(d)} ${C.pad(d.getHours())}:${C.pad(d.getMinutes())}`; };
+  function save() {
+    st.savedAt = nowStamp();
+    try { localStorage.setItem(KEY, JSON.stringify(st)); saveOk = true; } catch (e) { saveOk = false; }
+    const w = $('#saveWarn'); if (w) w.hidden = saveOk;
+    updateBackupNote();
+  }
+  // 保存のたびに、最後のバックアップから日がたっていたら控えめに知らせる（7日以上・自分の記録でまだ一度もないとき）
+  function updateBackupNote() {
+    const el = $('#backupNote'); if (!el) return;
+    let msg = '';
+    const last = C.parse(st.lastBackupAt || '');
+    if (last) { const n = C.diffDays(TODAY, last); if (n >= 7) msg = `最後のバックアップ：${n}日前（${C.md(st.lastBackupAt)}）`; }
+    else if (!st.sample) msg = 'まだバックアップを書き出していません';
+    el.hidden = !msg;
+    el.innerHTML = msg ? `<span>${esc(msg)}</span><button type="button" class="btn small" data-act="backup">バックアップを書き出す</button>` : '';
+  }
+  let saveT;
+  const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 300); };
+  // 前の形の記録（お知らせが1つだけ）を、月ごとの形に直す
+  function migrate(x) {
+    if (!x.ai) x.ai = {};
+    if (!x.notices) x.notices = {};
+    if (x.notice) { if (x.notice.ym) x.notices[x.notice.ym] = x.notice; delete x.notice; }
+    if (x.sample == null) x.sample = true;
+    return x;
+  }
+  let st = migrate(load() || C.defaultState(TODAY));
+
+  const ui = {tab: 'home', sub: 'offices', calYm: CUR, rvYm: C.ymAdd(CUR, -1), noticeYm: C.ymAdd(CUR, 1), evYm: C.ymAdd(CUR, 1), open: {}, form: null, formWant: new Set(), resetArm: false, prompts: {}, copied: {}, aiErr: {}, strRedo: false, evInit: false};
+  const initHash = location.hash.replace('#', '');
+
+  // ---- 小さな道具 ----------------------------------------------------------------
+  let toastT;
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3400);
+  }
+  function ask(msg, okLabel = 'はい', cancelLabel = 'やめる') {
+    return new Promise(res => {
+      const o = $('#overlay'), ok = $('#dlgOk'), cancel = $('#dlgCancel');
+      $('#dlgMsg').textContent = msg; ok.textContent = okLabel; cancel.textContent = cancelLabel; o.hidden = false; ok.focus();
+      const done = v => { o.hidden = true; ok.onclick = cancel.onclick = null; document.removeEventListener('keydown', onKey); res(v); };
+      const onKey = e => { if (e.key === 'Escape') done(false); };
+      document.addEventListener('keydown', onKey);
+      ok.onclick = () => done(true); cancel.onclick = () => done(false);
+    });
+  }
+  async function copyText(text) {
+    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (e) { /* 次の方法 */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy'); ta.remove(); return ok;
+    } catch (e) { return false; }
+  }
+  function download(name, text, type) {
+    const isCsv = type === 'text/csv';
+    const blob = new Blob([isCsv ? '﻿' + text : text], {type: `${type};charset=utf-8`});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  const stamp = () => TODAY_S.replace(/-/g, '');
+  const pill = (cls, t) => `<span class="pill ${cls}">${esc(t)}</span>`;
+  // 席の並び（事業所のマグネットボードのように、定員の数だけ丸を並べる。塗り＝利用予定、白＝空き）。定員が30人を超えるときは出さない（帯で出す）
+  function seatsHtml(n, cap, cls) {
+    const c = C.clampInt(cap, 1, 999), v = Number(n);
+    if (c > 30 || !Number.isFinite(v)) return '';
+    const full = Math.floor(v + 1e-9), frac = v - full;
+    let on = Math.min(full, c);
+    const half = frac >= 0.25 && frac < 0.75 && on < c;
+    if (frac >= 0.75 && on < c) on += 1;
+    const over = Math.min(12, Math.max(0, Math.round(v) - c));
+    let h = '';
+    for (let i = 0; i < c; i++) h += i < on ? '<i class="on"></i>' : i === on && half ? '<i class="half"></i>' : '<i></i>';
+    for (let i = 0; i < over; i++) h += '<i class="over"></i>';
+    return `<span class="seats${cls ? ' ' + cls : ''}" style="--n:${c + over}" aria-hidden="true">${h}</span>`;
+  }
+  const flagsHtml = (flags, okText, okCls = 'ok') => (flags.length ? flags.map(f => `<li class="${f.lv}">${esc(f.t)}</li>`).join('') : `<li class="${okCls}">${okCls === 'ok' ? '✓ ' : ''}${esc(okText)}</li>`);
+  // 「✓」は、決まりで確かめた中身だけを言う（確かめていないことまで大丈夫と言わない）
+  const OK_STR = '言い切りの言葉・名前は見つかりませんでした。メモにない内容が入っていないかは、上のメモと見くらべてください';
+  const OK_NOTICE = '人数・曜日・日付は表と予定のとおりでした。言い切り・名前・電話番号も見つかりませんでした';
+  const OK_EVENT = '日付・曜日は予定のとおりでした。時刻・言い切り・名前も見つかりませんでした';
+  const opt = (v, cur, label) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(label == null ? v : label)}</option>`;
+  const chev = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  function upcomingEvent() {
+    return st.events.filter(e => C.parse(e.date) && C.parse(e.date) >= TODAY).sort((a, b) => (a.date < b.date ? -1 : 1))[0] || null;
+  }
+  function topVacant(w) {
+    return [...w.rows].filter(r => r.vacant > 0).sort((a, b) => b.vacant - a.vacant || a.w - b.w).slice(0, 2).map(r => `${r.label}曜`).join('・') || 'なし';
+  }
+
+  // ---- 左の帯 ------------------------------------------------------------------
+  const ICONS = {
+    home: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>',
+    gear: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>',
+  };
+  const TABS = [
+    {id: 'home', label: '今月の進め方', icon: 'home'},
+    null,
+    {id: 'kuuki', no: 1, label: '今の空き'},
+    {id: 'shokai', no: 2, label: '紹介元'},
+    {id: 'tsuyomi', no: 3, label: '強み'},
+    {id: 'oshirase', no: 4, label: '空き状況のお知らせ'},
+    {id: 'gyoji', no: 5, label: '行事'},
+    {id: 'review', no: 6, label: '月の振り返り'},
+    null,
+    {id: 'settings', label: '設定・書き出し', icon: 'gear'},
+  ];
+  function renderTabs() {
+    const staleN = C.nextToReach(st, TODAY).length;
+    patch($('#tabs'), TABS.map(t => (t
+      ? `<button type="button" class="tab" role="tab" id="tab-${esc(t.id)}" data-tab="${esc(t.id)}" aria-controls="panel-${esc(t.id)}" aria-selected="${ui.tab === t.id}">${t.icon ? ICONS[t.icon] : `<span class="no">${t.no}</span>`}<span class="tt">${esc(t.label)}</span><span class="cnt" title="しばらく届けていない事業所">${t.id === 'shokai' && staleN ? staleN : ''}</span></button>`
+      : '<div class="tab-sep" role="presentation"></div>')).join(''));
+  }
+  function openNav() { $('#sidenav').classList.add('open'); $('#scrim').hidden = false; $('#menuBtn').setAttribute('aria-expanded', 'true'); }
+  function closeNav() { $('#sidenav').classList.remove('open'); $('#scrim').hidden = true; $('#menuBtn').setAttribute('aria-expanded', 'false'); }
+
+  // ---- 描きなおし（入力中の欄の位置は保つ）---------------------------------------
+  function captureFocus() {
+    const el = document.activeElement;
+    if (!el || el === document.body || !el.closest || !el.closest('main')) return null;
+    const keys = Object.keys(el.dataset);
+    if (!keys.length) return null;
+    const sel = el.tagName.toLowerCase() + keys.map(k => `[data-${k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${CSS.escape(el.dataset[k])}"]`).join('');
+    let start = null, end = null;
+    try { start = el.selectionStart; end = el.selectionEnd; } catch (e) { /* 数の欄など */ }
+    return {sel, start, end};
+  }
+  function restoreFocus(f) {
+    if (!f) return;
+    const el = document.querySelector(f.sel);
+    if (!el) return;
+    try { el.focus({preventScroll: true}); if (f.start != null && el.setSelectionRange) el.setSelectionRange(f.start, f.end); } catch (e) { /* そのまま */ }
+  }
+  // 描きなおしは「今ある欄・ボタンをそのまま使い、違う所だけ直す」。
+  // 丸ごと作りなおすと、数字を打ってTabやクリックで次の欄へ移るとき、移る先の欄が消えて打った字が入らないため
+  const IDATTR = ['id', 'type', 'data-act', 'data-f', 'data-k', 'data-i', 'data-id', 'data-w', 'data-d', 'data-key', 'data-tab', 'data-sub', 'data-nf', 'data-ai-edit', 'data-ai-tick', 'data-ai-reply', 'data-stage', 'data-ym', 'data-date', 'data-t', 'data-mode', 'data-chart', 'data-prompt-box', 'data-where', 'data-form'];
+  function sameNode(a, b) {
+    if (a.nodeType !== b.nodeType) return false;
+    if (a.nodeType !== 1) return true;
+    if (a.nodeName !== b.nodeName) return false;
+    for (const k of IDATTR) if (a.getAttribute(k) !== b.getAttribute(k)) return false;
+    return true;
+  }
+  function morphNode(f, t) {
+    if (f.nodeType === 3 || f.nodeType === 8) { if (f.nodeValue !== t.nodeValue) f.nodeValue = t.nodeValue; return; }
+    if (f.nodeType !== 1) return;
+    const tag = f.nodeName;
+    for (const a of [...f.attributes]) if (!t.hasAttribute(a.name) && !(tag === 'DETAILS' && a.name === 'open')) f.removeAttribute(a.name);
+    for (const a of [...t.attributes]) if (f.getAttribute(a.name) !== a.value && !(tag === 'DETAILS' && a.name === 'open')) f.setAttribute(a.name, a.value);
+    const draft = f.hasAttribute('data-nf'); // 書きかけの入力（記録する前）は、そのまま残す
+    if (tag === 'INPUT') {
+      if (f.type === 'checkbox' || f.type === 'radio') { if (!draft && f.checked !== t.hasAttribute('checked')) f.checked = t.hasAttribute('checked'); }
+      else if (f.type !== 'file' && !draft && f !== document.activeElement) { const v = t.getAttribute('value') || ''; if (f.value !== v) f.value = v; }
+      return;
+    }
+    if (tag === 'TEXTAREA') { if (!draft && f !== document.activeElement && f.value !== t.value) f.value = t.value; return; }
+    if (tag === 'SELECT') {
+      const keep = f.value;
+      morphKids(f, t);
+      if (draft) { if ([...f.options].some(o => o.value === keep)) f.value = keep; }
+      else { const sel = t.querySelector('option[selected]'); f.value = sel ? sel.value : (f.options[0] ? f.options[0].value : ''); }
+      return;
+    }
+    morphKids(f, t);
+  }
+  function morphKids(from, to) {
+    let fn = from.firstChild;
+    for (const tn of [...to.childNodes]) {
+      if (!fn) { from.appendChild(tn); continue; }
+      if (sameNode(fn, tn)) { const nx = fn.nextSibling; morphNode(fn, tn); fn = nx; continue; }
+      // 少し先に同じものがあれば、その間は消えたもの。なければ新しく入ったもの
+      let k = fn.nextSibling, found = null;
+      for (let s = 0; k && s < 12; s++, k = k.nextSibling) if (sameNode(k, tn)) { found = k; break; }
+      if (found) {
+        while (fn !== found) { const nx = fn.nextSibling; from.removeChild(fn); fn = nx; }
+        const nx = fn.nextSibling; morphNode(fn, tn); fn = nx; continue;
+      }
+      from.insertBefore(tn, fn);
+    }
+    while (fn) { const nx = fn.nextSibling; from.removeChild(fn); fn = nx; }
+  }
+  function patch(el, html) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    if (!el.firstChild) { el.appendChild(tpl.content); return; }
+    morphKids(el, tpl.content);
+  }
+  const RENDER = {};
+  const AFTER = {};
+  function render() {
+    const prev = document.activeElement, f = captureFocus();
+    renderTabs();
+    document.title = st.sample ? '稼働率アップ 月次ボード（サンプル）' : '稼働率アップ 月次ボード';
+    $('.demo-badge').hidden = !st.sample;
+    $('.nav-note').textContent = st.sample ? '事業所・ケアマネさん・数字はすべて架空です。利用者さんのお名前は扱いません（人数だけ）。' : '利用者さんのお名前は入れません（人数と事業所だけ）。記録はこの端末のブラウザの中に残ります。';
+    // 見えていない画面は空にする（同じ欄が2つ残らないように）
+    $$('.panel').forEach(p => { const on = p.id === `panel-${ui.tab}`; p.classList.toggle('on', on); if (!on && p.innerHTML) p.innerHTML = ''; });
+    const panel = $(`#panel-${ui.tab}`);
+    patch(panel, RENDER[ui.tab]());
+    if (AFTER[ui.tab]) AFTER[ui.tab](panel);
+    // 入力中の欄が描きなおしで消えたときだけ、同じ欄に戻す
+    if (prev && prev !== document.body && !document.contains(prev)) restoreFocus(f);
+  }
+  function go(tab, sub) {
+    ui.tab = tab; if (sub) ui.sub = sub; ui.form = null;
+    closeNav(); render(); window.scrollTo(0, 0);
+    try { history.replaceState(null, '', '#' + tab); } catch (e) { /* file:// など */ }
+    const p = $(`#panel-${tab}`); if (p) p.focus({preventScroll: true});
+  }
+
+  // ==== 今月の進め方 ==============================================================
+  RENDER.home = function () {
+    const w = C.weekStats(st), b = C.backcast(st, TODAY), lastYm = C.ymAdd(CUR, -1), nextYm = C.ymAdd(CUR, 1);
+    const lr = C.monthRow(st, lastYm), reach = C.nextToReach(st, TODAY), ev = upcomingEvent(), f = b.funnel;
+    const nt = st.notices[nextYm], noticeDone = !!(nt && nt.confirmedAt);
+    const actN = ((st.monthly[lastYm] || {}).actions || []).length;
+    const evDone = ev ? ev.checklist.filter(c => c.done).length : 0;
+    // 右の「確認」の欄：済んだものは印（済）、まだのものは状態の言葉
+    const DONE = ['done', '済み'], TODO = ['todo', 'まだ'];
+    const steps = [
+      {t: `${C.ymShort(lastYm)}の数字を入れる`, s: lr.total != null ? `稼働率 ${C.pct(lr.rate)}（1日平均 ${C.fix1(lr.avg)}人）` : '延べ利用者数と、利用が終わった方の人数の2つだけ', m: lr.total != null ? DONE : TODO, done: lr.total != null, go: 'review'},
+      {t: '空きと目標を確かめる', s: `今の1日平均 ${C.fix1(w.avg)}人／目標 ${b.target}人（仮）。空きが多いのは${topVacant(w)}`, m: ['look', '見る'], go: 'kuuki'},
+      {t: '届ける先を決める', s: reach.length ? `しばらく届けていない事業所 ${reach.length}か所（${reach.slice(0, 3).map(x => C.shortName(x.o.name)).join('・')}${reach.length > 3 ? 'ほか' : ''}）` : 'しばらく届けていない事業所はありません', m: reach.length ? ['warn', `${reach.length}か所`] : DONE, done: !reach.length, go: 'shokai'},
+      {t: '強みを3つにまとめる', s: st.strengths.confirmedAt ? `確かめ済み：${st.strengths.items.map(x => x.title).join('／')}` : 'スタッフの声・利用者さんの様子から、AIで下書き → 人が確かめる', m: st.strengths.confirmedAt ? DONE : TODO, done: !!st.strengths.confirmedAt, go: 'tsuyomi'},
+      {t: `${C.ymShort(nextYm)}の空き状況のお知らせを作って届ける`, s: noticeDone ? `作成済み（${C.md(nt.confirmedAt)}）${nt.sentN ? `・${nt.sentN}か所に届けた記録あり` : ''}` : 'ケアマネさんへの送付文と、A4一枚のお知らせ', m: noticeDone ? DONE : TODO, done: noticeDone, go: 'oshirase'},
+      {t: '行事を準備する・振り返る', s: ev ? `${C.mdw(ev.date)} ${ev.name}（準備 ${evDone}/${ev.checklist.length}）` : 'この先の行事がまだ決まっていません', m: ev ? ['look', `準備 ${evDone}/${ev.checklist.length}`] : TODO, go: 'gyoji'},
+      {t: `${C.ymShort(CUR)}の打ち手を決める`, s: actN ? `${actN}件決めた（${C.ymShort(lastYm)}の振り返りで）` : '数字から見えることをもとに、3つまで', m: actN ? ['done', `${actN}件`] : TODO, done: !!actN, go: 'review'},
+    ];
+    const mark = m => (m[0] === 'done' ? `<span class="stamp" role="img" aria-label="${esc(m[1])}">済</span>` : `<span class="todo is-${m[0]}">${esc(m[1])}</span>`);
+    return `<div class="ph"><h2>今月の進め方</h2><span class="lead1">月に1回、管理者さんと上から順に見ていきます</span></div>
+    <div class="tiles">
+      <div class="tile hero"><div class="lb">稼働率（今の予定）</div><div class="val">${C.pct(w.rate)}</div><div class="sub">1日平均 ${C.fix1(w.avg)}人／定員 ${w.cap}人 <span class="auto">自動で計算</span></div>${seatsHtml(w.avg, w.cap, 'mini')}</div>
+      <div class="tile${lr.rate == null ? ' warn' : ''}"><div class="lb">${C.ymShort(lastYm)}の稼働率（実績）</div><div class="val">${lr.rate != null ? C.pct(lr.rate) : '—'}</div><div class="sub">${lr.rate != null ? `延べ ${lr.total}人 ÷ ${lr.opDays}日 ÷ 定員` : 'まだ入っていません（⑥で入れる）'}</div></div>
+      <div class="tile"><div class="lb">新規の問い合わせ（月平均）</div><div class="val">${C.fix1(b.pace.inq)}<small>件</small></div><div class="sub">${b.inqPerMonth != null && !b.over ? `目標には月 約${C.fix1(b.inqPerMonth)}件（仮の計算）` : '直近3か月の平均'}</div></div>
+      <div class="tile"><div class="lb">見学 → 利用開始</div><div class="val">${C.pct(f.visitToStart)}</div><div class="sub">直近6か月 ${f.started}/${f.visitN}件</div></div>
+    </div>
+    <div class="card"><h3>${C.ymLabel(CUR)}にやること</h3><ol class="steps">${steps.map((s, i) => `<li class="step${s.done ? ' done' : ''}"><span class="n">${i + 1}</span><div class="stx"><div class="t">${esc(s.t)}</div><div class="s">${esc(s.s)}</div></div>${mark(s.m)}<button type="button" class="btn small go" data-act="go" data-tab="${s.go}">開く</button></li>`).join('')}</ol></div>
+    ${st.sample ? `<div class="card"><h3>はじめての方へ（3分で一通り）</h3><ol class="howto">
+      <li>「⑥ 月の振り返り」で${C.ymShort(lastYm)}の延べ利用者数を入れる → 稼働率が出ます</li>
+      <li>「① 今の空き」で曜日ごとの人数を ＋ − で直す → 空きと、目標までの逆算が変わります</li>
+      <li>「③ 強み」「④ お知らせ」は「見本の返答で試す」で、AIのアカウントがなくても最後まで試せます</li>
+      <li>「② 紹介元」で「今日届けた」を押す → しばらく届けていない事業所が減ります</li>
+    </ol><p class="note">サンプルの事業所・ケアマネさん・数字はすべて架空です。自分の事業所で使うときは「設定・書き出し」の「空の状態から始める」から。</p></div>`
+    : `<div class="card"><h3>はじめに</h3><ol class="howto">
+      <li>「設定・書き出し」で、事業所の名前・お知らせに出す連絡先・定員・営業する曜日を入れる</li>
+      <li>「① 今の空き」で、曜日ごとの利用予定の人数を入れる</li>
+      <li>「② 紹介元」で事業所を足し、相談があったら1行ずつ記録する</li>
+      <li>月が終わったら「⑥ 月の振り返り」で、延べ利用者数と利用が終わった方の人数を入れる</li>
+    </ol></div>`}
+    <div class="card"><h3>何人かで同じ記録を使うとき</h3><ol class="howto">
+      <li>記録をつける人を1人に決める（2台で別々につけると、あとから読み込んだ方に置きかわります）</li>
+      <li>つけ終わったら「設定・書き出し」→「バックアップを書き出す」で、事業所の共有フォルダに置く（名前に日時が入ります）</li>
+      <li>管理者さん・相談員さん・外部の担当は、いちばん新しいファイルを「バックアップを読み込む」で開く</li>
+    </ol><p class="note">月1回の振り返りは、同じ画面を一緒に見ながら（対面・画面共有）進めます。${st.savedAt ? `この端末の最後の保存：${esc(st.savedAt)}` : ''}</p></div>`;
+  };
+
+  // ==== ① 今の空き ===============================================================
+  RENDER.kuuki = function () {
+    const w = C.weekStats(st), b = C.backcast(st, TODAY), ms = C.monthStats(st, ui.calYm);
+    const useSeats = !!seatsHtml(0, w.cap);
+    const rows = w.rows.map(r => {
+      const tip = `${r.label}曜：予定 ${r.planned}人・空き ${r.vacant}人・稼働率 ${C.pct(r.rate)}`;
+      const seat = useSeats ? seatsHtml(r.planned, w.cap) : '';
+      return `<div class="wkrow"><span class="d">${r.label}</span>
+        <span class="stepper"><button type="button" tabindex="-1" data-act="pl" data-w="${r.w}" data-d="-1" aria-label="${r.label}曜を1人減らす">−</button><input type="number" inputmode="numeric" min="0" max="${w.cap}" value="${r.planned}" data-f="planned" data-w="${r.w}" aria-label="${r.label}曜の利用予定の人数"><button type="button" tabindex="-1" data-act="pl" data-w="${r.w}" data-d="1" aria-label="${r.label}曜を1人増やす">＋</button></span>
+        <span class="bar${r.over ? ' over' : ''}${seat ? ' seatbar' : ''}" data-tip="${esc(tip)}" role="img" aria-label="${esc(tip)}">${seat || `<i style="width:${Math.min(100, r.rate * 100).toFixed(1)}%"></i>`}</span>
+        <span class="v">${r.over ? pill('red', `定員を${r.over}人超えています`) : `空き <b>${r.vacant}</b>人・${C.pct(r.rate)}`}</span></div>`;
+    }).join('');
+    // カレンダー（壁の月間予定表のように、週の終わりまでます目を埋める）
+    const first = C.parse(`${ui.calYm}-01`), half = w.cap / 2;
+    let cells = C.WD.map((d, i) => `<div class="wh${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${d}</div>`).join('');
+    for (let i = 0; i < first.getDay(); i++) cells += '<div class="cell blank" aria-hidden="true"></div>';
+    for (const x of ms.days) {
+      const td = x.date === TODAY_S ? ' today' : '';
+      if (!st.settings.open[x.w]) { cells += `<div class="cell off${td}"><span class="dn">${x.d.getDate()}</span><span class="small">休み</span></div>`; continue; }
+      if (x.closedDay) { cells += `<button type="button" class="cell closed${td}" data-act="cal" data-date="${x.date}" aria-label="${C.mdw(x.date)} 休み（押すと営業日にもどす）"><span class="dn">${x.d.getDate()}</span><span class="small">休み</span></button>`; continue; }
+      cells += `<button type="button" class="cell${x.vacant >= half ? ' many' : ''}${td}" data-act="cal" data-date="${x.date}" data-tip="${esc(`${C.mdw(x.date)}：予定 ${x.planned}人・空き ${x.vacant}人（押すと休みにする）`)}" aria-label="${C.mdw(x.date)} 空き${x.vacant}人（押すと休みにする）"><span class="dn">${x.d.getDate()}</span><span class="vv"><span class="vl">空き</span>${x.vacant}</span></button>`;
+    }
+    for (let i = (first.getDay() + ms.days.length) % 7; i && i < 7; i++) cells += '<div class="cell blank" aria-hidden="true"></div>';
+    // 逆算
+    const f = b.funnel, p = b.pace;
+    const monthsTxt = `${C.ymShort(p.months[0])}〜${C.ymShort(p.months[p.months.length - 1])}`;
+    let calc;
+    if (b.over) calc = `<p class="err">目標が定員（${w.cap}人）を超えています。目標を直してください。</p>`;
+    else if (b.gap <= 0) calc = `<p class="okbox">今の予定で、目標の1日平均（${b.target}人）に届いています。</p>`;
+    else {
+      const trs = [['新規の問い合わせ', p.inq, b.inqPerMonth, '件'], ['見学', p.visit, b.visitsPerMonth, '件'], ['利用開始', p.start, b.startsPerMonth, '人']]
+        .map(r => `<tr><td>${r[0]}</td><td class="num">${C.fix1(r[1])}${r[3]}</td><td class="num"><b>${r[2] == null ? '—' : `約${C.fix1(r[2])}${r[3]}`}</b></td></tr>`).join('');
+      calc = `<p>目標の稼働率は${C.pct(b.targetRate)}。1日平均をあと <b>${C.fix1(b.gap)}人</b> 上げるには、週${b.perWeek}回の方で <b>約${C.fix1(b.netUsers)}人</b> の増加が要ります（営業が週${w.openDays}日なので、1人で1日平均が${fix2(b.perUser)}人ぶん増える）。利用が終わる方の分（月${C.fix1(b.churnM)}人・${b.churn.n}か月の平均）も足すと、${b.M}か月で <b>約${C.fix1(b.startsTotal)}人</b> の利用開始が要ります。</p>
+      <div class="tblwrap" style="margin-top:10px"><table class="tbl wrapcells"><thead><tr><th>段階</th><th class="num">今のペース（${monthsTxt}の月平均）</th><th class="num">目標に要るペース（毎月）</th></tr></thead><tbody>${trs}</tbody></table></div>
+      ${f.visitToStart == null || f.inqToVisit == null ? '<p class="warnbox" style="margin-top:8px">見学・利用開始の記録が足りないため、一部は計算できません（② 紹介元の「相談の記録」から）。</p>' : ''}
+      <p class="note">割合は直近6か月の相談の記録から：問い合わせ→見学 ${C.pct(f.inqToVisit)}（${f.visited}/${f.inq}件）、見学→利用開始 ${C.pct(f.visitToStart)}（${f.started}/${f.visitN}件）。件数が少ないうちは目安です。</p>`;
+    }
+    return `<div class="ph"><h2>① 今の空き</h2><span class="lead1">曜日ごとの利用予定の人数から、稼働率と空き枠を出します（お名前は入れません）</span></div>
+    <div class="tiles">
+      <div class="tile"><div class="lb">1日平均（予定）</div><div class="val">${C.fix1(w.avg)}<small>人／定員${w.cap}人</small></div><div class="sub"><span class="auto">自動で計算</span></div></div>
+      <div class="tile"><div class="lb">稼働率（予定）</div><div class="val">${C.pct(w.rate)}</div><div class="sub">1日平均 ÷ 定員</div></div>
+      <div class="tile"><div class="lb">1週間の空き</div><div class="val">${w.weekVacant}<small>枠</small></div><div class="sub">営業 週${w.openDays}日 × 定員 − 予定</div></div>
+    </div>
+    <div class="card"><h3>曜日ごとの利用予定 <span class="muted small">その曜日に通う予定の方の人数</span></h3>
+      <div class="wk">${rows}</div>
+      ${useSeats ? `<div class="legend seatkey" aria-hidden="true"><span><i class="sw on"></i>利用予定</span><span><i class="sw"></i>空き</span><span>丸は定員${w.cap}人ぶん</span></div>` : ''}
+      <div class="wkfoot"><span>1週間の予定 <b>${w.sumP}</b>人</span><span>定員の枠 <b>${w.weekSlots}</b></span><span>空き <b>${w.weekVacant}</b>枠</span><span>空きが多いのは <b>${esc(topVacant(w))}</b></span></div>
+    </div>
+    <div class="card"><h3>月の空き <span class="muted small">日にちを押すと、休みにできます（年末年始など）</span></h3>
+      <div class="calhead"><button type="button" class="btn small" data-act="calm" data-d="-1" aria-label="前の月">‹</button><span class="m">${C.ymLabel(ui.calYm)}</span><button type="button" class="btn small" data-act="calm" data-d="1" aria-label="次の月">›</button></div>
+      <div class="cal">${cells}</div>
+      <div class="legend"><span>数字＝その日の空き（人）</span><span><i class="sw many"></i>空きが定員の半分以上の日</span><span><i class="sw closed"></i>休み</span></div>
+      <div class="wkfoot"><span>営業日 <b>${ms.openDays}</b>日</span><span>定員の枠（延べ）<b>${ms.slots}</b></span><span>予定（延べ）<b>${ms.planned}</b></span><span>空き（延べ）<b>${ms.vacant}</b>枠</span><span>稼働率（予定）<b>${C.pct(ms.rate)}</b></span></div>
+      <p class="note">月によって曜日の回数がちがうため、週の稼働率と少しずれます。</p>
+    </div>
+    <div class="card"><h3>目標から逆算する ${pill('amber', '仮の数字・管理者さんと決める')}</h3>
+      <div class="form" style="margin-top:0;margin-bottom:12px"><div class="row">
+        <label class="fld"><span>目標の1日平均（人）</span><input type="number" min="1" max="${w.cap}" step="0.5" value="${esc(st.settings.target)}" data-f="set" data-k="target"></label>
+        <label class="fld"><span>いつまでに（か月）</span><input type="number" min="1" max="36" value="${esc(st.settings.horizon)}" data-f="set" data-k="horizon"></label>
+        <label class="fld"><span>新しい方の利用（週に何回）</span><input type="number" min="1" max="7" step="0.5" value="${esc(st.settings.perWeek)}" data-f="set" data-k="perWeek"></label>
+      </div></div>
+      ${calc}
+    </div>
+    <div class="btns" style="margin-top:12px"><button type="button" class="btn" data-act="go" data-tab="shokai">次へ：② 紹介元</button></div>`;
+  };
+
+  // ==== ② 紹介元 =================================================================
+  RENDER.shokai = function () {
+    const segs = [['offices', '事業所', st.offices.length], ['cases', '相談の記録', st.cases.length], ['contacts', '届けた記録', st.contacts.length]];
+    const seg = `<div class="seg" role="group" aria-label="表示の切り替え">${segs.map(([k, l, n]) => `<button type="button" data-act="sub" data-sub="${k}" aria-pressed="${ui.sub === k}">${l}<span class="c">${n}</span></button>`).join('')}</div>`;
+    const body = ui.sub === 'cases' ? shokaiCases() : ui.sub === 'contacts' ? shokaiContacts() : shokaiOffices();
+    return `<div class="ph"><h2>② 紹介元</h2><span class="lead1">どこから紹介が来ているか・しばらく届けていない所はどこか</span></div>${seg}<div style="margin-top:12px">${body}</div>`;
+  };
+
+  function reachForm(id) {
+    return `<div class="form"><div class="row">
+      <label class="fld"><span>日付</span><input type="date" value="${TODAY_S}" data-nf="reach.date"></label>
+      <label class="fld"><span>届け方</span><select data-nf="reach.how">${C.HOWS.map(h => opt(h, 'FAX')).join('')}</select></label>
+      <label class="fld"><span>届けたもの</span><select data-nf="reach.what">${C.WHATS.map(h => opt(h, '空き状況')).join('')}</select></label>
+    </div><div class="btns"><button type="button" class="btn primary" data-act="reach-save" data-id="${id}">記録する</button><button type="button" class="btn ghost" data-act="form-close">やめる</button></div></div>`;
+  }
+  function officeForm(o) {
+    const x = o || {name: '', kind: C.KINDS[0], cms: '', memo: ''};
+    return `<div class="form"><div class="row">
+      <label class="fld"><span>事業所の名前</span><input type="text" value="${esc(x.name)}" data-nf="office.name" maxlength="60"></label>
+      <label class="fld"><span>種類</span><select data-nf="office.kind">${C.KINDS.map(k => opt(k, x.kind)).join('')}</select></label>
+      <label class="fld"><span>ケアマネさん（任意）</span><input type="text" value="${esc(x.cms)}" data-nf="office.cms" maxlength="80" placeholder="例：田中さん・小林さん"></label>
+    </div><label class="fld"><span>メモ（任意）</span><input type="text" value="${esc(x.memo)}" data-nf="office.memo" maxlength="120"></label>
+    <div class="btns"><button type="button" class="btn primary" data-act="office-save" data-id="${o ? esc(o.id) : ''}">${o ? '直す' : '足す'}</button><button type="button" class="btn ghost" data-act="form-close">やめる</button></div></div>`;
+  }
+  function shokaiOffices() {
+    const reach = C.nextToReach(st, TODAY), rb = C.refsByOffice(st, TODAY), os = C.officeStats(st, TODAY);
+    const max = Math.max(1, ...rb.rows.map(r => r.n));
+    const noRefs = os.filter(x => !x.refs).map(x => C.shortName(x.o.name));
+    const reachHtml = reach.length
+      ? `<ul class="reach" style="padding:0;margin:0">${reach.slice(0, 6).map(x => `<li><div class="reach-row"><span class="nm">${esc(x.o.name)}</span>${pill(x.status === 'never' ? 'amber' : 'red', x.why)}<span class="grow" style="flex:1 1 auto"></span><button type="button" class="btn small" data-act="reach-open" data-id="${esc(x.o.id)}" data-where="top">今日届けた</button></div>${ui.form === `reach_${esc(x.o.id)}_top` ? reachForm(x.o.id) : ''}</li>`).join('')}</ul>`
+      : st.offices.length ? '<p class="okbox">しばらく届けていない事業所はありません</p>' : '<p class="muted">まだ事業所がありません。下の「＋ 事業所を足す」から、居宅介護支援事業所・地域包括支援センター・病院の相談窓口などを入れます。</p>';
+    const items = [...os].sort((a, b) => a.rank - b.rank || b.refs - a.refs || a.o.name.localeCompare(b.o.name, 'ja')).map(officeItem).join('');
+    return `<div class="card"><h3>次に届ける候補 <span class="muted small">しばらく届けていない順（目安 ${esc(st.settings.staleDays)}日）</span></h3>${reachHtml}
+      <p class="note">届けるのは、空き状況・デイの様子・行事のご案内など。売り込みではなく、近況をお伝えする形にします。</p></div>
+    <div class="card"><h3>どこから紹介が来ているか <span class="muted small">直近6か月・${rb.total}件</span> <span class="auto">自動で集計</span></h3>
+      ${rb.rows.length ? `<div class="hbars">${rb.rows.map(r => `<div class="hb" tabindex="0" data-tip="${esc(`${r.name}：${r.n}件`)}"><span class="lb">${esc(C.shortName(r.name))}</span><span class="tr"><i style="width:${(r.n / max * 100).toFixed(1)}%"></i></span><span class="n">${r.n}件</span></div>`).join('')}</div>` : '<p class="muted">まだ相談の記録がありません</p>'}
+      ${noRefs.length ? `<p class="note">直近6か月に紹介がない事業所：${esc(noRefs.join('・'))}</p>` : ''}</div>
+    <div class="card"><h3>事業所の一覧 <span class="muted small">${st.offices.length}か所</span></h3>
+      <div class="btns"><button type="button" class="btn" data-act="form" data-form="office_new">＋ 事業所を足す</button></div>
+      ${ui.form === 'office_new' ? officeForm(null) : ''}
+      <div class="list" style="margin-top:10px">${items}</div></div>`;
+  }
+  function officeItem(x) {
+    const key = 'off_' + x.o.id, open = !!ui.open[key];
+    const status = x.status === 'ok' ? pill('green', '最近届けた') : x.status === 'stale' ? pill('red', `${x.since}日届けていない`) : pill('amber', 'まだ届けたことがない');
+    const last = x.last ? `最後に届けた日 ${C.md(x.last)}（${x.since}日前）` : '届けた記録なし';
+    let body = '';
+    if (open) {
+      const hist = [
+        ...st.cases.filter(c => c.officeId === x.o.id).map(c => ({date: c.d.inq, t: `相談：${C.STAGE_LABEL[C.stageOf(c)]}${c.cm ? `（${c.cm}）` : ''}`})),
+        ...st.contacts.filter(c => c.officeId === x.o.id).map(c => ({date: c.date, t: `届けた：${c.what}（${c.how}）`})),
+      ].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 6);
+      body = `<div class="body">${ui.form === 'office_' + x.o.id ? officeForm(x.o) : `<dl class="kv"><dt>種類</dt><dd>${esc(x.o.kind)}</dd><dt>ケアマネさん</dt><dd>${esc(x.o.cms || '—')}</dd><dt>メモ</dt><dd>${esc(x.o.memo || '—')}</dd><dt>最近のこと</dt><dd>${hist.length ? hist.map(h => `${C.md(h.date)} ${esc(h.t)}`).join('<br>') : '—'}</dd></dl>`}
+        ${ui.form === `reach_${esc(x.o.id)}_item` ? reachForm(x.o.id) : ''}
+        <div class="btns"><button type="button" class="btn small" data-act="reach-open" data-id="${esc(x.o.id)}" data-where="item">今日届けた</button><button type="button" class="btn small" data-act="office-edit" data-id="${esc(x.o.id)}">直す</button><button type="button" class="btn small danger" data-act="office-del" data-id="${esc(x.o.id)}">消す</button></div></div>`;
+    }
+    return `<div class="item${open ? ' open' : ''}"><button type="button" class="sum" data-act="toggle" data-key="${esc(key)}" aria-expanded="${open}">${chev}<span class="nm">${esc(x.o.name)}</span>${pill('gray', C.KIND_SHORT[x.o.kind] || x.o.kind)}<span class="meta">紹介 ${x.refs}件（開始 ${x.starts}）・${esc(last)}</span><span class="grow"></span>${status}</button>${body}</div>`;
+  }
+
+  function caseForm() {
+    const officeOpts = st.offices.map(o => opt(o.id, '', o.name)).join('') + opt(C.DIRECT, '', C.DIRECT_NAME);
+    const days = C.weekStats(st).rows;
+    return `<div class="form"><div class="row">
+      <label class="fld"><span>受けた日</span><input type="date" value="${TODAY_S}" data-nf="case.date"></label>
+      <label class="fld"><span>紹介元</span><select data-nf="case.office">${officeOpts}</select></label>
+      <label class="fld"><span>担当のケアマネさん（任意）</span><input type="text" data-nf="case.cm" maxlength="40" placeholder="例：佐藤さん"></label>
+    </div>
+    <div class="fld"><span>希望の曜日</span><div class="chips">${days.map(r => `<button type="button" class="chip" data-act="want" data-w="${r.w}" aria-pressed="${ui.formWant.has(r.w)}">${r.label}</button>`).join('')}</div></div>
+    <label class="fld"><span>メモ（お名前・病名・住所は書かない）</span><input type="text" data-nf="case.memo" maxlength="120" placeholder="例：入浴の希望あり"></label>
+    <div class="btns"><button type="button" class="btn primary" data-act="case-save">記録する</button><button type="button" class="btn ghost" data-act="form-close">やめる</button></div></div>`;
+  }
+  function shokaiCases() {
+    const f = C.funnel(st, TODAY), want = C.wantDays(st, TODAY), rs = C.topReasons(st, TODAY);
+    const w = C.weekStats(st);
+    const wantTxt = C.WD.map((d, i) => ({d, i, n: want[i]})).filter(x => x.n).sort((a, b) => b.n - a.n).map(x => {
+      const row = w.rows.find(r => r.w === x.i);
+      return `${x.d} ${x.n}件${row ? `（空き${row.vacant}）` : ''}`;
+    }).join('・');
+    const list = [...st.cases].sort((a, b) => (a.d.inq < b.d.inq ? 1 : a.d.inq > b.d.inq ? -1 : 0)).map(caseItem).join('');
+    return `<div class="card"><h3>相談の流れ <span class="muted small">直近6か月</span> <span class="auto">自動で集計</span></h3>
+      <p style="font-size:17px">問い合わせ <b>${f.inq}</b>件 → 見学 <b>${f.visited}</b>件（${C.pct(f.inqToVisit)}） → 利用開始 <b>${f.started}</b>件（見学の${C.pct(f.visitToStart)}）</p>
+      <dl class="kv" style="margin-top:8px"><dt>希望の多い曜日</dt><dd>${esc(wantTxt || '—')}</dd><dt>見送りの理由</dt><dd>${esc(rs.map(x => `${x.r} ${x.n}件`).join('・') || '—')}</dd></dl></div>
+    <div class="card"><h3>相談の記録 <span class="muted small">1件＝1行。お名前は入れません</span></h3>
+      <div class="btns"><button type="button" class="btn primary" data-act="form" data-form="case_new">＋ 相談を記録する</button></div>
+      ${ui.form === 'case_new' ? caseForm() : ''}
+      <div class="list" style="margin-top:10px">${list || '<p class="muted">まだありません</p>'}</div></div>`;
+  }
+  function caseItem(c) {
+    const key = 'case_' + c.id, open = !!ui.open[key], sg = C.stageOf(c);
+    const dots = `<span class="dots">${C.STAGES.map(s => `<span class="dt${c.d[s.k] ? ' on' : ''}">${s.label}${c.d[s.k] ? ' ' + C.md(c.d[s.k]) : ''}</span>`).join('→')}${c.drop ? `<span class="dt drop">見送り ${C.md(c.drop.date)}</span>` : ''}</span>`;
+    const stp = sg === 'start' ? pill('green', '利用開始') : sg === 'drop' ? pill('red', '見送り') : pill('violet', '進行中');
+    const want = (c.want || []).map(w => C.WD[w]).join('・') || '—';
+    let body = '';
+    if (open) {
+      const nexts = [];
+      if (!c.drop && !c.d.start) {
+        if (!c.d.visit) nexts.push(['visit', '見学した']);
+        if (c.d.visit && !c.d.trial) nexts.push(['trial', '体験した']);
+        if (c.d.visit) nexts.push(['start', '利用開始']);
+        nexts.push(['drop', '見送りにする']);
+      }
+      body = `<div class="body"><dl class="kv"><dt>受けた日</dt><dd>${C.mdw(c.d.inq)}</dd><dt>紹介元</dt><dd>${esc(C.officeName(st, c.officeId))}${c.cm ? `（${esc(c.cm)}）` : ''}</dd><dt>希望の曜日</dt><dd>${esc(want)}</dd>${c.drop ? `<dt>見送りの理由</dt><dd>${esc(c.drop.reason)}</dd>` : ''}<dt>メモ</dt><dd>${esc(c.memo || '—')}</dd></dl>
+        ${nexts.length ? `<div class="form" style="margin-top:0"><div class="row"><label class="fld"><span>日付</span><input type="date" value="${TODAY_S}" data-nf="cs.date.${esc(c.id)}"></label><label class="fld"><span>見送りの理由（見送りのとき）</span><select data-nf="cs.reason.${esc(c.id)}">${C.REASONS.map(r => opt(r, '')).join('')}</select></label></div>
+        <div class="btns">${nexts.map(([k, l]) => `<button type="button" class="btn small${k === 'drop' ? ' danger' : ''}" data-act="case-stage" data-id="${esc(c.id)}" data-stage="${k}">${l}</button>`).join('')}</div></div>` : ''}
+        <div class="btns">${sg !== 'inq' ? `<button type="button" class="btn small" data-act="case-undo" data-id="${esc(c.id)}">最後の記録を取り消す</button>` : ''}<button type="button" class="btn small danger" data-act="case-del" data-id="${esc(c.id)}">この相談を消す</button></div></div>`;
+    }
+    return `<div class="item${open ? ' open' : ''}"><button type="button" class="sum" data-act="toggle" data-key="${esc(key)}" aria-expanded="${open}">${chev}<span class="nm">${C.md(c.d.inq)} ${esc(C.shortName(C.officeName(st, c.officeId)))}</span><span class="meta">希望：${esc(want)}</span>${dots}<span class="grow"></span>${stp}</button>${body}</div>`;
+  }
+
+  function shokaiContacts() {
+    const list = [...st.contacts].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).map(c => `<div class="item"><div class="sum" style="cursor:default"><span class="nm">${C.md(c.date)}</span><span>${esc(C.officeName(st, c.officeId))}</span><span class="meta">${esc(c.how)}・${esc(c.what)}${c.memo ? `・${esc(c.memo)}` : ''}</span><span class="grow"></span><button type="button" class="btn small ghost" data-act="contact-del" data-id="${esc(c.id)}" aria-label="この記録を消す">消す</button></div></div>`).join('');
+    const form = ui.form === 'contact_new' ? `<div class="form"><div class="row">
+      <label class="fld"><span>日付</span><input type="date" value="${TODAY_S}" data-nf="ct.date"></label>
+      <label class="fld"><span>事業所</span><select data-nf="ct.office">${st.offices.map(o => opt(o.id, '', o.name)).join('')}</select></label>
+      <label class="fld"><span>届け方</span><select data-nf="ct.how">${C.HOWS.map(h => opt(h, 'FAX')).join('')}</select></label>
+      <label class="fld"><span>届けたもの</span><select data-nf="ct.what">${C.WHATS.map(h => opt(h, '空き状況')).join('')}</select></label>
+    </div><label class="fld"><span>メモ（任意）</span><input type="text" data-nf="ct.memo" maxlength="120"></label>
+    <div class="btns"><button type="button" class="btn primary" data-act="contact-save">記録する</button><button type="button" class="btn ghost" data-act="form-close">やめる</button></div></div>` : '';
+    return `<div class="card"><h3>届けた記録 <span class="muted small">いつ・どこに・何を届けたか</span></h3>
+      <div class="btns"><button type="button" class="btn primary" data-act="form" data-form="contact_new">＋ 届けた記録をつける</button></div>${form}
+      <div class="list" style="margin-top:10px">${list || '<p class="muted">まだありません</p>'}</div></div>`;
+  }
+
+  // ==== AIの欄（強み・お知らせ・行事の告知で共通）================================
+  function aiSteps(key, prompt, sampleNote) {
+    ui.prompts[key] = prompt;
+    const a = st.ai[key];
+    if (a && a.edit) {
+      return `<div class="ai-done"><span>${a.source === 'sample' ? '<span class="sample-tag">見本の返答</span> を読み込みました（AIの答えではありません）' : 'AIの返答を読み込みました'}。下で確かめてください。</span><span style="flex:1 1 auto"></span><button type="button" class="btn small" data-act="ai-reset" data-key="${esc(key)}">返答を貼り直す</button></div>`;
+    }
+    const copied = !!ui.copied[key];
+    return `<div class="ai"><ol>
+      <li><span class="k">1</span><div><div class="t">指示文をコピーする</div><div class="btns"><button type="button" class="btn${copied ? '' : ' primary'}" data-act="ai-copy" data-key="${esc(key)}">指示文をコピー</button></div><details data-prompt-box="${esc(key)}"><summary>指示文の中身を見る</summary><pre>${esc(prompt)}</pre></details></div></li>
+      <li><span class="k">2</span><div><div class="t">ChatGPT・Claude などに貼って送る</div><div class="muted small">AIのアカウントがなくても、下の「見本の返答で試す」で最後まで試せます。</div></div></li>
+      <li><span class="k">3</span><div><div class="t">返ってきた答えを、ここに貼る</div><textarea class="inp" rows="5" data-ai-reply="${esc(key)}" placeholder="AIの返答をそのまま貼る">${esc((a && a.reply) || '')}</textarea>${ui.aiErr[key] ? `<p class="err" style="margin-top:6px">${esc(ui.aiErr[key])}</p>` : ''}
+        <div class="btns" style="margin-top:8px"><button type="button" class="btn${copied ? ' primary' : ''}" data-act="ai-read" data-key="${esc(key)}">読み込む</button><button type="button" class="btn ghost" data-act="ai-sample" data-key="${esc(key)}">見本の返答で試す</button></div>${sampleNote ? `<p class="note">${esc(sampleNote)}</p>` : ''}</div></li>
+    </ol></div>`;
+  }
+  function aiKind(key) { return key === 'strengths' ? 'strengths' : key === 'notice' ? 'notice' : 'event'; }
+  function eventOfKey(key) { return st.events.find(e => 'ev_' + e.id === key); }
+  function aiRead(key, text, source) {
+    const kind = aiKind(key);
+    const r = kind === 'strengths' ? C.parseStrengths(text) : kind === 'notice' ? C.parseNotice(text) : C.parseEvent(text);
+    if (!r.ok) { ui.aiErr[key] = r.error; st.ai[key] = {reply: text}; save(); render(); return; }
+    ui.aiErr[key] = '';
+    st.ai[key] = {reply: text, source, edit: kind === 'strengths' ? {items: r.items, notes: r.notes} : r.v, ticks: {}};
+    if (kind === 'notice') st.ai[key].ym = ui.noticeYm;
+    save(); render();
+    toast(source === 'sample' ? '見本の返答を読み込みました。赤い所を確かめてください' : '読み込みました。赤い所を確かめてください');
+  }
+  function aiSample(key) {
+    const kind = aiKind(key);
+    if (kind === 'strengths') return C.sampleStrengthsReply();
+    if (kind === 'notice') return C.sampleNoticeReply(C.noticeContext(st, TODAY, ui.noticeYm));
+    return C.sampleEventReply(eventOfKey(key));
+  }
+
+  // ==== ③ 強み ===================================================================
+  function evidHtml(it) {
+    if (!it.memo.length) return '<b>もとにしたメモ</b><span>（番号がありません）</span>';
+    return '<b>もとにしたメモ</b>' + it.memo.map(n => {
+      const m = st.memos[n - 1];
+      return m ? `<span>メモ${esc(n)}（${esc(m.kind)}）${esc(m.text)}</span>` : `<span class="miss">メモ${esc(n)}：ありません</span>`;
+    }).join('');
+  }
+  function strengthCheck() {
+    const a = st.ai.strengths;
+    if (!a || !a.edit) return '';
+    const items = a.edit.items, ticks = a.ticks || {};
+    const all = items.map(it => C.checkStrength(it, st.memos));
+    const allTicked = items.length > 0 && items.every((_, i) => ticks[i]);
+    return `<div class="chk" style="margin-top:12px">${a.edit.notes && a.edit.notes.length ? `<p class="warnbox">${esc(a.edit.notes.join(' '))}</p>` : ''}
+      ${items.map((it, i) => `<div class="chkitem ${all[i].some(f => f.lv === 'red') ? 'bad' : 'good'}" id="sci-${i}">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,200px);gap:10px">
+          <label class="fld"><span>強み${i + 1}の見出し</span><input type="text" value="${esc(it.title)}" data-ai-edit="strengths" data-i="${i}" data-k="title"></label>
+          <label class="fld"><span>もとにしたメモの番号</span><input type="text" value="${esc(it.memo.join(','))}" data-ai-edit="strengths" data-i="${i}" data-k="memo" inputmode="numeric"></label>
+        </div>
+        <label class="fld"><span>説明</span><textarea rows="2" data-ai-edit="strengths" data-i="${i}" data-k="desc">${esc(it.desc)}</textarea></label>
+        <div class="evid" id="sev-${i}">${evidHtml(it)}</div>
+        <ul class="flags" id="sfl-${i}">${flagsHtml(all[i], OK_STR, 'info')}</ul>
+        <label class="tick"><input type="checkbox" data-ai-tick="strengths" data-i="${i}"${ticks[i] ? ' checked' : ''}> メモと合っている（確かめた）</label>
+      </div>`).join('')}
+      <label class="tick"><input type="checkbox" data-f="withStaff"${a.withStaff ? ' checked' : ''}> 管理者さん・スタッフと読み合わせた（あとからでもよい）</label>
+      <div class="btns"><button type="button" class="btn primary" data-act="str-save"${allTicked ? '' : ' disabled'}>この${items.length}つを強みとして保存</button><span class="muted small" id="strHint">${allTicked ? '' : '全部に「確かめた」の印をつけると保存できます'}</span></div>
+    </div>`;
+  }
+  RENDER.tsuyomi = function () {
+    const s = st.strengths, warns = C.memoWarnings(st);
+    const memoList = st.memos.map((m, i) => `<div class="item"><div class="sum" style="cursor:default"><span class="nm">メモ${i + 1}</span>${pill(m.kind === 'スタッフの声' ? '' : m.kind === 'ケアマネさんの声' ? 'violet' : 'gray', m.kind)}<span style="flex:1 1 300px">${esc(m.text)}</span><button type="button" class="btn small ghost" data-act="memo-del" data-id="${esc(m.id)}" aria-label="メモ${i + 1}を消す">消す</button></div></div>`).join('');
+    const memoForm = ui.form === 'memo_new' ? `<div class="form"><div class="row"><label class="fld"><span>だれの声・何の様子か</span><select data-nf="memo.kind">${C.MEMO_KINDS.map(k => opt(k, 'スタッフの声')).join('')}</select></label></div>
+      <label class="fld"><span>メモ（お名前・病名は書かない）</span><textarea rows="2" data-nf="memo.text" maxlength="200" placeholder="例：帰りの送迎で「今日も楽しかった」と話す方が多い"></textarea></label>
+      <div class="btns"><button type="button" class="btn primary" data-act="memo-save">足す</button><button type="button" class="btn ghost" data-act="form-close">やめる</button></div></div>` : '';
+    const confirmed = s.confirmedAt ? `<div class="card"><h3>確かめた強み ${pill('green', `${C.md(s.confirmedAt)} 確かめ済み`)}${s.withStaff ? pill('green', 'スタッフと読み合わせ済み') : pill('gray', 'スタッフとの読み合わせはまだ')}</h3>
+      <div class="strcards">${s.items.map((x, i) => `<div class="strcard"><div class="h">${i + 1}. ${esc(x.title)}</div><div class="d">${esc(x.desc)}</div><div class="e">もとにしたメモ：${esc(x.memo.map(n => 'メモ' + n).join('・') || 'なし')}</div></div>`).join('')}</div>
+      <div class="btns" style="margin-top:10px">${s.withStaff ? '' : '<button type="button" class="btn small" data-act="str-staff">スタッフと読み合わせた</button>'}<button type="button" class="btn small" data-act="str-redo">作り直す（メモを足したとき）</button><button type="button" class="btn small" data-act="go" data-tab="oshirase">次へ：④ お知らせに使う</button></div></div>` : '';
+    const showAi = !s.confirmedAt || ui.strRedo;
+    return `<div class="ph"><h2>③ 強み</h2><span class="lead1">スタッフの声・利用者さんの様子から、ケアマネさんに伝わる強みを3つにまとめます</span></div>
+    ${confirmed}
+    <div class="card"><h3>集めたメモ <span class="muted small">${st.memos.length}件・お名前は書かない</span></h3>
+      <div class="list">${memoList || '<p class="muted">まだありません</p>'}</div>
+      <div class="btns" style="margin-top:10px"><button type="button" class="btn" data-act="form" data-form="memo_new">＋ メモを足す</button></div>${memoForm}</div>
+    ${showAi ? `<div class="card"><h3>AIで強みを3つに下書きする</h3>
+      ${st.memos.length < 3 ? `<p class="warnbox" style="margin-bottom:10px">メモが${st.memos.length}件です。3件以上あると、強みを出しやすくなります。</p>` : ''}
+      ${warns.length ? `<p class="warnbox" style="margin-bottom:10px">AIに貼る前に消してください：${esc(warns.map(x => `メモ${x.i + 1}の「${x.words.join('」「')}」`).join('、'))}（名前・電話番号のような言葉）</p>` : ''}
+      ${aiSteps('strengths', C.strengthsPrompt(st), '見本の返答は、最初から入っているメモ8件に合わせて書いたものです（わざと1か所、言い切りの言葉を入れています）。')}
+      ${strengthCheck()}</div>` : ''}`;
+  };
+
+  // ==== ④ 空き状況のお知らせ ======================================================
+  function noticeValues(saved, a) { return saved && !(a && a.edit) ? saved : a && a.edit ? a.edit : null; }
+  function newNoticeReds(saved, ctx) {
+    const acc = saved.accepted || [];
+    return C.checkNotice(saved, ctx).all.filter(f => f.lv === 'red' && !acc.includes(f.t));
+  }
+  const facilityName = () => st.settings.facility || '（事業所の名前）';
+  const contactText = () => st.settings.contact || '（連絡先）';
+  function noticeHtml(v, ctx, draft) {
+    const cap = C.clampInt(st.settings.capacity, 1, 999);
+    const strengths = ctx.strengths.length ? ctx.strengths : [];
+    const cells = ctx.rows.map(r => `<td>${ctx.mode === 'number' ? `${r.vacant}<small>名</small>` : `${r.mark}<small>${C.MARK_WORD[r.mark]}</small>`}</td>`).join('');
+    const ct = ctx.closedLabel + (ctx.reopen.length ? `（${ctx.reopen.map(d => C.md(d)).join('・')}から通常どおり）` : '');
+    return `<div class="a4">${draft ? '<div class="a4-draft">下書き（確かめる前）</div>' : ''}
+      <div class="a4-top"><div><div class="a4-title">${esc(v.title || '空き状況のお知らせ')}</div><div class="a4-ym">${C.ymLabel(ctx.ym)}</div></div><div class="a4-fac"><b>${esc(facilityName())}</b>地域密着型デイサービス（定員${cap}名）</div></div>
+      <p class="a4-lead">${esc(v.lead)}</p>
+      <table><tr><th>曜日</th>${ctx.rows.map(r => `<th>${r.label}</th>`).join('')}</tr><tr><th>${ctx.mode === 'number' ? '空き' : '空き状況'}</th>${cells}</tr></table>
+      <p class="a4-key">${ctx.mode === 'number' ? '' : '<span class="a4-marks">○ 空きあり　△ 少しあり　× 空きなし</span>'}<span>（${C.md(ctx.asOf)}時点の予定から）${ct ? `　休み：${esc(ct)}` : ''}</span></p>
+      ${strengths.length ? `<h4>私たちが大切にしていること</h4><ol>${strengths.map((s, i) => `<li><b>${esc(s.title)}</b>${esc(v.points[i] || s.desc)}</li>`).join('')}</ol>` : ''}
+      ${ctx.event ? `<h4>行事のご案内</h4><div class="a4-ev"><b>${C.jdw(ctx.event.date)}　${esc(ctx.event.name)}</b><br>${esc(v.event)}</div>` : ''}
+      <div class="a4-contact">見学・体験のご相談：${esc(contactText())}</div>
+    </div>`;
+  }
+  function noticeCheck(ctx, a) {
+    const v = a.edit, fl = C.checkNotice(v, ctx), ticks = a.ticks || {};
+    const fieldRow = (label, k, i, val, limit, flags, rows) => {
+      const id = `${k}${i == null ? '' : i}`;
+      const attrs = `data-ai-edit="notice" data-k="${k}"${i == null ? '' : ` data-i="${i}"`}`;
+      return `<div class="chkitem ${flags.some(f => f.lv === 'red') ? 'bad' : 'good'}" id="nci-${id}"><label class="fld"><span>${esc(label)}（目安${limit}字）</span>${rows ? `<textarea rows="${rows}" ${attrs}>${esc(val)}</textarea>` : `<input type="text" value="${esc(val)}" ${attrs}>`}</label><ul class="flags" id="nfl-${id}">${flagsHtml(flags, OK_NOTICE)}</ul></div>`;
+    };
+    const tbl = `<div class="tblwrap"><table class="tbl"><thead><tr><th>くらべる表（この画面が数えたもの）</th>${ctx.rows.map(r => `<th class="num">${r.label}</th>`).join('')}</tr></thead><tbody><tr><td>空き</td>${ctx.rows.map(r => `<td class="num"><b>${r.mark}</b> ${r.vacant}名</td>`).join('')}</tr></tbody></table></div>`;
+    const labels = ['曜日と空きが、表と合っている', '強み・行事は、確かめた内容のとおり', 'お名前・病名・電話番号が入っていない'];
+    const allTicked = labels.every((_, i) => ticks[i]);
+    return `<div class="chk" style="margin-top:12px">${tbl}
+      ${fieldRow('送付状の本文（FAX・メールに添える文）', 'cover', null, v.cover, C.NOTICE_LIMITS.cover, fl.cover, 5)}
+      <div class="grid2">${fieldRow('お知らせの見出し', 'title', null, v.title, C.NOTICE_LIMITS.title, fl.title, 0)}${fieldRow('見出しの下の一文', 'lead', null, v.lead, C.NOTICE_LIMITS.lead, fl.lead, 0)}</div>
+      ${ctx.strengths.length ? `<div class="grid2">${ctx.strengths.map((s, i) => fieldRow(`強み${i + 1}「${s.title}」の短い説明`, 'point', i, v.points[i], C.NOTICE_LIMITS.point, fl.points[i], 0)).join('')}</div>` : ''}
+      ${ctx.event ? fieldRow(`行事の一言（${C.mdw(ctx.event.date)} ${ctx.event.name}）`, 'event', null, v.event, C.NOTICE_LIMITS.event, fl.event, 0) : ''}
+      <div class="chkitem">${labels.map((l, i) => `<label class="tick"><input type="checkbox" data-ai-tick="notice" data-i="${i}"${ticks[i] ? ' checked' : ''}> ${esc(l)}</label>`).join('')}</div>
+      <div class="btns"><button type="button" class="btn primary" data-act="notice-save"${allTicked ? '' : ' disabled'}>このお知らせを使う</button><span class="muted small" id="noticeHint">${allTicked ? '' : '3つとも印をつけると使えます（印刷はそのあと）'}</span></div>
+    </div>`;
+  }
+  RENDER.oshirase = function () {
+    const ym = ui.noticeYm, ctx = C.noticeContext(st, TODAY, ym);
+    const a = st.ai.notice && st.ai.notice.ym === ym ? st.ai.notice : null;
+    const saved = st.notices[ym] && st.notices[ym].confirmedAt ? st.notices[ym] : null;
+    // 確かめたあとに新しく出た赤だけを見る（人が「このまま使う」を選んだものは除く）
+    const savedFlags = saved ? newNoticeReds(saved, ctx) : [];
+    const months = [CUR, C.ymAdd(CUR, 1)];
+    const seg = `<div class="seg" role="group" aria-label="どの月のお知らせか">${months.map(m => `<button type="button" data-act="nmonth" data-ym="${m}" aria-pressed="${m === ym}">${C.ymLabel(m)}</button>`).join('')}</div>`;
+    const modeSeg = `<div class="seg" role="group" aria-label="空きの出し方">${[['mark', '記号（○△×）で出す'], ['number', '人数で出す']].map(([k, l]) => `<button type="button" data-act="nmode" data-mode="${k}" aria-pressed="${ctx.mode === k}">${l}</button>`).join('')}</div>`;
+    const mats = `<div class="card"><h3>材料（この画面の記録から自動で集めます）</h3>
+      <dl class="kv"><dt>空き状況</dt><dd>${ctx.rows.map(r => `${r.label} ${ctx.mode === 'number' ? `空き${r.vacant}名` : `${r.mark}`}`).join('・')} <span class="auto">① 今の空きから</span>${ctx.closedLabel ? `<br>休み：${esc(ctx.closedLabel)}` : ''}</dd>
+      <dt>強み</dt><dd>${ctx.strengths.length ? esc(ctx.strengths.map(s => s.title).join('／')) + ' <span class="auto">③ 強みから</span>' : '<span class="pill amber">まだ確かめていません</span> <button type="button" class="linkbtn" data-act="go" data-tab="tsuyomi">③ 強みへ</button>（なくても作れます）'}</dd>
+      <dt>行事</dt><dd>${ctx.event ? `${C.mdw(ctx.event.date)} ${esc(ctx.event.name)}${ctx.event.invite ? '（見学・体験も受付）' : ''} <span class="auto">⑤ 行事から</span>` : 'この月の行事はありません'}</dd>
+      <dt>事業所・連絡先</dt><dd>${esc(facilityName())}／${esc(contactText())} <button type="button" class="linkbtn" data-act="go" data-tab="settings">設定で直す</button></dd></dl>
+      <div class="btns" style="margin-top:10px">${modeSeg}</div><p class="note">人数を出すか、記号で出すかを選べます（記号の目安：空き${esc(st.settings.markOk)}名以上で○・1名以上で△・0名で×。目安は設定で直せます）。</p></div>`;
+    const v = noticeValues(saved, a);
+    let aiCard;
+    if (saved && !a) {
+      const acc = saved.accepted || [];
+      aiCard = `<div class="card"><h3>このお知らせ ${pill('green', `${C.md(saved.confirmedAt)} 確かめ済み`)}${saved.sentN ? pill('green', `${saved.sentN}か所に届けた記録あり`) : ''}</h3>
+        ${acc.length ? `<p class="warnbox" style="margin-bottom:8px" id="acceptedNote">確かめたうえで、このまま使うことにした注意（${C.md(saved.acceptedAt || saved.confirmedAt)}）：${esc(acc.join('／'))}</p>` : ''}
+        ${savedFlags.length ? `<div class="err" style="margin-bottom:8px" id="newReds">確かめたあとに数字が変わりました：${esc(savedFlags.map(f => f.t).join('／'))}
+          <div class="btns" style="margin-top:8px"><button type="button" class="btn small" data-act="notice-redo">確かめ直す</button><button type="button" class="btn small" data-act="notice-accept">このまま使う</button></div></div>` : ''}
+        <div class="cover" id="coverText">${esc(saved.cover)}</div>
+        <div class="btns" style="margin-top:10px"><button type="button" class="btn primary" data-act="print-notice"${savedFlags.length ? ' disabled' : ''}>A4を印刷する</button><button type="button" class="btn" data-act="copy-cover">送付文をコピー</button><button type="button" class="btn" data-act="notice-redo">確かめ直す・作り直す</button></div></div>`;
+    } else {
+      aiCard = `<div class="card"><h3>AIで文を下書きする <span class="muted small">送付文とA4の文。表の数字はこの画面が入れます</span></h3>
+        ${aiSteps('notice', C.noticePrompt(ctx), '見本の返答は、この画面が今の数字から作ったものです（わざと1か所、人数を違えています）。')}
+        ${a && a.edit ? noticeCheck(ctx, a) : ''}</div>`;
+    }
+    const preview = v ? `<div class="card"><h3>A4のお知らせ（白黒のFAXでも読める作り）${!saved || a ? ' ' + pill('red', '下書き') : ''}</h3><div class="a4box"><div class="a4scale" id="a4prev">${noticeHtml(v, ctx, !saved || !!a)}</div></div></div>` : '';
+    let deliver = '';
+    if (saved && !a && !savedFlags.length) {
+      const reachIds = new Set(C.nextToReach(st, TODAY).slice(0, 5).map(x => x.o.id));
+      deliver = !st.offices.length ? `<div class="card"><h3>届けた記録をつける</h3><p class="muted">まだ事業所がありません。<button type="button" class="linkbtn" data-act="go" data-tab="shokai">② 紹介元</button>で事業所を足すと、ここで届けた記録をつけられます。</p></div>`
+        : `<div class="card"><h3>届けた記録をつける <span class="muted small">届けた事業所に印をつける</span></h3>
+        <div class="list">${C.officeStats(st, TODAY).map(x => `<label class="tick boxed"><input type="checkbox" data-nf="send.${esc(x.o.id)}"${reachIds.has(x.o.id) ? ' checked' : ''}> ${esc(x.o.name)} <span class="muted small">${x.last ? `最後 ${C.md(x.last)}` : '届けたことなし'}</span></label>`).join('')}</div>
+        <div class="form"><div class="row"><label class="fld"><span>日付</span><input type="date" value="${TODAY_S}" data-nf="send.date"></label><label class="fld"><span>届け方</span><select data-nf="send.how">${C.HOWS.map(h => opt(h, 'FAX')).join('')}</select></label></div>
+        <div class="btns"><button type="button" class="btn" data-act="notice-record">届けた記録をつける</button></div></div></div>`;
+    }
+    return `<div class="ph"><h2>④ 空き状況のお知らせ</h2><span class="lead1">ケアマネさんへの送付文と、A4一枚のお知らせ。AIが下書きし、人が確かめてから使います</span></div>
+      <div class="btns" style="margin-bottom:12px">${seg}</div>${mats}${aiCard}${preview}${deliver}`;
+  };
+  AFTER.oshirase = () => fitA4();
+  function fitA4() {
+    $$('.a4box').forEach(box => {
+      const sc = box.querySelector('.a4scale'), a4 = box.querySelector('.a4');
+      if (!sc || !a4) return;
+      const k = Math.min(1, (box.clientWidth - 24) / 794);
+      sc.style.transform = `scale(${k})`;
+      box.style.height = `${Math.ceil(a4.offsetHeight * k) + 24}px`;
+    });
+  }
+  function updateNoticeLive() {
+    const a = st.ai.notice; if (!a || !a.edit) return;
+    const ctx = C.noticeContext(st, TODAY, ui.noticeYm), fl = C.checkNotice(a.edit, ctx);
+    const upd = (id, flags) => { const ul = $('#nfl-' + id), box = $('#nci-' + id); if (ul) ul.innerHTML = flagsHtml(flags, OK_NOTICE); if (box) box.className = 'chkitem ' + (flags.some(f => f.lv === 'red') ? 'bad' : 'good'); };
+    upd('cover', fl.cover); upd('title', fl.title); upd('lead', fl.lead); upd('event', fl.event);
+    fl.points.forEach((f, i) => upd('point' + i, f));
+    const prev = $('#a4prev'); if (prev) { prev.innerHTML = noticeHtml(a.edit, ctx, true); fitA4(); }
+  }
+
+  // ==== ⑤ 行事 ===================================================================
+  function eventCheck(e, a) {
+    const fl = C.checkEvent(a.edit, e, C.closedKnown(st)), tick = !!(a.ticks || {})[0], key = 'ev_' + e.id;
+    const row = (label, k, val, limit, flags) => `<div class="chkitem ${flags.some(f => f.lv === 'red') ? 'bad' : 'good'}" id="eci-${esc(e.id)}-${k}"><label class="fld"><span>${esc(label)}（目安${limit}字）</span><textarea rows="3" data-ai-edit="${esc(key)}" data-k="${k}">${esc(val)}</textarea></label><ul class="flags" id="efl-${esc(e.id)}-${k}">${flagsHtml(flags, OK_EVENT)}</ul></div>`;
+    return `<div class="chk" style="margin-top:10px">${row('ご家族向け（連絡帳・掲示）', 'family', a.edit.family, 150, fl.family)}${row('ケアマネさん向けの一言', 'cm', a.edit.cm, 80, fl.cm)}
+      <label class="tick"><input type="checkbox" data-ai-tick="${esc(key)}" data-i="0"${tick ? ' checked' : ''}> 日にち・曜日・内容を確かめた</label>
+      <div class="btns"><button type="button" class="btn primary" data-act="ev-ann-save" data-id="${esc(e.id)}"${tick ? '' : ' disabled'}>この文を使う</button></div></div>`;
+  }
+  function updateEventLive(key) {
+    const e = eventOfKey(key), a = st.ai[key]; if (!e || !a || !a.edit) return;
+    const fl = C.checkEvent(a.edit, e, C.closedKnown(st));
+    ['family', 'cm'].forEach(k => {
+      const ul = document.getElementById(`efl-${e.id}-${k}`), box = document.getElementById(`eci-${e.id}-${k}`);
+      if (ul) ul.innerHTML = flagsHtml(fl[k], OK_EVENT);
+      if (box) box.className = 'chkitem ' + (fl[k].some(f => f.lv === 'red') ? 'bad' : 'good');
+    });
+  }
+  function eventDetail(e) {
+    const d = C.parse(e.date), w = C.weekStats(st), row = d ? w.rows.find(r => r.w === d.getDay()) : null;
+    const maxVac = Math.max(...w.rows.map(r => r.vacant));
+    const hint = !d ? '' : !row ? pill('red', 'この曜日は営業していません') : `この日は${row.label}曜（空き${row.vacant}人${row.vacant === maxVac ? '・空きが一番多い曜日。見学・体験の日にしやすい' : ''}）`;
+    const done = e.checklist.filter(c => c.done).length, key = 'ev_' + e.id, past = d && d < TODAY;
+    const a = st.ai[key];
+    const ann = e.announce && !(a && a.edit)
+      ? `<div class="chkitem good"><div class="muted small">ご家族向け（${C.md(e.announce.at)} 確かめ済み）</div><div class="cover" id="ann-family-${esc(e.id)}">${esc(e.announce.family)}</div><div class="muted small" style="margin-top:6px">ケアマネさん向け</div><div class="cover" id="ann-cm-${esc(e.id)}">${esc(e.announce.cm)}</div>
+         <div class="btns" style="margin-top:8px"><button type="button" class="btn small" data-act="copy-ann" data-id="${esc(e.id)}" data-k="family">ご家族向けをコピー</button><button type="button" class="btn small" data-act="copy-ann" data-id="${esc(e.id)}" data-k="cm">ケアマネさん向けをコピー</button><button type="button" class="btn small" data-act="ev-ann-redo" data-id="${esc(e.id)}">作り直す</button></div></div>`
+      : aiSteps(key, C.eventPrompt(e), '見本の返答は、この行事の予定からこの画面が作ったものです。') + (a && a.edit ? eventCheck(e, a) : '');
+    const rv = e.review || {};
+    const annOpen = !!ui.open['evann_' + e.id] || !!(a && (a.edit || a.reply)) || !!e.announce;
+    const revOpen = !!ui.open['evrev_' + e.id] || past || !!(e.review && e.review.at);
+    return `<div class="body">
+      <div class="form" style="margin-top:0"><div class="row">
+        <label class="fld"><span>行事の名前</span><input type="text" value="${esc(e.name)}" data-f="ev" data-id="${esc(e.id)}" data-k="name" maxlength="40"></label>
+        <label class="fld"><span>日にち</span><input type="date" value="${esc(e.date)}" data-f="ev" data-id="${esc(e.id)}" data-k="date"></label>
+        <label class="fld"><span>まとめ役</span><input type="text" value="${esc(e.lead)}" data-f="ev" data-id="${esc(e.id)}" data-k="lead" maxlength="40" placeholder="例：Bさん（介護職）"></label>
+      </div>
+      <label class="fld"><span>ねらい（誰に、何を感じてほしいか）</span><input type="text" value="${esc(e.purpose)}" data-f="ev" data-id="${esc(e.id)}" data-k="purpose" maxlength="80" placeholder="${esc(e.aim)}"></label>
+      <label class="tick"><input type="checkbox" data-f="ev" data-id="${esc(e.id)}" data-k="invite"${e.invite ? ' checked' : ''}> 見学・体験の方も受け付ける（ケアマネさん・ご家族を招く）</label>
+      <div class="muted small">${hint}</div><div class="muted small">まとめ役はスタッフで順番に任せると、次のまとめ役が育ちます。</div></div>
+      <div><h4 class="sec-h">準備のチェック <span class="muted small">${done}/${e.checklist.length}</span></h4><div class="progress"><i style="width:${(done / e.checklist.length * 100).toFixed(0)}%"></i></div>
+        <ul class="checklist">${e.checklist.map((c, i) => `<li><label class="tick"><input type="checkbox" data-f="evcheck" data-id="${esc(e.id)}" data-i="${i}"${c.done ? ' checked' : ''}> <span${c.done ? ' class="done-t"' : ''}>${esc(c.t)}</span></label></li>`).join('')}</ul>
+        <div class="btns" style="margin-top:6px"><input type="text" class="inp" style="max-width:360px" data-nf="evadd.${esc(e.id)}" maxlength="60" placeholder="やることを足す"><button type="button" class="btn small" data-act="ev-check-add" data-id="${esc(e.id)}">足す</button></div></div>
+      <div><h4 class="sec-h">告知文（ご家族・ケアマネさん向け） ${e.announce ? '' : pill('amber', 'まだ')}</h4>${annOpen ? ann : `<div class="btns"><button type="button" class="btn small" data-act="open" data-key="evann_${esc(e.id)}">AIで下書きする</button></div>`}</div>
+      <div><h4 class="sec-h">振り返り ${e.review && e.review.at ? pill('green', `${C.md(e.review.at)} 保存済み`) : past ? pill('amber', 'まだ') : '<span class="muted small">行事のあとに入れます</span>'}</h4>
+        ${revOpen ? `<div class="form" style="margin-top:0"><div class="row">
+          <label class="fld"><span>参加した利用者さんの人数</span><input type="number" min="0" max="99" value="${esc(rv.attend == null ? '' : rv.attend)}" data-f="evrev" data-id="${esc(e.id)}" data-k="attend"></label>
+          <label class="fld"><span>見学・体験につながった件数</span><input type="number" min="0" max="99" value="${esc(rv.visits == null ? '' : rv.visits)}" data-f="evrev" data-id="${esc(e.id)}" data-k="visits"></label>
+        </div>
+        <label class="fld"><span>よかったこと</span><input type="text" value="${esc(rv.good || '')}" data-f="evrev" data-id="${esc(e.id)}" data-k="good" maxlength="120"></label>
+        <label class="fld"><span>次に直すこと</span><input type="text" value="${esc(rv.next || '')}" data-f="evrev" data-id="${esc(e.id)}" data-k="next" maxlength="120"></label>
+        <div class="btns"><button type="button" class="btn" data-act="ev-rev-save" data-id="${esc(e.id)}">振り返りを保存</button></div></div>` : `<div class="btns"><button type="button" class="btn small" data-act="open" data-key="evrev_${esc(e.id)}">今入れる</button></div>`}</div>
+      <div class="btns"><button type="button" class="btn small danger" data-act="ev-del" data-id="${esc(e.id)}">この行事を消す</button></div>
+    </div>`;
+  }
+  RENDER.gyoji = function () {
+    const up = upcomingEvent();
+    if (!ui.evInit) { if (up) ui.open['ev_' + up.id] = true; ui.evInit = true; }
+    const evs = [...st.events].sort((a, b) => (a.date < b.date ? 1 : -1));
+    const items = evs.map(e => {
+      const key = 'evi_' + e.id, open = !!ui.open['ev_' + e.id], d = C.parse(e.date), past = d && d < TODAY;
+      const done = e.checklist.filter(c => c.done).length;
+      const pills = [past ? (e.review && e.review.at ? pill('green', '振り返り済み') : pill('amber', '振り返りがまだ')) : pill('violet', `準備 ${done}/${e.checklist.length}`), e.invite ? pill('', '見学・体験も受付') : '', e.announce ? pill('green', '告知文あり') : ''].join('');
+      return `<div class="item${open ? ' open' : ''}" id="${esc(key)}"><button type="button" class="sum" data-act="toggle" data-key="ev_${esc(e.id)}" aria-expanded="${open}">${chev}<span class="nm">${C.mdw(e.date)} ${esc(e.name || '（名前なし）')}</span><span class="meta">${esc(e.lead ? `まとめ役：${e.lead}` : '')}</span><span class="grow" style="flex:1 1 auto"></span>${pills}</button>${open ? eventDetail(e) : ''}</div>`;
+    }).join('');
+    const months = [1, 2, 3].map(n => C.ymAdd(CUR, n));
+    if (!months.includes(ui.evYm)) ui.evYm = months[0];
+    const mNo = Number(ui.evYm.split('-')[1]);
+    const cands = C.EVENT_CANDIDATES[mNo] || [];
+    return `<div class="ph"><h2>⑤ 行事</h2><span class="lead1">独自の魅力づくり。空きの多い曜日に開くと、見学・体験の日にもできます</span></div>
+    <div class="card"><h3>行事の一覧 <span class="muted small">押すと準備・告知文・振り返りが開きます</span></h3><div class="list">${items || '<p class="muted">まだありません</p>'}</div></div>
+    <div class="card"><h3>行事を選ぶ ${pill('amber', '候補は仮・御社の行事に合わせて')}</h3>
+      <div class="seg" role="group" aria-label="月を選ぶ">${months.map(m => `<button type="button" data-act="evm" data-ym="${m}" aria-pressed="${m === ui.evYm}">${C.ymLabel(m)}</button>`).join('')}</div>
+      <div class="cand" style="margin-top:10px">${cands.map((c, i) => `<button type="button" class="candbtn" data-act="ev-add" data-ym="${ui.evYm}" data-i="${i}"><b>${esc(c[0])}</b><span>${esc(c[1])}${c[2] ? '・見学・体験の日にしやすい' : ''}</span></button>`).join('')}</div>
+      <p class="note">選ぶと、空きが一番多い曜日の日にちで準備のチェック表ができます（日にちはあとで直せます）。</p></div>`;
+  };
+
+  // ==== ⑥ 月の振り返り ============================================================
+  function lineChart(months, opts) {
+    const o = opts || {};
+    const W = o.w || 680, H = o.h || 230, L = o.small ? 36 : 44, R = o.small ? 70 : 78, T = 16, B = 30;
+    const cap = C.clampInt(st.settings.capacity, 1, 999), target = C.toNum(st.settings.target) / cap;
+    const rows = months.map(ym => C.monthRow(st, ym));
+    const n = months.length, xw = (W - L - R) / Math.max(1, n - 1);
+    const x = i => L + (n === 1 ? (W - L - R) / 2 : i * xw);
+    const y = v => T + (1 - Math.max(0, Math.min(1, v))) * (H - T - B);
+    let g = '';
+    for (const v of [0, 0.25, 0.5, 0.75, 1]) g += `<line class="grid" x1="${L}" x2="${W - R + 8}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`;
+    months.forEach((m, i) => { g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${C.ymShort(m)}</text>`; });
+    if (Number.isFinite(target) && target > 0 && target <= 1) g += `<line class="tg" x1="${L}" x2="${W - R + 8}" y1="${y(target)}" y2="${y(target)}"/><text class="tgl" x="${W - R + 12}" y="${y(target) + 4}">目標 ${C.pct(target)}</text>`;
+    let path = '', pen = false, lastI = -1;
+    rows.forEach((r, i) => {
+      if (r.rate == null) { pen = false; return; }
+      path += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(r.rate).toFixed(1)}`; pen = true; lastI = i;
+    });
+    g += `<path class="ln" d="${path}"/>`;
+    rows.forEach((r, i) => { if (r.rate != null) g += `<circle class="dot" cx="${x(i)}" cy="${y(r.rate)}" r="4.5"/>`; });
+    if (lastI >= 0) g += `<text class="lbl" x="${x(lastI) + 9}" y="${y(rows[lastI].rate) - 8}">${C.pct(rows[lastI].rate)}</text>`;
+    // 月ごとの当たり判定（縦の線つき）
+    rows.forEach((r, i) => {
+      const tip = r.rate == null ? `${C.ymLabel(r.ym)}：まだ入っていません` : `${C.ymLabel(r.ym)}：稼働率 ${C.pct(r.rate)}・1日平均 ${C.fix1(r.avg)}人（延べ ${r.total}人 ÷ ${r.opDays}日）`;
+      g += `<g class="hitg"><line class="xh" x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H - B}" visibility="hidden"/><rect class="hit" x="${x(i) - xw / 2}" y="${T}" width="${xw}" height="${H - T - B}" data-tip="${esc(tip)}" tabindex="0" role="img" aria-label="${esc(tip)}"/></g>`;
+    });
+    return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="稼働率の動き（月ごと）">${g}</svg>`;
+  }
+  function monthTable(months) {
+    const rows = months.map(ym => C.monthRow(st, ym));
+    return `<div class="tblwrap"><table class="tbl"><thead><tr><th>月</th><th class="num">営業日数</th><th class="num">延べ利用者数</th><th class="num">1日平均</th><th class="num">稼働率</th><th class="num">問い合わせ</th><th class="num">見学</th><th class="num">体験</th><th class="num">利用開始</th><th class="num">利用終了</th><th class="num">届けた（か所）</th><th class="num">行事</th></tr></thead><tbody>${rows.map(r => `<tr><td>${C.ymLabel(r.ym)}</td><td class="num">${r.opDays}</td><td class="num">${r.total == null ? '—' : r.total}</td><td class="num">${r.avg == null ? '—' : C.fix1(r.avg)}</td><td class="num">${r.rate == null ? '—' : C.pct(r.rate)}</td><td class="num">${r.inq}</td><td class="num">${r.visit}</td><td class="num">${r.trial}</td><td class="num">${r.start}</td><td class="num">${r.ends == null ? '—' : r.ends}</td><td class="num">${r.contacts}（${r.contactOffices}）</td><td class="num">${r.events}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  function chartMonths() { const out = []; for (let i = 5; i >= 1; i--) out.push(C.ymAdd(CUR, -i)); out.push(CUR); return out; }
+  RENDER.review = function () {
+    const ym = ui.rvYm, r = C.monthRow(st, ym), rec = st.monthly[ym] || {}, prevYm = C.ymAdd(ym, -1), nextYm = C.ymAdd(ym, 1);
+    const prevActs = (st.monthly[prevYm] || {}).actions || [], acts = rec.actions || [];
+    const ins = C.insights(st, TODAY, ym);
+    const canNext = ym < CUR;
+    const autoPills = [`新規の問い合わせ ${r.inq}件`, `見学 ${r.visit}件`, `体験 ${r.trial}件`, `利用開始 ${r.start}人`, `届けた ${r.contacts}回（${r.contactOffices}か所）`, `行事 ${r.events}回`].map(t => `<span class="pill gray">${esc(t)}</span>`).join(' ');
+    const suggestions = ins.filter(x => x.action);
+    return `<div class="ph"><h2>⑥ 月の振り返り</h2><span class="lead1">入れるのは2つだけ。あとは記録から自動で数えます</span></div>
+    <div class="calhead"><button type="button" class="btn small" data-act="rv-month" data-d="-1" aria-label="前の月">‹</button><span class="m">${C.ymLabel(ym)}</span><button type="button" class="btn small" data-act="rv-month" data-d="1" aria-label="次の月"${canNext ? '' : ' disabled'}>›</button>${rec.reviewedAt ? pill('green', `${C.md(rec.reviewedAt)} 振り返り済み`) : pill('amber', '振り返りはまだ')}</div>
+    <div class="card"><h3>${C.ymShort(ym)}の数字</h3>
+      <div class="row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
+        <label class="fld"><span>延べ利用者数（人）</span><input type="number" min="0" max="9999" inputmode="numeric" value="${esc(rec.total == null ? '' : rec.total)}" data-f="mon" data-k="total" placeholder="例：220"></label>
+        <label class="fld"><span>利用が終わった方（人）</span><input type="number" min="0" max="99" inputmode="numeric" value="${esc(rec.ends == null ? '' : rec.ends)}" data-f="mon" data-k="ends" placeholder="例：1"></label>
+        <label class="fld"><span>営業日数（自動・直せる）</span><input type="number" min="0" max="31" inputmode="numeric" value="${esc(r.opDays)}" data-f="mon" data-k="opDays"></label>
+      </div>
+      <div class="tiles" style="margin-top:12px">
+        <div class="tile"><div class="lb">1日平均</div><div class="val" id="rvAvg">${r.avg == null ? '—' : C.fix1(r.avg)}<small>人</small></div><div class="sub">延べ ÷ 営業日数</div></div>
+        <div class="tile"><div class="lb">稼働率</div><div class="val" id="rvRate">${C.pct(r.rate)}</div><div class="sub">1日平均 ÷ 定員${C.clampInt(st.settings.capacity, 1, 999)}人</div></div>
+      </div>
+      ${r.total != null && r.total > r.opDays * C.clampInt(st.settings.capacity, 1, 999) ? `<p class="warnbox" style="margin-top:10px">延べ利用者数が、営業日数×定員（${r.opDays * C.clampInt(st.settings.capacity, 1, 999)}人）を超えています。数字を確かめてください</p>` : ''}
+      <p style="margin-top:10px"><span class="auto">記録から自動</span> ${autoPills}</p></div>
+    <div class="card" style="margin-top:12px"><h3>稼働率の動き <span class="muted small">月ごと・点にふれると数字が出ます・目標の線は仮の数字</span></h3><div class="chartbox" data-chart="rate"></div><p class="note">数字は下の「月ごとの表」と同じです。</p></div>
+    <div class="card"><h3>数字から見えること <span class="auto">決まりで出しています（AIではありません）</span></h3><ul class="ins">${ins.map(x => `<li class="${x.warn ? 'warn' : ''}"><span class="tx">${esc(x.text)}</span>${x.action ? `<button type="button" class="btn small" data-act="add-action" data-text="${esc(x.action)}">打ち手に入れる</button>` : ''}</li>`).join('')}</ul></div>
+    <div class="card"><h3>${C.ymShort(prevYm)}の振り返りで決めた打ち手 <span class="muted small">${C.ymShort(ym)}にやれたか</span></h3>
+      ${prevActs.length ? prevActs.map((x, i) => `<label class="tick"><input type="checkbox" data-f="actdone" data-i="${i}"${x.done ? ' checked' : ''}> <span>${esc(x.t)}${x.who ? `（${esc(x.who)}）` : ''}</span></label>`).join('') : '<p class="muted">ありません</p>'}</div>
+    <div class="card"><h3>${C.ymShort(nextYm)}の打ち手 <span class="muted small">3つまでがおすすめ。上の「打ち手に入れる」からも足せます</span></h3>
+      <div class="acts">${acts.map((x, i) => `<div class="actrow"><label class="fld"><span>打ち手${i + 1}</span><input type="text" value="${esc(x.t)}" data-f="act" data-i="${i}" data-k="t" maxlength="100"></label><label class="fld"><span>担当</span><input type="text" list="whoList" value="${esc(x.who)}" data-f="act" data-i="${i}" data-k="who" maxlength="20"></label><label class="fld"><span>期限</span><input type="date" value="${esc(x.due)}" data-f="act" data-i="${i}" data-k="due"></label><button type="button" class="btn small ghost" data-act="act-del" data-i="${i}" aria-label="打ち手${i + 1}を消す">消す</button></div>`).join('') || '<p class="muted">まだありません</p>'}</div>
+      <datalist id="whoList"><option value="管理者"><option value="相談員"><option value="介護職"><option value="看護職"><option value="全員"></datalist>
+      ${suggestions.length && !acts.length ? `<p class="note">候補：${esc(suggestions.slice(0, 3).map(x => x.action).join('／'))}</p>` : ''}
+      <div class="btns" style="margin-top:10px"><button type="button" class="btn small" data-act="act-add">＋ 打ち手を足す</button></div></div>
+    <div class="btns" style="margin-top:12px"><button type="button" class="btn primary" data-act="rv-save">この月の振り返りを保存</button><button type="button" class="btn" data-act="print-report">月の振り返りシートを印刷（A4）</button><button type="button" class="btn" data-act="csv" data-t="monthly">月ごとの表をCSVで書き出す</button><button type="button" class="btn" data-act="tsv" data-t="monthly">表をコピー（Excel・スプレッドシートに貼る）</button></div>
+    <div class="card" style="margin-top:12px"><h3>月ごとの表 <span class="muted small">Excel・スプレッドシートには「CSVで書き出す」で移せます</span></h3>${monthTable(chartMonths())}</div>`;
+  };
+  function drawCharts() {
+    $$('.chartbox[data-chart="rate"]').forEach(box => {
+      const w = Math.max(300, Math.round(box.clientWidth));
+      box.innerHTML = lineChart(chartMonths(), {w, h: w < 520 ? 210 : 240, small: w < 520});
+    });
+  }
+  AFTER.review = () => drawCharts();
+  function reportHtml(ym) {
+    const r = C.monthRow(st, ym), ins = C.insights(st, TODAY, ym), prevYm = C.ymAdd(ym, -1), nextYm = C.ymAdd(ym, 1);
+    const prev = (st.monthly[prevYm] || {}).actions || [], next = (st.monthly[ym] || {}).actions || [];
+    return `<div class="rep"><h2>月の振り返り（${C.ymLabel(ym)}）</h2><p>${esc(st.settings.facility)}　定員${C.clampInt(st.settings.capacity, 1, 999)}名　作成日 ${C.ymdJ(TODAY_S)}</p>
+      <h3>数字</h3><table><tr><th>延べ利用者数</th><td class="num">${r.total == null ? '—' : r.total + '人'}</td><th>営業日数</th><td class="num">${r.opDays}日</td><th>1日平均</th><td class="num">${r.avg == null ? '—' : C.fix1(r.avg) + '人'}</td><th>稼働率</th><td class="num">${C.pct(r.rate)}</td></tr>
+      <tr><th>新規の問い合わせ</th><td class="num">${r.inq}件</td><th>見学</th><td class="num">${r.visit}件</td><th>利用開始</th><td class="num">${r.start}人</td><th>利用終了</th><td class="num">${r.ends == null ? '—' : r.ends + '人'}</td></tr>
+      <tr><th>届けた</th><td class="num">${r.contacts}回（${r.contactOffices}か所）</td><th>行事</th><td class="num">${r.events}回</td><th>体験</th><td class="num">${r.trial}件</td><th></th><td></td></tr></table>
+      <h3>稼働率の動き（目標の線は仮の数字）</h3>${lineChart(chartMonths(), {w: 680, h: 190})}
+      <h3>数字から見えること</h3><ul>${ins.map(x => `<li>${esc(x.text)}</li>`).join('')}</ul>
+      <h3>${C.ymShort(prevYm)}に決めた打ち手</h3>${prev.length ? `<ul>${prev.map(x => `<li>${x.done ? '［済］' : '［未］'} ${esc(x.t)}${x.who ? `（${esc(x.who)}）` : ''}</li>`).join('')}</ul>` : '<p>なし</p>'}
+      <h3>${C.ymShort(nextYm)}の打ち手</h3>${next.length ? `<table><tr><th>打ち手</th><th>担当</th><th>期限</th></tr>${next.map(x => `<tr><td>${esc(x.t)}</td><td>${esc(x.who)}</td><td>${x.due ? C.mdw(x.due) : ''}</td></tr>`).join('')}</table>` : '<p>まだ決めていません</p>'}
+      <p class="rep-foot">計算は画面と同じ決まりで出しています。</p></div>`;
+  }
+
+  // ==== 設定・書き出し ============================================================
+  const TABLES = {
+    week: ['曜日ごとの予定', () => C.tableWeek(st)],
+    monthly: ['月ごと', () => C.tableMonthly(st, TODAY)],
+    cases: ['相談の記録', () => C.tableCases(st)],
+    contacts: ['届けた記録', () => C.tableContacts(st)],
+    offices: ['紹介元', () => C.tableOffices(st, TODAY)],
+    events: ['行事', () => C.tableEvents(st)],
+  };
+  RENDER.settings = function () {
+    const s = st.settings;
+    return `<div class="ph"><h2>設定・書き出し</h2><span class="lead1">事業所の情報、Excel・スプレッドシートへの書き出し、記録の持ち運び</span></div>
+    <div class="card"><h3>事業所</h3><div class="form" style="margin-top:0"><div class="row">
+      <label class="fld"><span>事業所の名前（お知らせに出す）</span><input type="text" value="${esc(s.facility)}" data-f="set" data-k="facility" maxlength="40"></label>
+      <label class="fld"><span>連絡先の欄（お知らせに出す）</span><input type="text" value="${esc(s.contact)}" data-f="set" data-k="contact" maxlength="60"></label>
+      <label class="fld"><span>定員（人）</span><input type="number" min="1" max="99" value="${esc(s.capacity)}" data-f="set" data-k="capacity"></label>
+    </div>
+    <div class="fld"><span>営業する曜日</span><div class="chips">${C.WD.map((d, i) => `<button type="button" class="chip" data-act="open-day" data-w="${i}" aria-pressed="${!!s.open[i]}">${d}</button>`).join('')}</div></div>
+    <div class="row">
+      <label class="fld"><span>「しばらく届けていない」の目安（日）</span><input type="number" min="7" max="365" value="${esc(s.staleDays)}" data-f="set" data-k="staleDays"></label>
+      <label class="fld"><span>お知らせで○にする空きの人数（以上）</span><input type="number" min="1" max="20" value="${esc(s.markOk)}" data-f="set" data-k="markOk"></label>
+    </div></div></div>
+    <div class="card"><h3>Excel・スプレッドシートに書き出す（CSV）</h3>
+      <div class="btns">${Object.entries(TABLES).map(([k, v]) => `<button type="button" class="btn small" data-act="csv" data-t="${k}">${esc(v[0])}</button>`).join('')}</div>
+      <p class="note">CSVはExcelでそのまま開けます。Googleスプレッドシートは「ファイル → インポート → アップロード」で、表ごとにシートを分けて入れます。</p></div>
+    <div class="card"><h3>記録を別のパソコンに移す（バックアップ）</h3>
+      <div class="btns"><button type="button" class="btn" data-act="backup">バックアップを書き出す</button><label class="btn" style="cursor:pointer">バックアップを読み込む<input type="file" accept=".json,application/json" data-f="restore" hidden></label></div>
+      <p class="note">記録はこの端末のブラウザの中だけに残ります。共有のフォルダにバックアップを置けば、別のパソコンでも続きから使えます。</p></div>
+    <div class="card"><h3>空の状態から始める（サンプルを消す）</h3><ol class="howto">
+      <li>今の記録を残したいときは、先に「バックアップを書き出す」</li>
+      <li>「空の状態から始める」を押し、確かめの画面で消すものを見てから決める</li>
+    </ol><p class="note">事業所の名前・定員・営業する曜日などの設定は残ります。</p>
+      <div class="btns" style="margin-top:8px"><button type="button" class="btn danger" data-act="empty-start">空の状態から始める</button></div></div>
+    <div class="card"><h3>サンプルの状態に戻す</h3><div class="btns"><button type="button" class="btn danger" data-act="reset">${ui.resetArm ? 'もう一度押すと、サンプルの状態に戻ります' : 'サンプルの状態に戻す'}</button></div><p class="note">この端末の記録を消して、サンプル（架空のデータ）に戻します。</p></div>`;
+  };
+
+  // ==== 印刷 ======================================================================
+  function preparePrint(kind) {
+    const root = $('#printRoot');
+    if (kind === 'notice') {
+      const ctx = C.noticeContext(st, TODAY, ui.noticeYm);
+      root.innerHTML = noticeHtml(st.notices[ui.noticeYm], ctx, false);
+    } else {
+      root.innerHTML = reportHtml(ui.rvYm);
+    }
+    document.body.classList.add('printing');
+  }
+  function endPrint() { document.body.classList.remove('printing'); $('#printRoot').innerHTML = ''; }
+  window.addEventListener('afterprint', endPrint);
+  function doPrint(kind) { preparePrint(kind); setTimeout(() => { window.print(); }, 60); }
+
+  // ==== 操作 ======================================================================
+  const nf = name => { const el = document.querySelector(`[data-nf="${CSS.escape(name)}"]`); return el ? el.value : ''; };
+  // 利用開始を記録・取り消したとき、① の曜日ごとの予定にも反映するかを聞く
+  async function offerPlanChange(c, sign, days) {
+    const P = st.settings.planned;
+    if (!days.length) {
+      if (sign > 0) toast('利用開始を記録しました。通う曜日が決まったら、① 今の空きの予定も直してください');
+      return;
+    }
+    const txt = days.map(w => `${C.WD[w]} ${P[w]}→${C.clampInt(Number(P[w]) + sign, 0, 99)}人`).join('・');
+    const msg = sign > 0
+      ? `利用開始を記録しました。\n① 今の空きの「曜日ごとの利用予定」にも足しますか？\n（希望の曜日：${txt}）`
+      : `利用開始を取り消しました。\n① 今の空きの予定からも引きますか？\n（${txt}）`;
+    if (!(await ask(msg, sign > 0 ? '予定に足す' : '予定から引く', 'あとで'))) return;
+    days.forEach(w => { P[w] = C.clampInt(Number(P[w]) + sign, 0, 99); });
+    if (sign > 0) c.planAdded = [...days]; else delete c.planAdded;
+    save(); render(); toast(sign > 0 ? `① の予定に足しました（${txt}）` : `① の予定から引きました（${txt}）`);
+  }
+  function noticeMonthOk() {
+    const nt = st.notices[ui.noticeYm];
+    return !!(nt && nt.confirmedAt && !newNoticeReds(nt, C.noticeContext(st, TODAY, ui.noticeYm)).length);
+  }
+
+  document.addEventListener('click', async e => {
+    const tab = e.target.closest('.tab[data-tab]');
+    if (tab) { go(tab.dataset.tab); return; }
+    const b = e.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    const d = b.dataset, act = d.act;
+    switch (act) {
+      case 'go': go(d.tab); return;
+      case 'pl': {
+        const w = Number(d.w), cap = C.clampInt(st.settings.capacity, 1, 999), next = Number(st.settings.planned[w]) + Number(d.d);
+        if (next > cap) { toast(`定員（${cap}人）までです`); return; }
+        st.settings.planned[w] = C.clampInt(next, 0, cap);
+        save(); render(); return;
+      }
+      case 'cal': {
+        const set = new Set(st.settings.closed || []);
+        if (set.has(d.date)) { set.delete(d.date); toast(`${C.mdw(d.date)}を営業日に戻しました`); } else { set.add(d.date); toast(`${C.mdw(d.date)}を休みにしました（もう一度押すと戻ります）`); }
+        st.settings.closed = [...set].sort(); save(); render(); return;
+      }
+      case 'calm': ui.calYm = C.ymAdd(ui.calYm, Number(d.d)); render(); return;
+      case 'open': ui.open[d.key] = true; render(); return;
+      case 'sub': ui.sub = d.sub; ui.form = null; render(); return;
+      case 'toggle': ui.open[d.key] = !ui.open[d.key]; if (ui.form && !ui.form.startsWith('office_new') && !ui.form.startsWith('case_new') && !ui.form.startsWith('contact_new') && !ui.form.startsWith('memo_new')) ui.form = null; render(); return;
+      case 'form': ui.form = ui.form === d.form ? null : d.form; if (d.form === 'case_new') ui.formWant = new Set(); render(); { const f = $('.form input, .form select, .form textarea'); if (f && ui.form) f.focus(); } return;
+      case 'form-close': ui.form = null; render(); return;
+      case 'reach-open': { const f = `reach_${d.id}_${d.where || 'top'}`; ui.form = ui.form === f ? null : f; render(); return; }
+      case 'reach-save': {
+        const date = nf('reach.date');
+        if (!C.parse(date)) { toast('日付を入れてください'); return; }
+        st.contacts.push({id: C.uid('t'), officeId: d.id, date, how: nf('reach.how'), what: nf('reach.what'), memo: ''});
+        ui.form = null; save(); render(); toast(`${C.officeName(st, d.id)}に届けた記録をつけました`); return;
+      }
+      case 'office-edit': ui.form = ui.form === 'office_' + d.id ? null : 'office_' + d.id; render(); return;
+      case 'office-save': {
+        const name = nf('office.name').trim();
+        if (!name) { toast('事業所の名前を入れてください'); return; }
+        const val = {name, kind: nf('office.kind'), cms: nf('office.cms').trim(), memo: nf('office.memo').trim()};
+        if (d.id) Object.assign(st.offices.find(o => o.id === d.id), val);
+        else st.offices.push(Object.assign({id: C.uid('o')}, val));
+        ui.form = null; save(); render(); toast(d.id ? '直しました' : '事業所を足しました'); return;
+      }
+      case 'office-del': {
+        const o = st.offices.find(x => x.id === d.id); if (!o) return;
+        if (!(await ask(`「${o.name}」を一覧から消しますか？\n（相談・届けた記録は残ります）`, '消す'))) return;
+        st.offices = st.offices.filter(x => x.id !== d.id); save(); render(); toast('消しました'); return;
+      }
+      case 'want': { const w = Number(d.w); if (ui.formWant.has(w)) ui.formWant.delete(w); else ui.formWant.add(w); b.setAttribute('aria-pressed', String(ui.formWant.has(w))); return; }
+      case 'case-save': {
+        const date = nf('case.date');
+        if (!C.parse(date)) { toast('受けた日を入れてください'); return; }
+        const memo = nf('case.memo').trim(), warn = [...C.nameLike(memo), ...C.phoneLike(memo)];
+        if (warn.length && !(await ask(`メモに名前・電話番号のような言葉があります（${warn.join('、')}）。\nこのまま記録しますか？`, '記録する'))) return;
+        st.cases.push({id: C.uid('c'), officeId: nf('case.office'), cm: nf('case.cm').trim(), want: [...ui.formWant].sort(), d: {inq: date, visit: '', trial: '', start: ''}, drop: null, memo});
+        ui.form = null; ui.formWant = new Set(); save(); render(); toast('相談を記録しました'); return;
+      }
+      case 'case-stage': {
+        const c = st.cases.find(x => x.id === d.id); if (!c) return;
+        const date = nf(`cs.date.${esc(c.id)}`);
+        if (!C.parse(date)) { toast('日付を入れてください'); return; }
+        if (date < c.d.inq) { toast('受けた日より前の日付です'); return; }
+        if (d.stage === 'drop') c.drop = {date, reason: nf(`cs.reason.${esc(c.id)}`)};
+        else c.d[d.stage] = date;
+        save(); render(); toast(`${C.STAGE_LABEL[d.stage]}を記録しました`);
+        if (d.stage === 'start') await offerPlanChange(c, 1, (c.want || []).filter(w => st.settings.open[w]));
+        return;
+      }
+      case 'case-undo': {
+        const c = st.cases.find(x => x.id === d.id); if (!c) return;
+        const wasStart = !c.drop && !!c.d.start;
+        if (c.drop) c.drop = null; else if (c.d.start) c.d.start = ''; else if (c.d.trial) c.d.trial = ''; else if (c.d.visit) c.d.visit = '';
+        save(); render(); toast('最後の記録を取り消しました');
+        if (wasStart && c.planAdded && c.planAdded.length) await offerPlanChange(c, -1, c.planAdded);
+        return;
+      }
+      case 'case-del': {
+        if (!(await ask('この相談の記録を消しますか？', '消す'))) return;
+        st.cases = st.cases.filter(x => x.id !== d.id); save(); render(); return;
+      }
+      case 'contact-save': {
+        if (!st.offices.length) { toast('先に「事業所」で事業所を足してください'); return; }
+        const date = nf('ct.date');
+        if (!C.parse(date)) { toast('日付を入れてください'); return; }
+        st.contacts.push({id: C.uid('t'), officeId: nf('ct.office'), date, how: nf('ct.how'), what: nf('ct.what'), memo: nf('ct.memo').trim()});
+        ui.form = null; save(); render(); toast('届けた記録をつけました'); return;
+      }
+      case 'contact-del': {
+        if (!(await ask('この届けた記録を消しますか？', '消す'))) return;
+        st.contacts = st.contacts.filter(x => x.id !== d.id); save(); render(); return;
+      }
+      case 'memo-save': {
+        const text = nf('memo.text').trim();
+        if (!text) { toast('メモを入れてください'); return; }
+        const warn = [...C.nameLike(text), ...C.phoneLike(text)];
+        if (warn.length && !(await ask(`名前・電話番号のような言葉があります（${warn.join('、')}）。\nAIに貼る前に消すのがおすすめです。このまま足しますか？`, '足す'))) return;
+        st.memos.push({id: C.uid('m'), kind: nf('memo.kind'), text}); ui.form = null; save(); render(); toast('メモを足しました'); return;
+      }
+      case 'memo-del': {
+        if (!(await ask('このメモを消しますか？（番号が1つずつ繰り上がります）', '消す'))) return;
+        st.memos = st.memos.filter(x => x.id !== d.id); save(); render(); return;
+      }
+      case 'ai-copy': {
+        const key = d.key, text = ui.prompts[key] || '';
+        if (key === 'strengths' && C.memoWarnings(st).length && !(await ask('メモに名前・電話番号のような言葉が残っています。\nこのままコピーしますか？', 'コピーする'))) return;
+        const ok = await copyText(text);
+        ui.copied[key] = true;
+        if (ok) { render(); toast('指示文をコピーしました。ChatGPT・Claude などに貼って送ってください'); }
+        else { render(); const box = document.querySelector(`[data-prompt-box="${CSS.escape(key)}"]`); if (box) box.open = true; toast('コピーできませんでした。指示文の中身を選んで、Ctrl+C（Macは⌘+C）でコピーしてください'); }
+        return;
+      }
+      case 'ai-read': {
+        const ta = document.querySelector(`[data-ai-reply="${CSS.escape(d.key)}"]`), text = ta ? ta.value : '';
+        if (!text.trim()) { ui.aiErr[d.key] = 'AIの返答を貼ってから「読み込む」を押してください。'; render(); return; }
+        aiRead(d.key, text, 'ai'); return;
+      }
+      case 'ai-sample': aiRead(d.key, aiSample(d.key), 'sample'); return;
+      case 'ai-reset': delete st.ai[d.key]; ui.aiErr[d.key] = ''; save(); render(); return;
+      case 'str-save': {
+        const a = st.ai.strengths; if (!a || !a.edit) return;
+        const reds = a.edit.items.map(it => C.checkStrength(it, st.memos)).flat().filter(f => f.lv === 'red');
+        if (reds.length && !(await ask(`まだ赤い注意が${reds.length}つ残っています。\n（${reds.map(f => f.t).join('／')}）\n内容が正しければ、このまま保存できます（選んだことは記録に残ります）。`, 'このまま保存する', '直す'))) return;
+        st.strengths = {items: a.edit.items.map(x => ({title: x.title.trim(), desc: x.desc.trim(), memo: x.memo})), confirmedAt: TODAY_S, withStaff: !!a.withStaff, accepted: reds.map(f => f.t)};
+        delete st.ai.strengths; ui.strRedo = false; save(); render(); window.scrollTo(0, 0); toast('強みを保存しました。④ お知らせで使えます'); return;
+      }
+      case 'str-redo': ui.strRedo = true; render(); return;
+      case 'str-staff': st.strengths.withStaff = true; save(); render(); toast('スタッフと読み合わせた印をつけました'); return;
+      case 'nmonth': ui.noticeYm = d.ym; render(); return;
+      case 'nmode': st.settings.noticeMode = d.mode; save(); render(); return;
+      case 'notice-save': {
+        const a = st.ai.notice; if (!a || !a.edit) return;
+        const ctx = C.noticeContext(st, TODAY, ui.noticeYm), reds = C.checkNotice(a.edit, ctx).all.filter(f => f.lv === 'red');
+        if (reds.length && !(await ask(`まだ赤い注意が${reds.length}つ残っています。\n（${reds.map(f => f.t).join('／')}）\n内容が正しければ、このまま使えます（選んだことは記録に残ります）。`, 'このまま使う', '直す'))) return;
+        const prevSent = (st.notices[ui.noticeYm] || {}).sentN || 0;
+        st.notices[ui.noticeYm] = Object.assign({}, a.edit, {ym: ui.noticeYm, mode: ctx.mode, confirmedAt: TODAY_S, sentN: prevSent, accepted: reds.map(f => f.t), acceptedAt: reds.length ? TODAY_S : ''});
+        delete st.ai.notice; save(); render(); toast('お知らせを確かめ済みにしました。印刷・送付文のコピーができます'); return;
+      }
+      case 'notice-accept': {
+        const nt = st.notices[ui.noticeYm]; if (!nt) return;
+        const reds = newNoticeReds(nt, C.noticeContext(st, TODAY, ui.noticeYm));
+        nt.accepted = [...(nt.accepted || []), ...reds.map(f => f.t)]; nt.acceptedAt = TODAY_S;
+        save(); render(); toast('このまま使うことにしました（選んだことを記録しました）'); return;
+      }
+      case 'notice-redo': {
+        const nt = st.notices[ui.noticeYm];
+        if (nt) st.ai.notice = {reply: '', source: 'saved', edit: {cover: nt.cover, title: nt.title, lead: nt.lead, points: [...nt.points], event: nt.event}, ticks: {}, ym: ui.noticeYm};
+        save(); render(); return;
+      }
+      case 'print-notice': if (noticeMonthOk()) doPrint('notice'); return;
+      case 'copy-cover': { const nt = st.notices[ui.noticeYm]; const ok = await copyText(nt ? nt.cover : ''); toast(ok ? '送付文をコピーしました' : 'コピーできませんでした。文を選んでコピーしてください'); return; }
+      case 'notice-record': {
+        const ids = $$('[data-nf^="send.o"], [data-nf^="send."]').filter(el => el.type === 'checkbox' && el.checked).map(el => el.dataset.nf.slice(5));
+        const date = nf('send.date');
+        if (!ids.length) { toast('届けた事業所に印をつけてください'); return; }
+        if (!C.parse(date)) { toast('日付を入れてください'); return; }
+        ids.forEach(id => st.contacts.push({id: C.uid('t'), officeId: id, date, how: nf('send.how'), what: '空き状況', memo: `${C.ymShort(ui.noticeYm)}のお知らせ`}));
+        st.notices[ui.noticeYm].sentN = (st.notices[ui.noticeYm].sentN || 0) + ids.length;
+        save(); render(); toast(`${ids.length}か所に届けた記録をつけました（② 紹介元に反映）`); return;
+      }
+      case 'evm': ui.evYm = d.ym; render(); return;
+      case 'ev-add': {
+        const cand = (C.EVENT_CANDIDATES[Number(d.ym.split('-')[1])] || [])[Number(d.i)];
+        const ev = C.newEvent(st, d.ym, cand);
+        st.events.push(ev); ui.open['ev_' + ev.id] = true; save(); render();
+        const el = document.getElementById('evi_' + ev.id); if (el) el.scrollIntoView({block: 'start'});
+        toast(`${C.mdw(ev.date)}「${ev.name}」の準備表を作りました`); return;
+      }
+      case 'ev-check-add': {
+        const e2 = st.events.find(x => x.id === d.id), t = nf(`evadd.${d.id}`).trim();
+        if (!e2 || !t) { toast('やることを入れてください'); return; }
+        e2.checklist.push({t, done: false}); save(); render(); return;
+      }
+      case 'ev-ann-save': {
+        const e2 = st.events.find(x => x.id === d.id), key = 'ev_' + d.id, a = st.ai[key]; if (!e2 || !a || !a.edit) return;
+        const reds = C.checkEvent(a.edit, e2, C.closedKnown(st)).all.filter(f => f.lv === 'red');
+        if (reds.length && !(await ask(`まだ赤い注意が${reds.length}つ残っています。\n（${reds.map(f => f.t).join('／')}）\n内容が正しければ、このまま使えます（選んだことは記録に残ります）。`, 'このまま使う', '直す'))) return;
+        e2.announce = {family: a.edit.family, cm: a.edit.cm, at: TODAY_S, accepted: reds.map(f => f.t)};
+        const ck = e2.checklist.find(c => c.t.startsWith('ご家族への案内')); if (ck) ck.done = true;
+        delete st.ai[key]; save(); render(); toast('告知文を保存しました（「ご家族への案内」に印をつけました）'); return;
+      }
+      case 'ev-ann-redo': {
+        const e2 = st.events.find(x => x.id === d.id); if (!e2) return;
+        st.ai['ev_' + d.id] = {reply: '', source: 'saved', edit: {family: e2.announce.family, cm: e2.announce.cm}, ticks: {}};
+        save(); render(); return;
+      }
+      case 'copy-ann': {
+        const e2 = st.events.find(x => x.id === d.id); if (!e2 || !e2.announce) return;
+        const ok = await copyText(e2.announce[d.k]); toast(ok ? 'コピーしました' : 'コピーできませんでした。文を選んでコピーしてください'); return;
+      }
+      case 'ev-rev-save': {
+        const e2 = st.events.find(x => x.id === d.id); if (!e2) return;
+        e2.review = Object.assign({attend: '', visits: '', good: '', next: ''}, e2.review || {}, {at: TODAY_S});
+        const ck = e2.checklist.find(c => c.t.startsWith('終わったら振り返る')); if (ck) ck.done = true;
+        save(); render(); toast('振り返りを保存しました'); return;
+      }
+      case 'ev-del': {
+        const e2 = st.events.find(x => x.id === d.id); if (!e2) return;
+        if (!(await ask(`「${e2.name}」を消しますか？`, '消す'))) return;
+        st.events = st.events.filter(x => x.id !== d.id); delete st.ai['ev_' + d.id]; save(); render(); return;
+      }
+      case 'rv-month': { const n = C.ymAdd(ui.rvYm, Number(d.d)); if (n <= CUR) ui.rvYm = n; render(); return; }
+      case 'add-action': {
+        const rec = st.monthly[ui.rvYm] = st.monthly[ui.rvYm] || {actions: []};
+        rec.actions = rec.actions || [];
+        if (rec.actions.some(x => x.t === d.text)) { toast('もう入っています'); return; }
+        rec.actions.push({t: d.text, who: '', due: '', done: false}); save(); render();
+        toast(rec.actions.length > 3 ? '打ち手が4つ以上になりました（3つまでがおすすめ）' : '打ち手に入れました。担当と期限を入れてください'); return;
+      }
+      case 'act-add': { const rec = st.monthly[ui.rvYm] = st.monthly[ui.rvYm] || {actions: []}; rec.actions = rec.actions || []; rec.actions.push({t: '', who: '', due: '', done: false}); save(); render(); return; }
+      case 'act-del': { const rec = st.monthly[ui.rvYm]; if (!rec || !rec.actions) return; rec.actions.splice(Number(d.i), 1); save(); render(); return; }
+      case 'rv-save': {
+        const rec = st.monthly[ui.rvYm] = st.monthly[ui.rvYm] || {actions: []};
+        if (C.isBlank(rec.total) && !(await ask('延べ利用者数がまだ入っていません。このまま保存しますか？', '保存する'))) return;
+        rec.actions = (rec.actions || []).filter(x => x.t.trim());
+        rec.reviewedAt = TODAY_S; save(); render(); toast(`${C.ymShort(ui.rvYm)}の振り返りを保存しました`); return;
+      }
+      case 'print-report': doPrint('report'); return;
+      case 'csv': {
+        const t = TABLES[d.t]; if (!t) return;
+        download(`稼働率ボード_${t[0]}_${stamp()}.csv`, C.csv(t[1]()), 'text/csv'); toast(`「${t[0]}」をCSVで書き出しました`); return;
+      }
+      case 'tsv': {
+        const t = TABLES[d.t]; if (!t) return;
+        const ok = await copyText(C.tsv(t[1]()));
+        toast(ok ? `「${t[0]}」の表をコピーしました。Excel・スプレッドシートの左上のセルに貼ってください` : 'コピーできませんでした。CSVで書き出してください'); return;
+      }
+      case 'open-day': {
+        const w = Number(d.w); st.settings.open[w] = !st.settings.open[w];
+        if (st.settings.open[w] && !st.settings.planned[w]) st.settings.planned[w] = 0;
+        save(); render(); return;
+      }
+      case 'backup': {
+        st.lastBackupAt = TODAY_S;
+        save();
+        const t = nowStamp().replace(/[-: ]/g, '').replace(/^(\d{8})(\d{4})$/, '$1_$2');
+        download(`稼働率ボード_バックアップ_${t}.json`, JSON.stringify(st, null, 1), 'application/json');
+        toast('バックアップを書き出しました。共有のフォルダに置くと、ほかのパソコンでも開けます'); return;
+      }
+      case 'empty-start': {
+        const msg = '次の記録をすべて消して、空の状態から始めます。\n・事業所・相談の記録・届けた記録\n・メモ・強み・お知らせ・行事・月の記録\n・曜日ごとの利用予定の人数\n（事業所の名前・定員・営業する曜日などの設定は残ります）\n\n消した記録は、書き出したバックアップからしか戻せません。';
+        if (!(await ask(msg, '空の状態から始める'))) return;
+        st = C.emptyState(TODAY, st.settings); ui.evInit = false; ui.open = {}; ui.form = null; ui.strRedo = false; ui.copied = {}; ui.aiErr = {};
+        save(); go('home'); toast('空の状態にしました。「はじめに」の順に入れていきます'); return;
+      }
+      case 'reset': {
+        if (!ui.resetArm) { ui.resetArm = true; render(); setTimeout(() => { if (ui.resetArm) { ui.resetArm = false; if (ui.tab === 'settings') render(); } }, 6000); return; }
+        ui.resetArm = false; st = C.defaultState(TODAY); ui.evInit = false; ui.open = {}; save(); render(); toast('サンプルの状態に戻しました'); return;
+      }
+      default: return;
+    }
+  });
+
+  document.addEventListener('change', async e => {
+    const el = e.target, d = el.dataset;
+    if (d.aiTick != null) {
+      const a = st.ai[d.aiTick]; if (!a) return;
+      a.ticks = a.ticks || {}; a.ticks[d.i] = el.checked; save();
+      if (d.aiTick === 'strengths') {
+        const all = a.edit.items.every((_, i) => a.ticks[i]);
+        const btn = $('[data-act="str-save"]'); if (btn) btn.disabled = !all;
+        const h = $('#strHint'); if (h) h.textContent = all ? '' : '全部に「確かめた」の印をつけると保存できます';
+      } else if (d.aiTick === 'notice') {
+        const all = [0, 1, 2].every(i => a.ticks[i]);
+        const btn = $('[data-act="notice-save"]'); if (btn) btn.disabled = !all;
+        const h = $('#noticeHint'); if (h) h.textContent = all ? '' : '3つとも印をつけると使えます（印刷はそのあと）';
+      } else {
+        const btn = $(`[data-act="ev-ann-save"][data-id="${CSS.escape(d.aiTick.slice(3))}"]`); if (btn) btn.disabled = !el.checked;
+      }
+      return;
+    }
+    switch (d.f) {
+      case 'planned': {
+        // 定員を超える数は定員までにして、欄の表示もそろえる
+        const cap = C.clampInt(st.settings.capacity, 1, 999), raw = C.toNum(el.value);
+        let v = C.clampInt(el.value, 0, 999);
+        if (Number.isFinite(raw) && raw > cap) { v = cap; toast(`定員（${cap}人）までの数にしました`); }
+        st.settings.planned[Number(d.w)] = v; el.value = String(v);
+        save(); render(); return;
+      }
+      case 'set': {
+        const k = d.k;
+        const RANGE = {capacity: [1, 99], target: [0.5, C.clampInt(st.settings.capacity, 1, 999)], horizon: [1, 36], perWeek: [1, 7], staleDays: [7, 365], markOk: [1, 20]};
+        if (RANGE[k]) {
+          const v = C.toNum(el.value), [lo, hi] = RANGE[k];
+          if (!Number.isFinite(v) || v <= 0) { toast('1以上の数を入れてください'); el.value = String(st.settings[k]); render(); return; }
+          let n = k === 'target' || k === 'perWeek' ? Math.round(v * 2) / 2 : Math.round(v);
+          if (n > hi || n < lo) { n = Math.min(hi, Math.max(lo, n)); toast(`${lo}〜${hi}の数にしました`); }
+          st.settings[k] = n; el.value = String(n);
+        } else st.settings[k] = el.value.trim();
+        save(); render(); return;
+      }
+      case 'mon': {
+        const rec = st.monthly[ui.rvYm] = st.monthly[ui.rvYm] || {actions: []};
+        const v = el.value.trim(), max = {total: 9999, ends: 99, opDays: 31}[d.k] || 9999;
+        if (d.k === 'opDays' && v === '') { delete rec.opDays; el.value = String(C.monthRow(st, ui.rvYm).opDays); }
+        else { rec[d.k] = v === '' ? '' : C.clampInt(v, 0, max); el.value = String(rec[d.k]); }
+        save(); render(); return;
+      }
+      case 'actdone': { const rec = st.monthly[C.ymAdd(ui.rvYm, -1)]; if (rec && rec.actions[Number(d.i)]) { rec.actions[Number(d.i)].done = el.checked; save(); } return; }
+      case 'act': { const rec = st.monthly[ui.rvYm]; if (rec && rec.actions[Number(d.i)]) { rec.actions[Number(d.i)][d.k] = el.value; save(); } return; }
+      case 'ev': {
+        const ev = st.events.find(x => x.id === d.id); if (!ev) return;
+        if (d.k === 'invite') ev.invite = el.checked;
+        else if (d.k === 'date') { if (!C.parse(el.value)) { toast('日にちを入れてください'); render(); return; } ev.date = el.value; }
+        else ev[d.k] = el.value;
+        save(); render(); return;
+      }
+      case 'evcheck': { const ev = st.events.find(x => x.id === d.id); if (!ev) return; ev.checklist[Number(d.i)].done = el.checked; save(); render(); return; }
+      case 'evrev': {
+        const ev = st.events.find(x => x.id === d.id); if (!ev) return;
+        ev.review = Object.assign({attend: '', visits: '', good: '', next: '', at: ''}, ev.review || {});
+        ev.review[d.k] = (d.k === 'attend' || d.k === 'visits') ? (el.value === '' ? '' : C.clampInt(el.value, 0, 99)) : el.value;
+        if (d.k === 'attend' || d.k === 'visits') el.value = String(ev.review[d.k]);
+        save(); return;
+      }
+      case 'withStaff': { const a = st.ai.strengths; if (a) { a.withStaff = el.checked; save(); } return; }
+      case 'restore': {
+        const file = el.files && el.files[0]; if (!file) return;
+        try {
+          const x = JSON.parse(await file.text());
+          if (!C.validState(x)) { toast('このファイルは読み込めません（形が違います）'); el.value = ''; return; }
+          C.normalizeState(x);
+          x.ai = {}; // AIの下書きはバックアップから持ちこまない（書きかけの欄は、読み込んだ先で作り直す）
+          const when = x.savedAt ? `バックアップの保存：${x.savedAt}` : 'バックアップの保存の日時は分かりません';
+          const mine = st.savedAt ? `この端末の最後の保存：${st.savedAt}` : '';
+          if (!(await ask(`今の記録を、読み込んだバックアップに置きかえますか？\n${when}\n${mine}`, '置きかえる'))) { el.value = ''; return; }
+          st = migrate(x); ui.evInit = false; ui.open = {}; ui.form = null; save(); render(); toast('バックアップを読み込みました');
+        } catch (err) { toast('読み込めませんでした'); }
+        el.value = '';
+        return;
+      }
+      default: return;
+    }
+  });
+
+  document.addEventListener('input', e => {
+    const el = e.target, d = el.dataset;
+    if (d.aiReply != null) { const a = st.ai[d.aiReply] = st.ai[d.aiReply] || {}; if (!a.edit) a.reply = el.value; saveSoon(); return; }
+    if (d.aiEdit != null) {
+      const key = d.aiEdit, a = st.ai[key]; if (!a || !a.edit) return;
+      if (key === 'strengths') {
+        const i = Number(d.i), it = a.edit.items[i];
+        if (d.k === 'memo') it.memo = [...new Set(C.zen2han(el.value).split(/[^\d]+/).filter(Boolean).map(Number))];
+        else it[d.k] = el.value;
+        const fl = C.checkStrength(it, st.memos);
+        const ul = $('#sfl-' + i), box = $('#sci-' + i), ev = $('#sev-' + i);
+        if (ul) ul.innerHTML = flagsHtml(fl, OK_STR, 'info');
+        if (box) box.className = 'chkitem ' + (fl.some(f => f.lv === 'red') ? 'bad' : 'good');
+        if (ev) ev.innerHTML = evidHtml(it);
+      } else if (key === 'notice') {
+        if (d.k === 'point') a.edit.points[Number(d.i)] = el.value; else a.edit[d.k] = el.value;
+        updateNoticeLive();
+      } else {
+        a.edit[d.k] = el.value; updateEventLive(key);
+      }
+      saveSoon(); return;
+    }
+    if (d.f === 'mon') {
+      // 打っている間も 1日平均・稼働率を出す（保存は欄を離れたとき）
+      const rec = Object.assign({}, st.monthly[ui.rvYm] || {}), v = el.value.trim();
+      rec[d.k] = v;
+      const tmp = Object.assign({}, st, {monthly: Object.assign({}, st.monthly, {[ui.rvYm]: rec})});
+      const r = C.monthRow(tmp, ui.rvYm);
+      const a = $('#rvAvg'), b = $('#rvRate');
+      if (a) a.innerHTML = `${r.avg == null ? '—' : C.fix1(r.avg)}<small>人</small>`;
+      if (b) b.textContent = C.pct(r.rate);
+    }
+  });
+
+  // ---- 補足の吹き出し（グラフの棒・点・カレンダー）--------------------------------
+  const tip = $('#tip');
+  function showTip(el, x, y) {
+    const t = el.getAttribute('data-tip'); if (!t) return;
+    tip.textContent = t; tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    let left = x + 12, top = y - r.height - 12;
+    if (left + r.width > innerWidth - 8) left = Math.max(8, innerWidth - r.width - 8);
+    if (top < 8) top = y + 18;
+    tip.style.left = `${left}px`; tip.style.top = `${top}px`;
+  }
+  document.addEventListener('pointermove', e => {
+    const el = e.target.closest && e.target.closest('[data-tip]');
+    if (el && e.pointerType !== 'touch') showTip(el, e.clientX, e.clientY); else tip.hidden = true;
+    const g = e.target.closest && e.target.closest('.hitg');
+    $$('.hitg .xh').forEach(l => l.setAttribute('visibility', g && g.contains(l) ? 'visible' : 'hidden'));
+  });
+  document.addEventListener('focusin', e => {
+    const el = e.target.closest && e.target.closest('[data-tip]');
+    if (el) { const r = el.getBoundingClientRect(); showTip(el, r.left + r.width / 2, r.top); } else tip.hidden = true;
+  });
+  document.addEventListener('scroll', () => { tip.hidden = true; }, {passive: true});
+
+  // ---- 起動 ------------------------------------------------------------------------
+  $('#menuBtn').addEventListener('click', openNav);
+  $('#navClose').addEventListener('click', closeNav);
+  $('#scrim').addEventListener('click', closeNav);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sidenav').classList.contains('open')) closeNav(); });
+  let resizeT;
+  window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (ui.tab === 'oshirase') fitA4(); if (ui.tab === 'review') drawCharts(); }, 120); });
+  $('#todayChip').textContent = `今日 ${C.ymdJ(TODAY_S)}`;
+  if (RENDER[initHash]) ui.tab = initHash;
+  save();
+  render();
+  // 確かめ用（自動テストから使う）
+  window.__kc = {state: () => st, preparePrint, endPrint, today: TODAY_S, ui};
+})();
+</script>
+</body>
+</html>
