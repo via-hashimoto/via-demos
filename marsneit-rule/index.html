@@ -1,0 +1,2567 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ルールの食い違い 見える化ボード（デモ用・架空）</title>
+<link rel="icon" href="data:,">
+<style>
+/* 見た目：運行管理表・配車表・稟議書のような紙の帳票（罫線・印の欄・落ち着いた紙の色・表が中心）
+   書体はシステムの書体だけ（Windows の BIZ UD・メイリオ／Mac のヒラギノ）。外部のフォントは読まない */
+:root {
+  --desk: #E9E5DA;
+  --paper: #FCFAF3;
+  --head: #E4DECB;
+  --head2: #F0EBDC;
+  --ink: #1E2124;
+  --ink2: #4B4D4A;
+  --mute: #6E6E66;
+  --rule: #2B2C2A;
+  --rule2: #A7A293;
+  --rule3: #CFC9B8;
+  --red: #B0251C;
+  --redbg: #F7DFD9;
+  --green: #285A3C;
+  --greenbg: #DDEADD;
+  --blue: #1F4B85;
+  --bluebg: #DEE7F2;
+  --yellow: #FBF1C7;
+  --f-body: "BIZ UDPGothic", "BIZ UDPゴシック", "Meiryo", "メイリオ", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  --f-title: "BIZ UDPMincho", "BIZ UDP明朝 Medium", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "MS PMincho", serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--desk); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6; font-feature-settings: "palt" 1; }
+button, input, select, textarea { font: inherit; color: inherit; }
+h1, h2, h3, h4, p { margin: 0; }
+small { font-size: 12.5px; }
+.red, b.red { color: var(--red); }
+.muted { color: var(--mute); font-size: 13.5px; }
+
+/* ---- 表題（帳票の頭） ---- */
+.top { background: var(--paper); border-bottom: 3px double var(--rule); }
+.top-in { max-width: 1320px; margin: 0 auto; padding: 12px 20px 10px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.kicker { font-size: 13px; color: var(--ink2); letter-spacing: .08em; }
+.top h1 { font-family: var(--f-title); font-size: 26px; font-weight: 700; letter-spacing: .06em; line-height: 1.3; }
+table.meta { border-collapse: collapse; font-size: 13px; flex: none; }
+table.meta th, table.meta td { border: 1px solid var(--rule); padding: 2px 8px; text-align: left; white-space: nowrap; }
+table.meta th { background: var(--head); font-weight: 700; }
+b.demo { color: var(--red); }
+
+/* ---- 配置 ---- */
+.layout { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 18px; padding: 16px 20px 40px; }
+.tabs { position: sticky; top: 12px; align-self: start; display: flex; flex-direction: column; border: 1.5px solid var(--rule); background: var(--paper); }
+.tab { display: grid; grid-template-columns: 26px 1fr; grid-template-rows: auto auto; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--rule3); padding: 8px 10px; cursor: pointer; }
+.tab:last-child { border-bottom: 0; }
+.tab .t-no { grid-row: span 2; font-weight: 700; font-size: 16px; }
+.tab .t-l { font-weight: 700; font-size: 14.5px; }
+.tab .t-b { font-size: 12px; color: var(--mute); min-height: 1em; }
+.tab:hover { background: var(--head2); }
+.tab.on { background: var(--ink); color: #fff; }
+.tab.on .t-b { color: #D9D6CC; }
+.tab:focus-visible, .btn:focus-visible, .flow-box:focus-visible, .rl:focus-visible, .st-btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 1px; }
+.wrap { min-width: 0; }
+.panel[hidden] { display: none; }
+.panel:focus { outline: none; }
+.foot-note { font-size: 12.5px; color: var(--mute); margin-top: 18px; }
+
+/* ---- 1枚の用紙と見出し ---- */
+.sheet-head { display: grid; grid-template-columns: 52px 1fr auto; border: 1.5px solid var(--rule); background: var(--paper); margin-bottom: 14px; }
+.sh-no { display: flex; align-items: center; justify-content: center; font-family: var(--f-title); font-size: 26px; font-weight: 700; border-right: 1.5px solid var(--rule); background: var(--head); writing-mode: horizontal-tb; }
+.sh-no.word { font-size: 15px; letter-spacing: .1em; }
+.sh-title { padding: 10px 14px; }
+.sh-title h2 { font-family: var(--f-title); font-size: 22px; font-weight: 700; letter-spacing: .05em; }
+.sh-title p { font-size: 14px; color: var(--ink2); margin-top: 2px; max-width: 64em; }
+.sh-step { display: flex; align-items: center; padding: 0 14px; border-left: 1px solid var(--rule); font-weight: 700; font-size: 13px; letter-spacing: .06em; background: var(--head2); white-space: nowrap; }
+.card { background: var(--paper); border: 1px solid var(--rule); padding: 14px 16px 16px; margin-bottom: 14px; }
+.ct { font-family: var(--f-title); font-size: 18px; font-weight: 700; border-bottom: 1px solid var(--rule); padding-bottom: 6px; margin-bottom: 10px; letter-spacing: .03em; }
+.ct small { font-family: var(--f-body); font-weight: 400; font-size: 13px; color: var(--mute); margin-left: 8px; letter-spacing: 0; }
+.sub { font-size: 15px; font-weight: 700; margin: 16px 0 8px; padding-left: 8px; border-left: 4px solid var(--ink); }
+.sub small { font-weight: 400; color: var(--mute); margin-left: 6px; }
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.cols2 > .card { margin-bottom: 14px; }
+ul.plain { margin: 0; padding-left: 1.2em; }
+ul.plain li + li { margin-top: 4px; }
+
+/* ---- 表（帳票の罫線） ---- */
+table.grid { width: 100%; border-collapse: collapse; border: 1.5px solid var(--rule); background: #fff; font-size: 14px; }
+.grid th, .grid td { border: 1px solid var(--rule2); padding: 6px 8px; text-align: left; vertical-align: top; }
+.grid thead th { background: var(--head); font-weight: 700; border-bottom: 1.5px solid var(--rule); white-space: nowrap; font-size: 13.5px; }
+.grid tbody th { font-weight: 700; }
+.grid td.note { color: var(--ink2); font-size: 13.5px; }
+.grid td.nw { white-space: nowrap; }
+table.hl tr.grp th { background: var(--head2); border-top: 1.5px solid var(--rule); font-size: 14px; }
+table.hl tr.grp th span { font-weight: 400; margin-left: 10px; font-size: 13px; color: var(--mute); }
+.grid tr.sel > * { background: var(--yellow); }
+.grid tr.quiet > * { color: var(--mute); }
+.grid small { display: block; color: var(--mute); font-weight: 400; }
+.c-no { width: 3.2em; text-align: center !important; }
+.c-btn { width: 1%; white-space: nowrap; }
+.tw { overflow-x: auto; }
+.red-t { color: var(--red); font-weight: 700; }
+td.diff { background: var(--redbg); color: var(--red); font-weight: 700; }
+.tag { display: inline-block; font-size: 12px; line-height: 1.5; padding: 0 6px; border: 1px solid currentColor; margin-left: 6px; white-space: nowrap; font-weight: 700; vertical-align: 1px; }
+.tag.red { color: var(--red); background: var(--redbg); }
+.tag.green { color: var(--green); background: var(--greenbg); }
+.tag.blue { color: var(--blue); background: var(--bluebg); }
+.tag.gray { color: var(--ink2); background: var(--head2); }
+.grid td .tag:first-child, .grid th .tag:first-child { margin-left: 0; }
+
+/* ---- ボタン ---- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 38px; padding: 6px 14px; border: 1.5px solid var(--rule); background: var(--paper); cursor: pointer; font-weight: 700; font-size: 14px; border-radius: 2px; text-decoration: none; }
+.btn:hover { background: var(--head2); }
+.btn.primary { background: var(--ink); color: #fff; }
+.btn.primary:hover { background: #3A3E43; }
+.btn.danger { color: var(--red); border-color: var(--red); }
+.btn.sm { min-height: 32px; padding: 3px 10px; font-size: 13px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+.toolbar { margin-bottom: 8px; }
+.inline select { margin-left: 6px; }
+
+/* ---- はじめに ---- */
+.flow { display: flex; align-items: stretch; gap: 0; margin-bottom: 14px; flex-wrap: wrap; }
+.flow-box { flex: 1 1 0; min-width: 110px; display: flex; flex-direction: column; align-items: flex-start; border: 1.5px solid var(--rule); background: var(--paper); padding: 8px 10px; cursor: pointer; text-align: left; }
+.flow-box:hover { background: var(--head2); }
+.fb-no { font-family: var(--f-title); font-weight: 700; font-size: 18px; line-height: 1.1; }
+.fb-l { font-weight: 700; font-size: 14px; }
+.fb-n { font-size: 12.5px; color: var(--mute); }
+.flow-arw { flex: none; width: 18px; align-self: center; height: 2px; background: var(--rule); position: relative; }
+.flow-arw::after { content: ""; position: absolute; right: -1px; top: -4px; border: 5px solid transparent; border-left: 7px solid var(--rule); border-right: 0; }
+table.tour td, table.tour th { vertical-align: middle; }
+table.tour tbody th { width: 17em; }
+table.tour tr.done > * { background: #F5F2E7; }
+.c-done { width: 3.6em; text-align: center !important; }
+.hanko { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 2px solid var(--red); border-radius: 50%; color: var(--red); font-family: var(--f-title); font-weight: 700; font-size: 16px; transform: rotate(-8deg); }
+
+/* ---- 入力の用紙 ---- */
+.form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1.5px solid var(--rule); background: #fff; }
+.fld { display: flex; flex-direction: column; border-right: 1px solid var(--rule2); border-bottom: 1px solid var(--rule2); min-width: 0; margin: 0; padding: 0; }
+.fld .fl { background: var(--head); font-size: 12.5px; font-weight: 700; padding: 3px 8px; border-bottom: 1px solid var(--rule2); }
+.fld input[type=text], .fld input[type=date], .fld select, .fld textarea { border: 0; background: transparent; padding: 7px 8px; min-height: 40px; width: 100%; min-width: 0; }
+.fld textarea { resize: vertical; line-height: 1.6; }
+.fld input:focus, .fld select:focus, .fld textarea:focus { outline: 2px solid var(--blue); outline-offset: -2px; background: #FFFEF6; }
+.fld.w2 { grid-column: span 2; }
+.fld.w3 { grid-column: span 3; }
+.fld.chk { flex-direction: row; align-items: center; gap: 8px; padding: 8px; grid-column: span 3; }
+.fld.chk input { width: 18px; height: 18px; }
+.form-card.hint-on { border: 2px solid var(--blue); }
+.hint { background: var(--bluebg); border-left: 4px solid var(--blue); padding: 6px 10px; margin-bottom: 10px; font-size: 14px; }
+.err { color: var(--red); font-weight: 700; margin-top: 8px; }
+.err-box { border: 1.5px solid var(--red); background: var(--redbg); padding: 8px 12px; margin-top: 12px; color: var(--red); }
+.err-box ul { margin: 4px 0 0; padding-left: 1.2em; font-weight: 700; }
+.okline { border: 1.5px solid var(--green); background: var(--greenbg); color: var(--green); padding: 8px 12px; margin-top: 12px; font-weight: 700; }
+.read-box { border: 1px dashed var(--rule2); padding: 8px 12px; margin-top: 10px; font-size: 14px; background: #fff; }
+.read-box ul { margin: 4px 0 0; padding-left: 1.2em; }
+.read-box .where { font-weight: 700; margin-right: 6px; }
+
+/* ---- ① 聞き取りの進み ---- */
+table.cov th, table.cov td { text-align: center; padding: 4px 6px; }
+table.cov tbody th { text-align: left; white-space: nowrap; }
+table.cov tbody th small { display: inline; margin-left: 4px; }
+table.cov td.has { font-weight: 700; }
+table.cov td.sum { background: var(--head2); font-weight: 700; }
+.next { display: inline-block; margin-left: 3px; color: #fff; background: var(--red); font-size: 11px; padding: 0 3px; line-height: 1.4; vertical-align: 1px; }
+
+/* ---- ② 通り道 ---- */
+.routes { display: flex; flex-direction: column; gap: 8px; }
+.route { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; border: 1px solid var(--rule3); background: #fff; padding: 8px; }
+.r-node { display: inline-flex; flex-direction: column; align-items: center; border: 1.5px solid var(--rule); background: var(--paper); padding: 4px 10px; font-weight: 700; font-size: 14px; line-height: 1.3; }
+.r-node.ext { border-style: dashed; color: var(--ink2); }
+.r-node.split { border-color: var(--red); color: var(--red); }
+.r-node small { font-size: 11px; font-weight: 700; }
+.r-edge { display: inline-flex; flex-direction: column; align-items: center; padding: 0 4px; font-size: 12.5px; position: relative; }
+.r-edge .ev { display: block; text-align: center; line-height: 1.3; }
+.r-edge .ev small { display: block; color: var(--mute); font-size: 11px; }
+.r-edge.red .ev { color: var(--red); font-weight: 700; }
+.r-edge .arw { font-size: 18px; line-height: 1; font-weight: 700; }
+.r-tail { font-size: 12.5px; font-weight: 700; padding: 2px 6px; border: 1px solid var(--rule2); }
+.r-tail.gap { color: #fff; background: var(--red); border-color: var(--red); }
+.r-tail.end { border-radius: 50%; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+table.cmp tr.grp th { background: var(--head2); border-top: 1.5px solid var(--rule); font-size: 14px; }
+table.cmp tr.grp th span { font-weight: 400; margin-left: 10px; font-size: 13px; }
+table.rmx th, table.rmx td { text-align: center; padding: 4px 6px; font-size: 13px; white-space: nowrap; }
+table.rmx tbody th { text-align: left; }
+table.rmx th.site { background: var(--head2); writing-mode: vertical-rl; text-align: center; letter-spacing: .1em; width: 2.2em; }
+table.rmx td.has { font-weight: 700; }
+table.rmx td b { display: block; font-size: 12px; }
+ul.gaps { margin: 0; padding-left: 1.2em; }
+ul.gaps li + li { margin-top: 6px; }
+ul.gaps .btn { margin-left: 6px; }
+
+/* ---- ③ 優先順位 ---- */
+table.prio select { min-height: 34px; border: 1px solid var(--rule2); background: #fff; width: 100%; min-width: 6.6em; padding: 2px 4px; }
+table.prio th.c-scene { min-width: 11em; }
+table.prio th.c-scene small { margin-top: 2px; }
+table.prio td:nth-child(8) select { min-width: 8em; }
+table.prio td.score { font-weight: 700; font-size: 17px; text-align: center; }
+table.prio tr.top > * { background: #FFFBEA; }
+.ashimoto { display: block; margin: 2px auto 0; width: max-content; border: 1.5px solid var(--red); color: var(--red); font-size: 11.5px; font-weight: 700; padding: 0 4px; }
+table.legend { margin-top: 10px; font-size: 13px; }
+table.legend th { width: 4em; background: var(--head2); }
+
+/* ---- ④ 1枚ルール ---- */
+.rule-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: stretch; }
+.rl { display: flex; flex-direction: column; text-align: left; border: 1.5px solid var(--rule); background: var(--paper); padding: 6px 12px; cursor: pointer; min-width: 170px; }
+.rl b { font-size: 15px; }
+.rl span { font-size: 13.5px; }
+.rl small { color: var(--mute); }
+.rl.on { background: var(--ink); color: #fff; }
+.rl.on small { color: #D9D6CC; }
+.rl-new { display: inline-flex; gap: 6px; align-items: center; border: 1px dashed var(--rule2); padding: 6px 8px; background: var(--paper); }
+.rl-new select { min-height: 36px; border: 1px solid var(--rule2); background: #fff; max-width: 15em; }
+.split-box { border: 1px solid var(--rule2); background: #fff; padding: 8px 12px; font-size: 13.5px; margin-bottom: 4px; }
+.split-box ul { margin: 4px 0; padding-left: 1.2em; }
+table.steps input, table.steps select, table.steps textarea { width: 100%; min-width: 0; border: 1px solid var(--rule3); background: #fff; padding: 5px 6px; min-height: 36px; }
+table.steps textarea { resize: vertical; line-height: 1.45; min-width: 13em; display: block; }
+table.steps select { min-width: 6.8em; }
+table.steps input[disabled], table.steps select[disabled] { background: transparent; border-color: transparent; color: var(--ink); opacity: 1; -webkit-appearance: none; appearance: none; }
+table.steps td { padding: 4px; vertical-align: middle; }
+table.steps td.w-what { width: auto; }
+table.steps td[data-l="いつ"] input { min-width: 8em; }
+table.steps td[data-l="使う帳票"] input { min-width: 6em; }
+table.steps .c-btn .btn + .btn { margin-left: 4px; }
+.rule-meta { margin-top: 14px; }
+fieldset.targets { flex-direction: row; flex-wrap: wrap; gap: 4px 14px; padding: 0 8px 8px; }
+fieldset.targets legend { float: left; width: calc(100% + 16px); margin: 0 -8px 6px; }
+.ck { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; }
+.ck small { color: var(--mute); }
+.ck input { width: 17px; height: 17px; }
+.why3 { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1.5px solid var(--rule); margin-top: 14px; background: #fff; }
+.why3 .fld.big { border-right: 1px solid var(--rule2); }
+.why3 .fld.premise { grid-column: span 2; }
+.why3 .fld.future .fl { background: #E9E1BE; }
+.req { margin-left: 8px; color: #fff; background: var(--red); font-size: 11px; padding: 0 5px; vertical-align: 1px; }
+.help { color: var(--mute); padding: 2px 8px 0; font-size: 12.5px; }
+.why3 .fld.changeNote, .why3 .fld.exception { grid-column: span 2; }
+blockquote.voice { margin: 14px 0 0; border-left: 4px solid var(--rule); background: var(--head2); padding: 8px 14px; font-size: 14px; }
+blockquote.voice p { margin-top: 4px; }
+blockquote.voice cite { display: block; font-style: normal; color: var(--mute); font-size: 12.5px; margin-top: 4px; }
+.sticky-btns { position: sticky; bottom: 0; background: var(--paper); padding: 10px 0 4px; border-top: 1px solid var(--rule3); z-index: 2; }
+.paper { background: #fff; border: 1px solid var(--rule2); padding: 18px; overflow-x: auto; }
+
+/* ---- 1枚ルール（印刷と同じ見た目） ---- */
+.doc { font-family: var(--f-body); color: #111; max-width: 760px; margin: 0 auto; font-size: 14px; line-height: 1.6; }
+.doc-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 3px double #111; padding-bottom: 6px; }
+.doc-kind { font-size: 12.5px; letter-spacing: .08em; }
+.doc-ttl h3 { font-family: var(--f-title); font-size: 22px; font-weight: 700; letter-spacing: .04em; }
+table.inkan { border-collapse: collapse; flex: none; }
+table.inkan th, table.inkan td { border: 1px solid #111; width: 56px; text-align: center; font-size: 12px; padding: 1px; }
+table.inkan th { background: #EEE9DA; font-weight: 700; }
+table.inkan td { height: 50px; }
+table.inkan.sm td { height: 40px; width: 50px; }
+.doc table { border-collapse: collapse; width: 100%; }
+.doc table.inkan { width: auto; }
+.doc-ttl { flex: 1 1 auto; min-width: 0; }
+table.doc-meta { margin-top: 8px; font-size: 13px; }
+table.doc-meta th, table.doc-meta td, table.doc-foot th, table.doc-foot td { border: 1px solid #111; padding: 3px 6px; text-align: left; }
+table.doc-meta th, table.doc-foot th { background: #EEE9DA; white-space: nowrap; width: 1%; font-weight: 700; }
+.doc h4 { font-size: 13.5px; font-weight: 700; background: #EEE9DA; border: 1px solid #111; border-bottom: 0; padding: 2px 8px; }
+.doc section p { border: 1px solid #111; padding: 6px 10px; min-height: 3.2em; }
+.doc-pre { margin-top: 10px; }
+.doc-pre p { border-width: 1.5px; }
+table.doc-steps { margin-top: 10px; font-size: 13px; table-layout: fixed; }
+table.doc-steps th, table.doc-steps td { border: 1px solid #111; padding: 4px 6px; text-align: left; vertical-align: top; }
+table.doc-steps th { background: #EEE9DA; font-weight: 700; }
+table.doc-steps td { overflow-wrap: anywhere; }
+table.doc-auth { width: auto !important; margin: 2px 0; font-size: 12.5px; }
+table.doc-auth th, table.doc-auth td { border: 1px solid #111; padding: 2px 8px; text-align: center; }
+table.doc-auth th { background: #F5F1E4; font-weight: 700; }
+table.doc-foot td small { display: block; font-size: 11.5px; color: #444; }
+table.doc-steps td.n { text-align: center; font-weight: 700; width: 2.2em; }
+.doc-why { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.doc-why .you h4 { background: #E9E1BE; }
+.doc-why .you p { border-width: 1.5px; }
+table.doc-foot { margin-top: 10px; font-size: 13px; }
+.doc-check { margin-top: 10px; font-size: 12.5px; border: 1px dashed #555; padding: 4px 8px; }
+.doc-fn { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 11.5px; color: #444; }
+.doc-empty { color: var(--red); font-weight: 700; }
+
+/* ---- ⑤ 定着チェック ---- */
+.st-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.st-btn { min-height: 54px; border: 2px solid var(--rule); background: #fff; font-weight: 700; font-size: 17px; cursor: pointer; }
+.st-btn.on { background: var(--ink); color: #fff; }
+.st-btn.failed { border-color: var(--red); color: var(--red); }
+.st-btn.failed.on { background: var(--red); color: #fff; }
+fieldset.reasons { border: 1.5px solid var(--red); margin: 12px 0 0; padding: 8px 12px 12px; background: #fff; }
+fieldset.reasons legend { font-weight: 700; color: var(--red); padding: 0 4px; }
+.rd { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px dotted var(--rule3); cursor: pointer; }
+.rd input { width: 19px; height: 19px; }
+fieldset.reasons .fld { border: 1px solid var(--rule2); margin-top: 8px; }
+table.sum tr.rev > * { background: #FFF4F1; }
+td.barcell { position: relative; width: 26%; }
+td.barcell .bar { display: inline-block; height: 12px; background: var(--ink); vertical-align: middle; margin-right: 6px; max-width: calc(100% - 2.5em); }
+td.barcell b { vertical-align: middle; }
+
+/* ---- ⑥ 見直し ---- */
+.rv-head { display: grid; grid-template-columns: auto 12em 1fr auto; gap: 0 10px; align-items: end; margin-bottom: 10px; }
+.rv-head .ct { border: 0; margin: 0; padding: 0; align-self: center; }
+.rv-head .fld { border: 1px solid var(--rule2); background: #fff; }
+table.rv select, table.rv input { width: 100%; min-height: 36px; border: 1px solid var(--rule2); background: #fff; padding: 4px 6px; }
+table.rv select { min-width: 10.5em; }
+table.rv input { min-width: 11em; }
+table.rv tr.rev > * { background: #FFF4F1; }
+
+/* ---- 書き出し・設定 ---- */
+.file-in { display: inline-block; margin-top: 8px; position: relative; }
+.file-in input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.imp-res { margin-top: 10px; border-top: 1px solid var(--rule3); padding-top: 8px; }
+ul.err-list { color: var(--red); margin: 4px 0 0; padding-left: 1.2em; font-size: 13.5px; }
+.addrow { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.addrow input, .addrow select { min-height: 34px; border: 1px solid var(--rule2); background: #fff; padding: 4px 8px; flex: 1 1 8em; min-width: 0; }
+.savewarn { background: var(--yellow); border: 1px solid #B79B2E; padding: 8px 12px; margin-bottom: 12px; }
+/* お知らせはボタンに重ねない（押す邪魔をしない）：広い画面は右上、狭い画面は上の帯の下。どちらも下の物を押せる */
+.toast { position: fixed; right: 20px; top: 16px; max-width: min(520px, calc(100% - 32px)); background: var(--ink); color: #fff; padding: 10px 16px; font-size: 14px; z-index: 50; border-left: 5px solid #C9B46A; pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+#printRoot { display: none; }
+
+/* ---- 狭い画面（タブレット縦・スマホ） ---- */
+@media screen and (max-width: 1080px) {
+  .layout { grid-template-columns: 1fr; padding: 12px 16px 32px; gap: 12px; }
+  .tabs { position: sticky; top: 0; z-index: 20; flex-direction: row; overflow-x: auto; scrollbar-width: none; }
+  .tab { flex: none; border-bottom: 0; border-right: 1px solid var(--rule3); grid-template-columns: auto auto; grid-template-rows: auto; gap: 4px; align-items: baseline; padding: 8px 10px; }
+  .tab .t-no { grid-row: auto; font-size: 14px; }
+  .tab .t-b { display: none; }
+}
+@media screen and (max-width: 760px) {
+  body { font-size: 15px; }
+  .top-in { padding: 10px 16px 8px; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .top h1 { font-size: 21px; }
+  table.meta { font-size: 12px; }
+  .sheet-head { grid-template-columns: 40px 1fr; }
+  .sh-no { font-size: 20px; }
+  .sh-step { display: none; }
+  .sh-title h2 { font-size: 19px; }
+  .card { padding: 12px; }
+  .cols2 { grid-template-columns: 1fr; gap: 0; }
+  .flow { gap: 6px; }
+  .flow-box { flex: 1 1 30%; min-width: 0; }
+  .flow-arw { display: none; }
+  .form-grid { grid-template-columns: 1fr 1fr; }
+  .fld.w2, .fld.w3, .fld.chk { grid-column: span 2; }
+  .why3 { grid-template-columns: 1fr; }
+  .why3 .fld.premise, .why3 .fld.changeNote, .why3 .fld.exception { grid-column: auto; }
+  /* 表を1件ずつのカードに */
+  table.stack, table.stack tbody, table.stack tr, table.stack td, table.stack tbody th { display: block; width: 100%; }
+  table.stack thead { display: none; }
+  table.stack tr { border-bottom: 1.5px solid var(--rule); padding: 6px 0; }
+  table.stack td, table.stack tbody th { border: 0; padding: 2px 8px; }
+  table.stack td[data-l]::before, table.stack tbody th[data-l]::before { content: attr(data-l) "："; font-weight: 700; color: var(--ink2); font-size: 12.5px; margin-right: 4px; }
+  table.stack td.c-btn, table.stack td.c-no { width: 100%; text-align: left !important; }
+  table.stack td.diff { margin: 1px 8px; width: auto; }
+  table.stack tr.grp th { display: block; }
+  table.steps td[data-l]::before { display: block; }
+  table.steps .c-btn { padding-top: 4px; }
+  table.prio select { max-width: none; width: 100%; }
+  table.tour tbody th { width: auto; }
+  table.tour .c-btn { white-space: normal; }
+  .rv-head { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rv-head .ct, .rv-head .fld.w2 { grid-column: span 2; }
+  .doc-head { flex-direction: column; align-items: flex-start; }
+  .doc-why { grid-template-columns: 1fr; }
+  .paper { padding: 10px; }
+  .st-btn { font-size: 15px; }
+}
+@media screen and (max-width: 420px) {
+  table.tour thead { display: none; }
+  table.tour, table.tour tbody, table.tour tr, table.tour td, table.tour th { display: block; width: 100%; border: 0; }
+  table.tour tr { border-bottom: 1.5px solid var(--rule); padding: 8px 6px; position: relative; }
+  table.tour td.c-no { position: absolute; left: 6px; top: 8px; width: auto; font-weight: 700; padding: 0; }
+  table.tour tbody th { padding: 0 44px 2px 26px; }
+  table.tour td { padding: 2px 0 2px 26px; }
+  table.tour td.c-done { position: absolute; right: 6px; top: 6px; width: auto; padding: 0; }
+}
+
+/* ---- 印刷（1枚ルールだけを A4 縦で） ---- */
+@media print {
+  @page { size: A4 portrait; margin: 12mm 13mm; }
+  body { background: #fff; font-size: 12pt; }
+  body > *:not(#printRoot) { display: none !important; }
+  #printRoot { display: block !important; }
+  @page land { size: A4 landscape; margin: 10mm 12mm; }
+  #printRoot.land { page: land; }
+  #printRoot.land .card { break-inside: avoid; border-color: #888; }
+  #printRoot .pr-head { font-weight: 700; font-size: 11pt; border-bottom: 2px solid #111; padding-bottom: 4px; margin-bottom: 8px; }
+  #printRoot .sheet-head { margin-bottom: 8px; }
+  #printRoot .tw { overflow: visible; }
+  .doc { max-width: none; font-size: 11pt; }
+  .doc-ttl h3 { font-size: 20pt; }
+  .doc section p { min-height: 2.6em; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* ---- v2：1行の要約・開いて直す・確認の枠 ---- */
+.miss { color: var(--red); font-weight: 700; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
+.toolbar .inline select { min-height: 36px; border: 1px solid var(--rule2); background: #fff; max-width: 16em; }
+details.fold > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-family: var(--f-title); font-size: 16px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: "＋"; font-family: var(--f-body); font-weight: 700; margin-right: 2px; }
+details.fold[open] > summary::before { content: "－"; }
+details.fold > summary span { font-family: var(--f-body); font-size: 13px; color: var(--mute); }
+details.fold > summary span.warn { color: var(--red); font-weight: 700; }
+details.fold[open] > summary { border-bottom: 1px solid var(--rule); padding-bottom: 6px; margin-bottom: 10px; }
+details.fold-in { border: 1px solid var(--rule2); background: #fff; padding: 6px 10px; font-size: 13.5px; margin-bottom: 4px; }
+details.fold-in > summary { cursor: pointer; font-weight: 700; }
+details.fold-in ul { margin: 6px 0 2px; padding-left: 1.2em; }
+.scene-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; border-bottom: 1px solid var(--rule); padding-bottom: 10px; }
+.scene-top select { min-height: 38px; border: 1.5px solid var(--rule); background: #fff; font-weight: 700; max-width: 100%; }
+.scene-top .sum { font-size: 14px; }
+.scene-top .btn { margin-left: auto; }
+.sc-btn { border: 0; background: none; font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; padding: 0; color: inherit; }
+table.rmx th.on { background: var(--ink); color: #fff; }
+table.rmx td.on { outline: 2px solid var(--ink); outline-offset: -2px; }
+table.prio td.fiu { font-weight: 700; white-space: nowrap; }
+table.prio td.fiu small { font-weight: 400; white-space: normal; }
+table.prio th.c-sc, table.prio td.score { width: 3em; }
+table.prio tr.edit > td { background: var(--head2); padding: 8px; }
+.form-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.steps-box { border: 1.5px solid var(--rule); background: #fff; margin-top: 6px; }
+.steps-box + .steps-box { margin-top: 10px; }
+.steps-box > .btns { margin: 0; padding: 6px 8px; }
+.step-line { display: grid; grid-template-columns: 2.4em minmax(9em, 1.2fr) minmax(8em, 1fr) minmax(10em, 2fr) minmax(5em, .8fr) auto; gap: 4px 10px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--rule3); font-size: 14px; }
+.step-line.open { background: var(--yellow); }
+.step-line .sn { font-weight: 700; text-align: center; }
+.step-line .sw { font-weight: 700; }
+.step-line .sf { color: var(--ink2); font-size: 13px; }
+.step-line.meta { grid-template-columns: 2.6em minmax(10em, 1.6fr) minmax(8em, 1fr) minmax(10em, 2fr) auto; }
+.step-line.meta .sn { font-size: 12.5px; }
+.step-edit { padding: 8px; border-bottom: 1px solid var(--rule3); background: var(--head2); }
+.step-edit .btns { margin-top: 8px; }
+.rule-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
+.rule-top b { font-family: var(--f-title); font-size: 18px; }
+.rule-top span { color: var(--ink2); font-size: 14px; }
+.rule-top .btn.primary { margin-left: auto; }
+.fld .fl .help { display: inline; padding: 0 0 0 8px; font-weight: 400; color: var(--mute); }
+.confirm { border: 2px solid var(--red); background: #FFF6F3; padding: 10px 14px; margin: 12px 0; }
+.confirm p { font-weight: 700; }
+.confirm .inline select { min-height: 36px; border: 1px solid var(--rule2); background: #fff; margin: 6px 0 0 6px; }
+.flow.mini { gap: 0; margin: 2px 0 12px; }
+.flow.mini .flow-box { cursor: default; font-weight: 700; font-size: 13.5px; min-width: 0; padding: 6px 8px; justify-content: center; }
+.flow.mini .flow-box.on { background: var(--ink); color: #fff; }
+.cols2.tight { gap: 18px; align-items: start; }
+table.qs { margin-top: 8px; font-size: 13.5px; }
+textarea.choices { width: 100%; border: 1px solid var(--rule2); background: #fff; padding: 8px; font-size: 13px; line-height: 1.55; resize: vertical; margin-top: 4px; }
+table.names input, table.names select { width: 100%; min-height: 34px; border: 1px solid var(--rule3); background: #fff; padding: 3px 6px; min-width: 0; }
+table.names td { vertical-align: middle; }
+@media screen and (max-width: 760px) {
+  .form-grid.four { grid-template-columns: 1fr 1fr; }
+  .step-line, .step-line.meta { grid-template-columns: 2em 1fr auto; }
+  .step-line .sm, .step-line .st, .step-line .sf { grid-column: 2 / 4; }
+  .step-line .btn { grid-column: 3; grid-row: 1; }
+  .scene-top .btn, .rule-top .btn.primary { margin-left: 0; }
+  .flow.mini .flow-arw { display: block; width: 10px; }
+  .flow.mini { flex-wrap: wrap; gap: 4px; }
+  .flow.mini .flow-arw { display: none; }
+  .flow.mini .flow-box { flex: 1 1 40%; }
+  table.names, table.names tbody, table.names tr, table.names td, table.names tbody th { display: block; width: 100%; }
+  table.names thead { display: none; }
+  table.names tr { border-bottom: 1.5px solid var(--rule); padding: 4px 0; }
+  table.names td, table.names tbody th { border: 0; padding: 2px 6px; }
+  table.prio td.fiu { white-space: normal; }
+  table.stack td:empty { display: none; }
+}
+
+/* ---- v3：分かれ道・見直しの説明・印刷のシート・狭いスマホ ---- */
+.branch { display: inline-block; margin-right: 6px; color: #fff; background: var(--red); font-size: 11.5px; padding: 0 5px; vertical-align: 1px; }
+.doc.wide { max-width: 1040px; }
+table.rvdoc { table-layout: auto !important; }
+.pr-sub { margin-top: 12px; }
+label.mini { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; font-weight: 700; }
+label.mini input { flex: 1; min-width: 0; min-height: 32px !important; }
+label.mini input[type=date] { min-width: 9.6em; }
+tr[hidden] { display: none; }
+@media screen and (max-width: 760px) {
+  #checkForm .form-grid { grid-template-columns: 1fr; }
+  #checkForm .fld.w2 { grid-column: auto; }
+}
+@media screen and (max-width: 420px) {
+  .st-btn { font-size: 14px; white-space: nowrap; padding: 0 2px; letter-spacing: -.02em; }
+}
+
+/* ---- v3.1 ---- */
+.opt-row { margin-bottom: 10px; font-size: 14px; }
+.opt { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--rule2); background: #fff; padding: 0 0 0 6px; margin: 2px 4px 2px 0; }
+.opt-x { border: 0; border-left: 1px solid var(--rule3); background: none; cursor: pointer; padding: 0 6px; font-weight: 700; min-height: 28px; }
+.ck.blk { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0; line-height: 1.5; }
+.ck.blk input { margin-top: 3px; flex: none; }
+@media screen and (max-width: 1080px) {
+  .toast { top: 60px; right: 16px; left: 16px; max-width: none; }
+}
+@media screen and (max-width: 760px) {
+  /* 1枚ルールの手順表・文書の表は、1手順ずつ積む */
+  .doc table.doc-steps, .doc table.doc-steps tbody, .doc table.doc-steps tr, .doc table.doc-steps td { display: block; width: 100% !important; }
+  .doc table.doc-steps colgroup, .doc table.doc-steps thead { display: none; }
+  .doc table.doc-steps { border: 0; }
+  .doc table.doc-steps tr { border: 1px solid #111; margin-bottom: 6px; padding: 4px 8px; }
+  .doc table.doc-steps td { border: 0; padding: 1px 0; }
+  .doc table.doc-steps td.n { text-align: left; font-weight: 700; }
+  .doc table.doc-steps td.n::before { content: "手順 "; }
+  .doc table.doc-steps td[data-l]::before { content: attr(data-l) "："; font-weight: 700; color: #444; }
+  .doc table.doc-meta, .doc table.doc-meta tbody { display: block; }
+  .doc table.doc-meta tr { display: grid; grid-template-columns: max-content 1fr; }
+  .doc table.doc-meta th { width: auto; }
+}
+
+/* ---- v3.2 ---- */
+ol.rules3 { margin: 4px 0 0; padding-left: 1.6em; font-size: 14.5px; color: var(--ink); }
+ol.rules3 li { margin: 1px 0; font-weight: 700; }
+blockquote.voice p.q { margin-top: 2px; }
+blockquote.voice .ql { display: block; }
+blockquote.voice .ql + .ql { padding-left: 1em; }
+table.meta a { color: var(--blue); font-weight: 700; text-underline-offset: 2px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="ttl">
+      <div class="kicker">本社・車庫・集荷配車の業務ルール</div>
+      <h1>ルールの食い違い 見える化ボード</h1>
+    </div>
+    <table class="meta" aria-label="この画面について">
+      <tr id="demoRow"><th>区分</th><td><b class="demo">デモ用・架空</b></td></tr>
+      <tr id="authorRow"><th>作成</th><td>橋本 海（Via）</td></tr>
+      <tr id="docRow"><th>資料</th><td><a href="plan.pdf" target="_blank" rel="noopener">進め方の資料（PDF・A4 2枚）</a></td></tr>
+      <tr><th>日付</th><td id="todayCell"></td></tr>
+    </table>
+  </div>
+</header>
+<div class="layout">
+  <nav class="tabs" id="tabs" aria-label="画面の切り替え"></nav>
+  <main class="wrap" id="main">
+    <div id="saveWarn" class="savewarn" hidden>この環境では記録を保存できません（画面を閉じると消えます）。試すことはそのまま続けられます。</div>
+    <section class="panel" id="panel-home" tabindex="-1"></section>
+    <section class="panel" id="panel-hear" tabindex="-1"></section>
+    <section class="panel" id="panel-gap" tabindex="-1"></section>
+    <section class="panel" id="panel-prio" tabindex="-1"></section>
+    <section class="panel" id="panel-rule" tabindex="-1"></section>
+    <section class="panel" id="panel-check" tabindex="-1"></section>
+    <section class="panel" id="panel-review" tabindex="-1"></section>
+    <section class="panel" id="panel-move" tabindex="-1"></section>
+    <section class="panel" id="panel-set" tabindex="-1"></section>
+    <p class="foot-note" id="demoNote">データはすべて架空（デモ用）です。人は役割の記号（配車A・運転手B など）で、実在の人ではありません。点数の目安・曜日などの数字は「仮」です。記録はこの端末のブラウザの中だけに残ります。</p>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="printRoot" aria-hidden="true"></div>
+<script>
+/* ルールの食い違い 見える化ボード — 計算と判定（画面なし）
+   ブラウザでは window.RB、Node では module.exports。データはすべて架空（デモ用） */
+(function (root, factory) {
+  const C = factory();
+  if (typeof module === 'object' && module.exports) module.exports = C;
+  else root.RB = C;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const C = {};
+  const clone = o => JSON.parse(JSON.stringify(o));
+
+  /* ---- 役割（拠点つき）・拠点。名前は画面で変えられるので、記録（state）の中に持つ ---- */
+  C.DEFAULT_ROLES = [
+    {id: 'soumu', label: '総務（本社）', site: '本社'},
+    {id: 'keiri', label: '経理（本社）', site: '本社'},
+    {id: 'jimuH', label: '事務（本社）', site: '本社'},
+    {id: 'jimuG', label: '事務（車庫）', site: '車庫・集荷配車'},
+    {id: 'haisha', label: '配車管理', site: '車庫・集荷配車'},
+    {id: 'driver', label: '運転手', site: '車庫・集荷配車'},
+    {id: 'daihyo', label: '代表', site: '本社', end: true},
+    {id: 'ninushi', label: '荷主（外部）', site: '外部', ext: true},
+    {id: 'seibi', label: '整備工場（外部）', site: '外部', ext: true},
+  ];
+  C.DEFAULT_SITES = ['本社', '車庫・集荷配車'];
+  C.EXT_SITE = '外部';
+  // 決裁権限表（仮）：上限の金額（円・未満）と承認する人。最後の行は上限なし
+  C.DEFAULT_AUTHORITY = [{upto: 30000, role: 'haisha'}, {upto: 300000, role: 'soumu'}, {upto: null, role: 'daihyo'}];
+  C.ROLES = clone(C.DEFAULT_ROLES);
+  C.SITES = C.DEFAULT_SITES.slice();
+  C.useState = st => { if (st && Array.isArray(st.roles)) C.ROLES = st.roles; if (st && Array.isArray(st.sites)) C.SITES = st.sites; return st; };
+  C.role = id => C.ROLES.find(r => r.id === id) || null;
+  C.roleLabel = id => (id === 'none' ? 'なし' : id === 'table' ? '決裁権限表のとおり' : (C.role(id) || {label: id || ''}).label);
+  C.internalRoles = () => C.ROLES.filter(r => !r.ext);
+
+  C.WHEN = ['すぐ（その場で）', '30分以内', 'その日のうち', '翌日まで', '決まった曜日（週1回）', '1週間前まで', '月末の締めまで', '気づいたとき', '決まっていない'];
+  C.MEANS = ['電話', 'LINE', '口頭', '紙（手渡し）', '紙（社内便）', 'FAX', 'メール', 'ホワイトボード', 'システム', '決まっていない'];
+  C.FORMS = ['なし', '配車表', '時間変更メモ', '運転日報', '事故報告書', '経費精算書', '領収書', '修理依頼書', '稟議書', '休暇届', '運賃表（Excel）', '請求書'];
+  C.CATS = ['指示', '連絡', '報告', '精算', '決裁', '申請', '締め'];
+  C.INITS = ['', '稟議・決裁の整備', '運行管理・請求システム', 'AI活用', '運賃のKPI化'];
+  C.FIELDS = [
+    {k: 'when', label: 'いつ'},
+    {k: 'means', label: '何で'},
+    {k: 'to', label: '誰に'},
+    {k: 'approver', label: '承認・確認'},
+    {k: 'form', label: '帳票'},
+  ];
+  // 優先順位の目安（仮）。各1〜3、点＝頻度×影響×急ぎ
+  C.SCALE = {
+    f: {label: '頻度', opts: {3: '毎日', 2: '週に数回', 1: '月に数回以下'}},
+    i: {label: '影響', opts: {3: '荷主・お金に関わる', 2: '社内の手戻りが出る', 1: '小さい'}},
+    u: {label: '急ぎ', opts: {3: '今月困っている', 2: '3か月以内に', 1: 'いつでもよい'}},
+  };
+  // 守れなかった理由と、見直しの向き（rule＝ルールを直す／explain＝前提の説明をやり直す）
+  C.REASONS = [
+    {id: 'unknown', label: '知らなかった・読んでいない', fix: 'explain', hint: '前提から説明し直す（掲示・集まりで読み合わせ）'},
+    {id: 'busy', label: '忙しくて手が回らない', fix: 'rule', hint: '手順を減らす・期限を現場に合わせる'},
+    {id: 'absent', label: '渡す・伝える相手がつかまらない', fix: 'rule', hint: 'いないときの代わりの相手を決める'},
+    {id: 'tool', label: '帳票・道具が手元にない', fix: 'rule', hint: '帳票の置き場所と予備を決める'},
+    {id: 'oldway', label: '前のやり方のほうが楽・早い', fix: 'explain', hint: '理由と「守る人にとっての将来」を話し直す'},
+    {id: 'case', label: 'ルールに書いていない場面だった', fix: 'rule', hint: 'その場面を手順か「迷ったとき」に足す'},
+    {id: 'other', label: 'その他（書く）', fix: '', hint: '書いた理由を読んで決める'},
+  ];
+  C.reason = id => C.REASONS.find(r => r.id === id) || null;
+  C.DECISIONS = [{id: 'rule', label: 'ルールを直す'}, {id: 'explain', label: '前提の説明をやり直す'}, {id: 'keep', label: 'そのまま'}];
+  C.decisionLabel = id => (C.DECISIONS.find(d => d.id === id) || {label: ''}).label;
+  C.STATUS = {read: '読んだ', tried: 'やってみた', failed: '守れなかった'};
+  // 見直し候補の目安（仮）：やってみた・守れなかったが3回たまってから3割以上／発行から14日たっても読んでいない人が半分以上
+  C.TH = {failRate: 0.3, minEvents: 3, unreadShare: 0.5, unreadDays: 14};
+  C.TH_TEXT = '見直し候補の目安（仮）：やってみた・守れなかった が3回以上たまって守れなかったが3割以上／発行から14日たっても読んでいない人が半分以上。それまでは「回答待ち」';
+  C.ADOPT_LABEL = {review: '見直し候補', waiting: '回答待ち', ok: '順調'};
+  // 人によって受け取り方が変わる言葉（わかりやすさの点検）
+  C.VAGUE = ['速やかに', 'すみやかに', '適宜', '適切に', '随時', '遅滞なく', 'なるべく', 'できるだけ', '必要に応じて', '状況に応じて', '原則として', 'しっかり', 'きちんと'];
+  C.LONG = 60; // 1文の字数の目安
+
+  /* ---- 小さな道具 ---- */
+  C.norm = s => String(s == null ? '' : s).normalize('NFKC').replace(/\s+/g, ' ').trim();
+  // 名前・メモはそのままの字で残す（空白だけそろえる）。同じかどうかは norm で比べる
+  C.clean = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  C.pad = n => String(n).padStart(2, '0');
+  C.parseISO = s => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+    if (!m) return null;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? s : null;
+  };
+  C.daysBetween = (a, b) => {
+    if (!C.parseISO(a) || !C.parseISO(b)) return 0;
+    const t = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+    return Math.round((t(b) - t(a)) / 86400000);
+  };
+  C.todayFrom = (search, now) => {
+    const m = /[?&]today=(\d{4}-\d{2}-\d{2})/.exec(search || '');
+    if (m && C.parseISO(m[1])) return m[1];
+    const d = now || new Date();
+    return `${d.getFullYear()}-${C.pad(d.getMonth() + 1)}-${C.pad(d.getDate())}`;
+  };
+  // 取り込みの日付：2026-11-20／2026/11/20／2026/11/20 9:15:00（Googleフォームのタイムスタンプ）
+  C.readDate = s => {
+    const m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T].*)?$/.exec(C.norm(s));
+    if (!m) return null;
+    return C.parseISO(`${m[1]}-${C.pad(m[2])}-${C.pad(m[3])}`);
+  };
+  C.md = iso => { const p = String(iso || '').split('-'); return p.length === 3 ? `${+p[1]}/${+p[2]}` : ''; };
+  C.newId = (st, prefix) => { st.seq = (st.seq || 0) + 1; return prefix + st.seq; };
+  C.scene = (st, id) => st.scenes.find(s => s.id === id) || null;
+  C.rule = (st, id) => st.rules.find(r => r.id === id) || null;
+  C.ruleOfScene = (st, sid) => st.rules.find(r => r.scene === sid) || null;
+  C.person = (st, code) => st.people.find(p => p.code === code) || null;
+  C.fieldText = (k, v) => ((k === 'to' || k === 'approver' || k === 'actor') ? C.roleLabel(v) : (v || ''));
+  C.yen = n => (n == null ? '' : n % 10000 === 0 ? `${n / 10000}万円` : `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}円`);
+
+  /* ---- ① 聞き取り ---- */
+  C.HEARING_KEYS = ['date', 'who', 'scene', 'actor', 'when', 'means', 'to', 'approver', 'form', 'end', 'note'];
+  C.validateHearing = (st, h) => {
+    const e = [];
+    if (!C.parseISO(h.date)) e.push('聞いた日');
+    if (!C.person(st, h.who)) e.push('聞いた相手');
+    if (!C.scene(st, h.scene)) e.push('場面');
+    if (!C.role(h.actor)) e.push('誰が');
+    if (!C.role(h.to)) e.push('誰に');
+    if (!C.norm(h.when)) e.push('いつ');
+    if (!C.norm(h.means)) e.push('何で');
+    if (h.actor && h.actor === h.to) e.push('「誰が」と「誰に」が同じ');
+    return e;
+  };
+  // 聞き取りの進み：人 × 場面 の件数
+  C.coverage = st => st.people.filter(p => p.active !== false).map(p => ({
+    code: p.code, role: p.role,
+    n: st.scenes.map(s => st.hearings.filter(h => h.who === p.code && h.scene === s.id).length),
+  }));
+
+  /* ---- ② 食い違い ---- */
+  C.sceneRecs = (st, sid) => st.hearings.filter(h => h.scene === sid);
+  // 同じ場面の「誰が」の一歩を、聞いた相手ごとに比べる。空欄は比べない（聞けていない）。全角・半角・空白はそろえて比べる
+  const valsOf = (rs, k) => {
+    const vals = [];
+    rs.forEach(h => {
+      const key = C.norm(h[k]);
+      if (!key) return;
+      let e = vals.find(x => x.key === key);
+      if (!e) { e = {key, v: String(h[k]).trim(), who: []}; vals.push(e); }
+      if (!e.who.includes(h.who)) e.who.push(h.who);
+    });
+    return vals;
+  };
+  C.EDGE_FIELDS = ['when', 'means', 'approver', 'form'];
+  // 同じ場面の「誰が」の一歩を、聞いた相手ごとに比べる。空欄は比べない（聞けていない）。全角・半角・空白はそろえて比べる
+  // 誰に：人ごとの「伝える先の組」で比べる。同じ人が2つの先へ伝えるのは並行の連絡なので、それだけでは食い違いにしない
+  // いつ・何で・承認・帳票：同じ「誰が→誰に」の一歩の中で比べる
+  C.groups = (st, sid) => {
+    const recs = C.sceneRecs(st, sid);
+    const order = [], map = new Map();
+    recs.forEach(h => { if (!map.has(h.actor)) { map.set(h.actor, []); order.push(h.actor); } map.get(h.actor).push(h); });
+    return order.map(actor => {
+      const rs = map.get(actor);
+      const people = [...new Set(rs.map(h => h.who))];
+      const toVals = valsOf(rs, 'to');
+      const sets = people.map(p => new Set(rs.filter(h => h.who === p && C.norm(h.to)).map(h => C.norm(h.to)))).filter(x => x.size);
+      const same = sets.every(x => x.size === sets[0].size && [...x].every(v => sets[0].has(v)));
+      const toDiff = sets.length > 1 && !same;
+      toVals.forEach(x => { x.partial = toDiff && x.who.length < sets.length; });
+      const edges = [];
+      rs.forEach(h => { const key = C.norm(h.to); let e = edges.find(x => x.key === key); if (!e) { e = {key, to: h.to, recs: []}; edges.push(e); } e.recs.push(h); });
+      edges.forEach(e => { e.people = [...new Set(e.recs.map(h => h.who))]; e.fields = {}; C.EDGE_FIELDS.forEach(k => { const vals = valsOf(e.recs, k); e.fields[k] = {vals, diff: vals.length > 1}; }); });
+      const fields = {to: {vals: toVals, diff: toDiff}};
+      C.EDGE_FIELDS.forEach(k => { fields[k] = {vals: valsOf(rs, k), diff: edges.some(e => e.fields[k].diff)}; });
+      const diffs = C.FIELDS.filter(f => fields[f.k].diff).length;
+      const ways = new Set(rs.map(h => C.FIELDS.map(({k}) => C.norm(h[k])).join('|'))).size;
+      // 並行の連絡：同じ人が2つ以上の先を答えた
+      const parallel = people.filter(p => new Set(rs.filter(h => h.who === p).map(h => C.norm(h.to))).size > 1);
+      return {actor, recs: rs, fields, edges, diffs, ways, people, parallel};
+    });
+  };
+  // 表のマスを赤にするか（誰に＝全員が言った先でなければ赤／ほか＝同じ一歩の中で違えば赤）
+  C.cellRed = (g, h, k) => {
+    if (k === 'to') { const x = g.fields.to.vals.find(v => v.key === C.norm(h.to)); return !!(g.fields.to.diff && x && x.partial); }
+    const e = g.edges.find(x => x.key === C.norm(h.to));
+    return !!(e && e.fields[k] && e.fields[k].diff && C.norm(h[k]));
+  };
+  // 途切れ：受け取った人のその先が聞けていない（外部・代表・「ここで終わり」は除く）
+  C.gaps = (st, sid) => {
+    const recs = C.sceneRecs(st, sid);
+    const actors = new Set(recs.map(h => h.actor));
+    const ended = new Set(recs.filter(h => h.end).map(h => h.to));
+    const out = [];
+    recs.forEach(h => {
+      const r = h.to, ro = C.role(r);
+      if (!ro || ro.ext || ro.end || actors.has(r) || ended.has(r)) return;
+      let g = out.find(x => x.role === r);
+      if (!g) { g = {role: r, from: [], ask: st.people.filter(p => p.role === r && p.active !== false).map(p => p.code)}; out.push(g); }
+      if (!g.from.includes(h.actor)) g.from.push(h.actor);
+    });
+    return out;
+  };
+  // 通り道：聞き取りの一歩（誰が→誰に）をつなぎ合わせた流れ。同じ一歩の伝え方の違いは variants に並べる
+  C.routes = (st, sid, max = 12) => {
+    const recs = C.sceneRecs(st, sid);
+    const edges = new Map();
+    recs.forEach(h => {
+      if (!h.actor || !h.to) return;
+      if (!edges.has(h.actor)) edges.set(h.actor, new Map());
+      const m = edges.get(h.actor);
+      if (!m.has(h.to)) m.set(h.to, {to: h.to, variants: [], end: false});
+      const e = m.get(h.to);
+      if (h.end) e.end = true;
+      const raw = x => String(x == null ? '' : x).trim();
+      const parts = {when: raw(h.when), means: raw(h.means), form: raw(h.form), approver: raw(h.approver)};
+      const key = [h.when, h.means, h.form, h.approver].map(C.norm).join('|');
+      let v = e.variants.find(x => x.key === key);
+      if (!v) { v = Object.assign({key, who: []}, parts); e.variants.push(v); }
+      if (!v.who.includes(h.who)) v.who.push(h.who);
+    });
+    const incoming = new Set();
+    edges.forEach(m => m.forEach((e, to) => incoming.add(to)));
+    let starts = [...edges.keys()].filter(a => !incoming.has(a));
+    if (!starts.length && edges.size) starts = [edges.keys().next().value];
+    const gapSet = new Set(C.gaps(st, sid).map(g => g.role));
+    const routes = [];
+    const walk = (node, steps, seen) => {
+      if (routes.length >= max) return;
+      const m = edges.get(node);
+      if (!m || !m.size) { routes.push({steps, last: node, gap: gapSet.has(node), loop: false}); return; }
+      m.forEach(e => {
+        if (routes.length >= max) return;
+        const step = {from: node, to: e.to, variants: e.variants, split: m.size > 1, end: e.end};
+        if (seen.has(e.to)) { routes.push({steps: steps.concat([step]), last: e.to, gap: false, loop: true}); return; }
+        walk(e.to, steps.concat([step]), new Set([...seen, e.to]));
+      });
+    };
+    starts.forEach(s => walk(s, [], new Set([s])));
+    return routes;
+  };
+  // 流れの順（受け取る人より、渡す人が先）。行ったり来たりがあれば、先に聞いた順で後ろに足す
+  C.flowOrder = (st, sid) => {
+    const recs = C.sceneRecs(st, sid);
+    const actors = [...new Set(recs.map(h => h.actor).filter(Boolean))];
+    const indeg = new Map(actors.map(a => [a, 0]));
+    const out = new Map(actors.map(a => [a, []]));
+    recs.forEach(h => {
+      if (!h.to || h.to === h.actor || !out.has(h.actor) || !indeg.has(h.to) || out.get(h.actor).includes(h.to)) return;
+      out.get(h.actor).push(h.to);
+      indeg.set(h.to, indeg.get(h.to) + 1);
+    });
+    const order = [];
+    const q = actors.filter(a => indeg.get(a) === 0);
+    while (q.length) {
+      const a = q.shift();
+      order.push(a);
+      out.get(a).forEach(b => { indeg.set(b, indeg.get(b) - 1); if (indeg.get(b) === 0) q.push(b); });
+    }
+    actors.forEach(a => { if (!order.includes(a)) order.push(a); });
+    return order;
+  };
+  C.sceneSummary = (st, sid) => {
+    const recs = C.sceneRecs(st, sid);
+    const groups = C.groups(st, sid);
+    const gaps = C.gaps(st, sid);
+    const people = [...new Set(recs.map(h => h.who))];
+    const diffs = groups.reduce((a, g) => a + g.diffs, 0);
+    const ways = groups.reduce((a, g) => Math.max(a, g.ways), 0);
+    const sites = new Set();
+    recs.forEach(h => [h.actor, h.to].forEach(r => { const ro = C.role(r); if (ro && !ro.ext) sites.add(ro.site); }));
+    const routes = C.routes(st, sid);
+    let status = 'ok';
+    if (!recs.length) status = 'none';
+    else if (diffs || gaps.length) status = 'diff';
+    else if (people.length < 2) status = 'few';
+    return {sid, recs: recs.length, people, groups, gaps, diffs, ways, routes: routes.length, sites: C.SITES.filter(s => sites.has(s)), cross: sites.size > 1, status};
+  };
+  C.STATUS_LABEL = {none: 'まだ聞いていない', diff: '食い違いあり', few: '比べる相手がいない', ok: 'そろっている'};
+  // 役割 × 場面：全社のどこで、やり方がばらついているか（出す一歩の違いの数・受けるだけ・途切れ）。拠点ごとにまとめる
+  C.roleMatrix = st => C.internalRoles().slice().sort((a, b) => idxOf(C.SITES, a.site) - idxOf(C.SITES, b.site)).map(r => ({role: r.id, label: r.label, site: r.site, cells: st.scenes.map(sc => {
+    const g = C.groups(st, sc.id).find(x => x.actor === r.id);
+    const recv = C.sceneRecs(st, sc.id).some(h => h.to === r.id);
+    const gap = C.gaps(st, sc.id).some(x => x.role === r.id);
+    return {sid: sc.id, out: !!g, diffs: g ? g.diffs : 0, recv, gap};
+  })}));
+  const idxOf = (arr, v) => { const i = arr.indexOf(v); return i < 0 ? 999 : i; };
+
+  /* ---- ③ 優先順位 ---- */
+  C.score = p => (+p.f || 0) * (+p.i || 0) * (+p.u || 0);
+  C.prioOf = (st, sid) => Object.assign({f: 2, i: 2, u: 2, init: '', memo: ''}, st.prio[sid] || {});
+  // 並べ方：食い違いのある場面が先 → 点の高い順 → 同点は食い違い＋途切れの多い順 → 場面の並び順
+  // 足元の3つ：食い違いがあり、まだルールを発行していない場面の上から3つ
+  C.priority = st => {
+    const rows = st.scenes.map((sc, idx) => {
+      const s = C.sceneSummary(st, sc.id);
+      const p = C.prioOf(st, sc.id);
+      const rule = C.ruleOfScene(st, sc.id);
+      return {sid: sc.id, name: sc.name, idx, f: +p.f, i: +p.i, u: +p.u, score: C.score(p), diffs: s.diffs, gaps: s.gaps.length, status: s.status,
+        init: p.init || '', memo: p.memo || '', rule: rule ? rule.id : null, issued: !!(rule && rule.ver > 0)};
+    });
+    const issue = r => (r.status === 'diff' ? 1 : 0);
+    rows.sort((a, b) => (issue(b) - issue(a)) || (b.score - a.score) || ((b.diffs + b.gaps) - (a.diffs + a.gaps)) || (a.idx - b.idx));
+    let n = 0;
+    rows.forEach((r, k) => { r.rank = k + 1; r.top = false; if (issue(r) && !r.issued && n < 3) { r.top = true; n++; } });
+    return rows;
+  };
+
+  /* ---- 決裁権限表（仮） ---- */
+  C.authorityRows = st => {
+    let prev = 0;
+    return (st.authority || []).map(a => {
+      const label = a.upto == null ? (prev ? `${C.yen(prev)}以上` : '金額によらず') : (prev ? `${C.yen(prev)}以上${C.yen(a.upto)}未満` : `${C.yen(a.upto)}未満`);
+      if (a.upto != null) prev = a.upto;
+      return {label, role: a.role, upto: a.upto};
+    });
+  };
+  C.validateAuthority = st => {
+    const rows = st.authority || [], e = [];
+    if (!rows.length) return ['決裁権限表に行がありません'];
+    let prev = 0;
+    rows.forEach((a, k) => {
+      const last = k === rows.length - 1;
+      if (!C.role(a.role) || C.role(a.role).ext) e.push(`${k + 1}行目の承認する人を選んでください`);
+      if (last && a.upto != null) e.push('最後の行は「上限なし」にしてください');
+      if (!last && !(Number.isInteger(a.upto) && a.upto > prev)) e.push(`${k + 1}行目の金額は、前の行より大きい整数（円）にしてください`);
+      if (!last && Number.isInteger(a.upto)) prev = a.upto;
+    });
+    return e;
+  };
+  C.authorityText = st => C.authorityRows(st).map(x => `${x.label}＝${C.roleLabel(x.role)}`).join('／');
+
+  /* ---- ④ 1枚ルール ---- */
+  // 多い方を選ぶ（人数で数える）。同数は、いつ＝選択肢の並びが前の方、ほか＝先に出た方。同数は tie で知らせる
+  C.mode = (k, vals) => {
+    if (!vals.length) return {v: '', tie: false, alts: []};
+    const max = Math.max(...vals.map(x => x.who.length));
+    const tops = vals.filter(x => x.who.length === max);
+    let best = tops[0];
+    if (k === 'when' && tops.length > 1) best = tops.slice().sort((a, b) => whenIdx(a.v) - whenIdx(b.v))[0];
+    return {v: best.v, tie: tops.length > 1, alts: vals.map(x => ({v: x.v, who: x.who.slice()}))};
+  };
+  const whenIdx = v => { const i = C.WHEN.findIndex(w => C.norm(w) === C.norm(v)); return i < 0 ? 999 : i; };
+  // 今の多数派から、手順のたたき台を作る。一歩（誰が→誰に）ごとに1つの手順にする（並行する連絡も、人によって違う先も落とさない）
+  // 並びは流れの順・同じ人からの先は答えた人の多い順。外部の一歩は手順にせず「入口」として知らせる
+  C.draftFromHearing = (st, sid) => {
+    const sc = C.scene(st, sid);
+    const groups = C.groups(st, sid);
+    const steps = [], splits = [], entries = [], branches = [];
+    C.flowOrder(st, sid).forEach(actor => {
+      const g = groups.find(x => x.actor === actor);
+      if (!g) return;
+      const ro = C.role(actor);
+      if (ro && ro.ext) { entries.push({from: actor, to: g.fields.to.vals.map(x => x.v)}); return; }
+      const edges = g.edges.filter(e => e.to).slice().sort((a, b) => b.people.length - a.people.length);
+      if (edges.length > 1) branches.push({actor, tos: edges.map(e => ({to: e.to, who: e.people.slice()})), parallel: g.parallel.slice()});
+      edges.forEach(e => {
+        const pick = {};
+        C.EDGE_FIELDS.forEach(k => {
+          const m = C.mode(k, e.fields[k].vals);
+          pick[k] = m.v;
+          if (e.fields[k].vals.length > 1) splits.push({actor, to: e.to, k, label: C.FIELDS.find(f => f.k === k).label, chosen: m.v, tie: m.tie, alts: m.alts});
+        });
+        steps.push({who: actor, when: pick.when || '', what: (sc && sc.what && sc.what[actor]) || '', means: pick.means || '', to: e.to, form: pick.form || 'なし', approver: pick.approver || ''});
+      });
+    });
+    const apprs = steps.map(x => x.approver).filter(a => a && a !== 'none');
+    let approver = apprs.length ? apprs[0] : 'none';
+    if (sc && sc.cat === '決裁' && !C.validateAuthority(st).length) approver = 'table';
+    const cleanSteps = steps.map(({approver: _a, ...x}) => x);
+    const targets = C.stepRoles(st, {steps: cleanSteps, approver});
+    // 担当（相談先）：配車管理がいれば配車管理、いなければ承認する人。どちらもなければ空（選んでから発行）
+    const owner = targets.includes('haisha') ? 'haisha' : (C.role(approver) && !C.role(approver).ext ? approver : '');
+    return {steps: cleanSteps, approver, targets, owner, splits, entries, branches, empty: !C.sceneRecs(st, sid).length};
+  };
+  // 同じ人から2つ以上の先へ伝える手順（分かれ道）
+  C.ruleBranches = r => {
+    const m = new Map();
+    (r.steps || []).forEach(x => { if (!x.who || !x.to) return; if (!m.has(x.who)) m.set(x.who, []); if (!m.get(x.who).includes(x.to)) m.get(x.who).push(x.to); });
+    return [...m.entries()].filter(([, tos]) => tos.length > 1).map(([who, tos]) => ({who, tos}));
+  };
+  // 守る人の元になる役割：手順に出てくる社内の役割＋承認する人（決裁権限表なら表の人）
+  C.stepRoles = (st, r) => {
+    const out = [];
+    const add = id => { const ro = C.role(id); if (ro && !ro.ext && !out.includes(id)) out.push(id); };
+    (r.steps || []).forEach(s => { add(s.who); add(s.to); });
+    if (r.approver === 'table') (st.authority || []).forEach(a => add(a.role));
+    else if (r.approver && r.approver !== 'none') add(r.approver);
+    return out;
+  };
+  // 手順や承認する人を変えたら、守る人を見直す（手で足した役割は残す・手で外した役割は戻さない）
+  C.syncTargets = (st, r) => {
+    const before = (r.targets || []).slice();
+    const excluded = r.excluded || [];
+    const derived = C.stepRoles(st, r).filter(id => !excluded.includes(id));
+    const manual = (r.manual || []).filter(id => C.role(id));
+    const after = [...new Set([...derived, ...manual])];
+    r.targets = after;
+    return {added: after.filter(x => !before.includes(x)), removed: before.filter(x => !after.includes(x))};
+  };
+  C.toggleTarget = (st, r, id, on) => {
+    const derived = C.stepRoles(st, r);
+    r.manual = (r.manual || []).filter(x => x !== id);
+    r.excluded = (r.excluded || []).filter(x => x !== id);
+    if (on && !derived.includes(id)) r.manual.push(id);
+    if (!on && derived.includes(id)) r.excluded.push(id);
+    return C.syncTargets(st, r);
+  };
+  C.ruleNum = no => { const m = /^R-(\d{1,6})$/i.exec(C.norm(no)); return m ? +m[1] : 0; };
+  const noKey = no => C.norm(no).toUpperCase();
+  C.nextRuleNo = st => {
+    const n = Math.max(+st.ruleNoMax || 0, ...st.rules.map(r => C.ruleNum(r.no)), 0) + 1;
+    st.ruleNoMax = n;
+    return 'R-' + C.pad(n);
+  };
+  C.renameRuleNo = (st, id, no) => {
+    no = C.clean(no);
+    const r = C.rule(st, id);
+    if (!r) return 'ルールがありません';
+    if (!no) return '文書番号を入れてください';
+    if (no.length > 20) return '文書番号は20字までにしてください';
+    if (st.rules.some(x => x.id !== id && noKey(x.no) === noKey(no))) return `文書番号「${no}」はもう使っています`;
+    r.no = no;
+    st.ruleNoMax = Math.max(+st.ruleNoMax || 0, C.ruleNum(no));
+    return '';
+  };
+  C.newRule = (st, sid, today) => {
+    const d = C.draftFromHearing(st, sid);
+    const no = C.nextRuleNo(st);
+    const r = {id: C.newId(st, 'r'), no, scene: sid, status: 'draft', ver: 0, issuedAt: '', created: today,
+      steps: d.steps, approver: d.approver, owner: d.owner, targets: d.targets, manual: [], excluded: [], premise: '', reason: '', future: '', exception: '',
+      history: [], changeNote: '', src: 'user', sampleText: false};
+    st.rules.push(r);
+    return r;
+  };
+  C.validateRule = (r, st) => {
+    const errors = [];
+    if (!C.norm(r.premise)) errors.push('前提（なぜこの場面をそろえるのか）が空です');
+    if (!C.norm(r.reason)) errors.push('理由が空です');
+    if (!C.norm(r.future)) errors.push('守る人にとっての将来（守ると、あなたにとってどうなるか）が空です');
+    if (!r.steps.length) errors.push('手順がありません');
+    r.steps.forEach((s, i) => {
+      const miss = [];
+      if (!C.role(s.who)) miss.push('誰が');
+      if (!C.norm(s.when)) miss.push('いつ');
+      if (!C.norm(s.what)) miss.push('何を');
+      if (!C.role(s.to)) miss.push('誰に');
+      if (miss.length) errors.push(`手順${i + 1}の ${miss.join('・')} が空です`);
+    });
+    if (!r.approver) errors.push('承認する人を選んでください（承認がなければ「なし」）');
+    if (r.approver === 'table' && st && C.validateAuthority(st).length) errors.push('決裁権限表（設定）をそろえてください');
+    if (!(r.targets || []).length) errors.push('守る人（対象の役割）を選んでください');
+    if (!C.role(r.owner) || C.role(r.owner).ext) errors.push('担当の管理者（相談先）を選んでください');
+    if (r.ver > 0 && r.status === 'revising' && !C.norm(r.changeNote)) errors.push('版を上げる理由（何を直したか）が空です');
+    return {ok: errors.length === 0, errors};
+  };
+  // わかりやすさの点検（発行は止めない）
+  C.sentences = s => String(s || '').split(/[。！？!?\n]/).map(x => x.trim()).filter(Boolean);
+  C.readability = r => {
+    const items = [];
+    const texts = [['前提', r.premise], ['理由', r.reason], ['守る人にとっての将来', r.future], ['迷ったとき', r.exception]];
+    r.steps.forEach((s, i) => texts.push([`手順${i + 1}の「何を」`, s.what]));
+    texts.forEach(([where, t]) => {
+      C.sentences(t).forEach(x => { if (x.length > C.LONG) items.push({kind: 'long', where, text: `1文が${x.length}字あります（${C.LONG}字までが目安）`}); });
+      C.VAGUE.forEach(w => { if (String(t || '').includes(w)) items.push({kind: 'vague', where, text: `「${w}」は人によって受け取り方が変わります。時間や相手を書きましょう`}); });
+    });
+    if (r.steps.length > 7) items.push({kind: 'steps', where: '手順', text: `手順が${r.steps.length}つあります（7つまでが目安）`});
+    r.steps.forEach((s, i) => { if (/決まっていない|気づいたとき/.test(s.when || '')) items.push({kind: 'when', where: `手順${i + 1}`, text: '「いつ」が決まっていません'}); });
+    C.ruleBranches(r).forEach(b => items.push({kind: 'branch', where: C.roleLabel(b.who), text: `から先が${b.tos.length}つ（${b.tos.map(C.roleLabel).join('・')}）。並行して伝えるなら残し、人によって違うだけなら片方を消す`}));
+    return items;
+  };
+  C.issueRule = (st, id, today) => {
+    const r = C.rule(st, id);
+    if (!r) return {ok: false, errors: ['ルールがありません']};
+    const v = C.validateRule(r, st);
+    if (!v.ok) return v;
+    const note = r.ver === 0 ? '制定' : C.clean(r.changeNote);
+    r.ver += 1;
+    r.status = 'issued';
+    r.issuedAt = today;
+    r.history = (r.history || []).concat([{ver: r.ver, date: today, note}]);
+    r.changeNote = '';
+    r.countFrom = '';
+    return {ok: true, errors: [], ver: r.ver};
+  };
+  C.startRevise = r => { if (r.ver > 0) r.status = 'revising'; };
+  C.targetPeople = (st, r) => st.people.filter(p => p.active !== false && (r.targets || []).includes(p.role));
+
+  /* ---- ⑤ 定着チェック ---- */
+  C.reasonCount = fails => C.REASONS
+    .map((rr, k) => ({id: rr.id, label: rr.label, k, n: fails.filter(c => c.reason === rr.id).length, notes: fails.filter(c => c.reason === rr.id && C.norm(c.note)).map(c => c.note)}))
+    .filter(x => x.n > 0)
+    .sort((a, b) => (b.n - a.n) || (a.k - b.k));
+  // いちばん多い理由（同数なら全部）
+  C.topReasons = reasons => (reasons.length ? reasons.filter(x => x.n === reasons[0].n) : []);
+  C.topText = reasons => { const t = C.topReasons(reasons); return t.length ? t.map(x => x.label).join('・') + (t.length > 1 ? '（同数）' : '') : ''; };
+  // 今の版の記入だけで数える。やってみた・守れなかった を付けた人は「読んだ」にも数える
+  C.adoption = (st, ruleId, today) => {
+    const r = C.rule(st, ruleId);
+    const ver = r ? r.ver : 0;
+    const targets = r ? C.targetPeople(st, r).map(p => p.code) : [];
+    const from = r && r.countFrom && r.countFrom > (r.issuedAt || '') ? r.countFrom : '';
+    const cs = st.checks.filter(c => c.rule === ruleId && c.ver === ver && ver > 0 && (!from || c.date >= from));
+    const people = s => [...new Set(cs.filter(c => !s || c.status === s).map(c => c.who))];
+    const readAll = people();
+    const read = targets.filter(code => readAll.includes(code));
+    const outside = readAll.filter(code => !targets.includes(code));
+    const tried = people('tried'), failedPeople = people('failed');
+    const triedN = cs.filter(c => c.status === 'tried').length;
+    const failedN = cs.filter(c => c.status === 'failed').length;
+    const unread = targets.filter(code => !readAll.includes(code));
+    const events = triedN + failedN;
+    const failRate = events ? failedN / events : null;
+    const reasons = C.reasonCount(cs.filter(c => c.status === 'failed'));
+    const base = from || (r && r.issuedAt) || '';
+    const days = base && today ? C.daysBetween(base, today) : 0;
+    const why = [];
+    if (events >= C.TH.minEvents && failRate >= C.TH.failRate) why.push('守れなかったが多い');
+    if (days >= C.TH.unreadDays && targets.length && unread.length / targets.length >= C.TH.unreadShare) why.push(`${from ? '説明のやり直し' : '発行'}から${days}日たっても読んでいない人が多い`);
+    const review = why.length > 0;
+    const waiting = !review && ver > 0 && events < C.TH.minEvents && days < C.TH.unreadDays;
+    const a = {rule: ruleId, ver, from, targets, read, outside, unread, tried, failedPeople, triedN, failedN, events, failRate, reasons, review, waiting, why, days, n: cs.length,
+      state: review ? 'review' : waiting ? 'waiting' : 'ok'};
+    a.suggest = C.suggest(a);
+    return a;
+  };
+  C.suggest = a => {
+    if (!a.ver) return null;
+    if (a.waiting) return {decision: 'keep', why: '回答待ち（回答がたまってから決める）'};
+    if (a.why.some(w => w.includes('読んでいない'))) return {decision: 'explain', why: '読んでいない人が多い → 前提から説明し直す'};
+    const top = C.topReasons(a.reasons).map(x => C.reason(x.id));
+    if (top.length) {
+      const fixes = top.map(t => t.fix).filter(Boolean);
+      const decision = fixes.includes('rule') ? 'rule' : fixes.includes('explain') ? 'explain' : (a.review ? 'rule' : 'keep');
+      const head = top.length > 1 ? `いちばん多い理由（同数）「${top.map(t => t.label).join('」「')}」` : `いちばん多い理由「${top[0].label}」`;
+      return {decision, why: `${head} → ${top.map(t => t.hint).join('／')}`};
+    }
+    if (a.review) return {decision: 'rule', why: a.why.join('・')};
+    return {decision: 'keep', why: '守れなかったの記入が少ない'};
+  };
+  C.addCheck = (st, c) => {
+    const r = C.rule(st, c.rule);
+    const e = [];
+    if (!r || !(r.ver > 0)) e.push('発行したルールを選んでください');
+    if (!C.person(st, c.who)) e.push('記入する人を選んでください');
+    if (!C.STATUS[c.status]) e.push('読んだ／やってみた／守れなかった を選んでください');
+    if (c.status === 'failed' && !C.reason(c.reason)) e.push('守れなかった理由を選んでください');
+    if (c.status === 'failed' && c.reason === 'other' && !C.norm(c.note)) e.push('「その他」のときは理由を書いてください');
+    if (!C.parseISO(c.date)) e.push('記入日');
+    if (e.length) return {ok: false, errors: e};
+    const rec = {id: C.newId(st, 'c'), rule: c.rule, ver: r.ver, who: c.who, status: c.status, reason: c.status === 'failed' ? c.reason : '', note: c.status === 'failed' ? C.clean(c.note) : '', date: c.date, src: c.src || 'user'};
+    st.checks.push(rec);
+    return {ok: true, errors: [], rec};
+  };
+  // 全部のルールの「守れなかった理由」の多い順（今の版）
+  C.allReasons = st => C.reasonCount(st.checks.filter(c => {
+    const r = C.rule(st, c.rule);
+    return r && c.ver === r.ver && c.status === 'failed';
+  }));
+
+  /* ---- ⑥ 月1回の見直し ---- */
+  C.reviewDups = (st, date, ruleIds) => ruleIds.filter(id => st.reviews.some(v => v.rule === id && String(v.date).slice(0, 7) === String(date).slice(0, 7)));
+  C.addReview = (st, {date, attendees, items}) => {
+    const out = [];
+    (items || []).forEach(it => {
+      const r = C.rule(st, it.rule);
+      if (!r || !(r.ver > 0) || !C.DECISIONS.some(d => d.id === it.decision)) return;
+      const a = C.adoption(st, r.id, date);
+      const rec = {id: C.newId(st, 'v'), date, rule: r.id, ver: r.ver, decision: it.decision, memo: C.clean(it.memo), attendees: C.clean(attendees),
+        snap: {targets: a.targets.length, read: a.read.length, tried: a.triedN, failed: a.failedN, top: C.topText(a.reasons), state: a.state}};
+      if (it.decision === 'explain') {
+        const ed = C.parseISO(it.explainDate) || date;
+        rec.explain = {date: ed, to: C.clean(it.explainTo) || '守る人全員'};
+        r.countFrom = ed;
+      }
+      st.reviews.push(rec);
+      if (it.decision === 'rule') C.startRevise(r);
+      out.push(rec);
+    });
+    return out;
+  };
+
+  /* ---- 設定：役割・拠点・場面の名前の変更と削除 ---- */
+  C.roleUsage = (st, id) => ({
+    people: st.people.filter(p => p.role === id).length,
+    hearings: st.hearings.filter(h => h.actor === id || h.to === id || h.approver === id).length,
+    rules: st.rules.filter(r => r.approver === id || r.owner === id || (r.targets || []).includes(id) || r.steps.some(s => s.who === id || s.to === id)).length,
+    authority: (st.authority || []).filter(a => a.role === id).length,
+  });
+  C.usageTotal = u => Object.values(u).reduce((a, b) => a + b, 0);
+  C.USAGE_LABEL = {people: '人', hearings: '聞き取り', rules: 'ルール', authority: '決裁権限表', checks: '定着チェック', reviews: '見直し', roles: '役割'};
+  C.usageText = u => Object.keys(u).filter(k => u[k]).map(k => `${C.USAGE_LABEL[k]}${u[k]}`).join('・');
+  C.addRole = (st, label, site) => {
+    label = C.clean(label);
+    if (!label) return {err: '役割の名前を入れてください'};
+    if (st.roles.some(r => C.norm(r.label) === C.norm(label))) return {err: `「${label}」はもうあります`};
+    if (site !== C.EXT_SITE && !st.sites.includes(site)) return {err: '拠点を選んでください'};
+    const r = {id: C.newId(st, 'role'), label, site};
+    if (site === C.EXT_SITE) r.ext = true;
+    st.roles.push(r);
+    return {role: r};
+  };
+  C.renameRole = (st, id, label) => {
+    label = C.clean(label);
+    const r = st.roles.find(x => x.id === id);
+    if (!r) return '役割がありません';
+    if (!label) return '名前を入れてください';
+    if (st.roles.some(x => x.id !== id && C.norm(x.label) === C.norm(label))) return `「${label}」はもうあります`;
+    r.label = label;
+    return '';
+  };
+  C.setRoleSite = (st, id, site) => {
+    const r = st.roles.find(x => x.id === id);
+    if (!r) return '役割がありません';
+    if (site !== C.EXT_SITE && !st.sites.includes(site)) return '拠点がありません';
+    r.site = site;
+    if (site === C.EXT_SITE) r.ext = true; else delete r.ext;
+    return '';
+  };
+  C.deleteRole = (st, id, toId) => {
+    const u = C.roleUsage(st, id);
+    const used = C.usageTotal(u) > 0;
+    const me = st.roles.find(r => r.id === id), to = st.roles.find(r => r.id === toId);
+    if (used && (!to || toId === id || !me || !!to.ext !== !!me.ext)) return '付け替え先を選んでください（社内の役割は社内の役割へ）';
+    if (used) {
+      const sw = v => (v === id ? toId : v);
+      st.people.forEach(p => { p.role = sw(p.role); });
+      st.hearings.forEach(h => { h.actor = sw(h.actor); h.to = sw(h.to); h.approver = sw(h.approver); });
+      st.rules.forEach(r => {
+        r.approver = sw(r.approver); r.owner = sw(r.owner);
+        ['targets', 'manual', 'excluded'].forEach(k => { r[k] = [...new Set((r[k] || []).map(sw))]; });
+        r.steps.forEach(s => { s.who = sw(s.who); s.to = sw(s.to); });
+      });
+      (st.authority || []).forEach(a => { a.role = sw(a.role); });
+      st.scenes.forEach(sc => { if (sc.what && sc.what[id]) { if (!sc.what[toId]) sc.what[toId] = sc.what[id]; delete sc.what[id]; } });
+    }
+    st.roles = st.roles.filter(r => r.id !== id);
+    C.useState(st);
+    return '';
+  };
+  C.whenList = st => C.WHEN.concat(st.whenExtra || []);
+  C.meansList = st => C.MEANS.concat(st.meansExtra || []);
+  C.addOption = (st, kind, text) => {
+    const key = kind === 'when' ? 'whenExtra' : 'meansExtra';
+    const base = kind === 'when' ? C.WHEN : C.MEANS;
+    text = C.clean(text);
+    if (!text) return '選択肢を入れてください';
+    if (text.length > 30) return '選択肢は30字までにしてください';
+    const list = st[key] = st[key] || [];
+    if (base.concat(list).some(x => C.norm(x) === C.norm(text))) return `「${text}」はもうあります`;
+    if (list.length >= 30) return '足せる選択肢は30までです';
+    list.push(text);
+    return '';
+  };
+  C.removeOption = (st, kind, text) => { const key = kind === 'when' ? 'whenExtra' : 'meansExtra'; st[key] = (st[key] || []).filter(x => x !== text); return ''; };
+  C.addPerson = (st, code, role) => {
+    code = C.clean(code);
+    if (!code) return '記号を入れてください';
+    if (code.length > 40) return '記号は40字までにしてください';
+    if (st.people.some(p => C.norm(p.code) === C.norm(code))) return `${code} はもういます`;
+    if (!C.role(role) || C.role(role).ext) return '役割を選んでください';
+    st.people.push({code, role, active: true});
+    return '';
+  };
+  C.addSite = (st, name) => {
+    name = C.clean(name);
+    if (!name) return '拠点の名前を入れてください';
+    if (name === C.EXT_SITE || st.sites.includes(name)) return `「${name}」はもうあります`;
+    st.sites.push(name);
+    return '';
+  };
+  C.renameSite = (st, old, name) => {
+    name = C.clean(name);
+    if (!st.sites.includes(old)) return '拠点がありません';
+    if (!name) return '名前を入れてください';
+    if (name === C.EXT_SITE || (name !== old && st.sites.includes(name))) return `「${name}」はもうあります`;
+    st.sites = st.sites.map(s => (s === old ? name : s));
+    st.roles.forEach(r => { if (r.site === old) r.site = name; });
+    C.useState(st);
+    return '';
+  };
+  C.siteUsage = (st, name) => ({roles: st.roles.filter(r => r.site === name).length});
+  C.deleteSite = (st, name, to) => {
+    if (st.sites.length <= 1) return '拠点は1つ以上必要です';
+    const n = C.siteUsage(st, name).roles;
+    if (n && (!to || to === name || !st.sites.includes(to))) return '付け替え先を選んでください';
+    st.roles.forEach(r => { if (r.site === name) r.site = to; });
+    st.sites = st.sites.filter(s => s !== name);
+    C.useState(st);
+    return '';
+  };
+  C.addScene = (st, name, cat) => {
+    name = C.clean(name);
+    if (!name) return {err: '場面の名前を入れてください'};
+    if (st.scenes.some(s => C.norm(s.name) === C.norm(name))) return {err: `「${name}」はもうあります`};
+    const id = C.newId(st, 's');
+    st.scenes.push({id, name, cat: C.CATS.includes(cat) ? cat : '連絡', what: {}});
+    st.prio[id] = {f: 2, i: 2, u: 2, init: '', memo: ''};
+    return {id};
+  };
+  C.renameScene = (st, sid, name) => {
+    name = C.clean(name);
+    const sc = C.scene(st, sid);
+    if (!sc) return '場面がありません';
+    if (!name) return '名前を入れてください';
+    if (st.scenes.some(s => s.id !== sid && C.norm(s.name) === C.norm(name))) return `「${name}」はもうあります`;
+    if (sc.name !== name) { sc.name = name; delete sc.short; }
+    return '';
+  };
+  C.sceneUsage = (st, sid) => {
+    const rules = st.rules.filter(r => r.scene === sid).map(r => r.id);
+    return {hearings: st.hearings.filter(h => h.scene === sid).length, rules: rules.length, checks: st.checks.filter(c => rules.includes(c.rule)).length, reviews: st.reviews.filter(v => rules.includes(v.rule)).length};
+  };
+  C.deleteScene = (st, sid) => {
+    const rules = st.rules.filter(r => r.scene === sid).map(r => r.id);
+    st.hearings = st.hearings.filter(h => h.scene !== sid);
+    st.checks = st.checks.filter(c => !rules.includes(c.rule));
+    st.reviews = st.reviews.filter(v => !rules.includes(v.rule));
+    st.rules = st.rules.filter(r => r.scene !== sid);
+    st.scenes = st.scenes.filter(s => s.id !== sid);
+    delete st.prio[sid];
+    return '';
+  };
+
+  /* ---- 書き出し（CSV）・取り込み ---- */
+  C.csvCell = v => {
+    let s = v == null ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  C.toCSV = rows => '﻿' + rows.map(r => r.map(C.csvCell).join(',')).join('\r\n') + '\r\n';
+  C.approverText = (st, r) => (r.approver === 'table' ? `決裁権限表のとおり（${C.authorityText(st)}）` : r.approver === 'none' ? 'なし（伝えるだけ）' : C.roleLabel(r.approver));
+  C.exportHearing = st => [['聞いた日', '聞いた相手', '拠点', '場面', '誰が', 'いつ', '何で', '誰に', '承認・確認', '帳票', 'ここで終わり', '困っていること']]
+    .concat(st.hearings.map(h => {
+      const p = C.person(st, h.who), sc = C.scene(st, h.scene);
+      return [h.date, h.who, p ? (C.role(p.role) || {}).site : '', sc ? sc.name : '', C.roleLabel(h.actor), h.when, h.means, C.roleLabel(h.to), C.roleLabel(h.approver), h.form, h.end ? 'はい' : '', h.note];
+    }));
+  C.exportDiffs = st => {
+    const rows = [['場面', '誰が（→誰に）', '項目', 'やり方の数', '値と言った人']];
+    st.scenes.forEach(sc => C.groups(st, sc.id).forEach(g => {
+      if (g.fields.to.diff) rows.push([sc.name, C.roleLabel(g.actor), '誰に', g.fields.to.vals.length, g.fields.to.vals.map(x => `${C.roleLabel(x.v)}：${x.who.join('・')}`).join(' ／ ')]);
+      g.edges.forEach(e => C.EDGE_FIELDS.forEach(k => {
+        const f = e.fields[k];
+        if (f.diff) rows.push([sc.name, `${C.roleLabel(g.actor)}→${C.roleLabel(e.to)}`, C.FIELDS.find(x => x.k === k).label, f.vals.length, f.vals.map(x => `${C.fieldText(k, x.v)}：${x.who.join('・')}`).join(' ／ ')]);
+      }));
+    }));
+    st.scenes.forEach(sc => C.gaps(st, sc.id).forEach(g => rows.push([sc.name, C.roleLabel(g.role), '途切れ（この先が聞けていない）', '', '次に聞く人：' + (g.ask.join('・') || '（人の一覧にいない）')])));
+    return rows;
+  };
+  C.exportPriority = st => [['順位', '場面', '頻度', '影響', '急ぎ', '点', '食い違い', '途切れ', '足元の3つ', '重なる施策', '状態']]
+    .concat(C.priority(st).map(r => [r.rank, r.name, r.f, r.i, r.u, r.score, r.diffs, r.gaps, r.top ? '○' : '', r.init, r.issued ? 'ルール発行済み' : C.STATUS_LABEL[r.status]]));
+  const ruleState = r => (r.status === 'issued' ? '発行' : r.status === 'revising' ? '直している' : '下書き');
+  C.exportRules = st => [['文書番号', '版', '状態', '場面', '発行日', '守る人（役割）', '承認する人', '担当の管理者', '前提', '理由', '守る人にとっての将来', '迷ったとき', '手順の数', '改訂の記録']]
+    .concat(st.rules.map(r => {
+      const sc = C.scene(st, r.scene);
+      return [r.no, r.ver, ruleState(r), sc ? sc.name : '', r.issuedAt, (r.targets || []).map(C.roleLabel).join('・'), C.approverText(st, r), C.roleLabel(r.owner), r.premise, r.reason, r.future, r.exception, r.steps.length,
+        (r.history || []).map(x => `版${x.ver} ${x.date} ${x.note}`).join(' ／ ')];
+    }));
+  C.exportSteps = st => {
+    const rows = [['文書番号', '版', '順', '誰が', 'いつ', '何を', '何で', '誰に', '使う帳票']];
+    st.rules.forEach(r => r.steps.forEach((s, i) => rows.push([r.no, r.ver, i + 1, C.roleLabel(s.who), s.when, s.what, s.means, C.roleLabel(s.to), s.form])));
+    return rows;
+  };
+  C.exportChecks = st => [['記入日', '文書番号', '版', '場面', '記入した人', '結果', '理由', '書いた理由', '見本']]
+    .concat(st.checks.map(c => {
+      const r = C.rule(st, c.rule), sc = r ? C.scene(st, r.scene) : null, rr = C.reason(c.reason);
+      return [c.date, r ? r.no : '', c.ver, sc ? sc.name : '', c.who, C.STATUS[c.status], rr ? rr.label : '', c.note, c.src === 'sample' ? '見本' : ''];
+    }));
+  C.exportReviews = st => [['見直した日', '文書番号', '版', '決めたこと', '説明した日', '説明した相手', 'メモ', '出席', '対象の人数', '読んだ人', 'やってみた（回）', '守れなかった（回）', 'いちばん多い理由']]
+    .concat(st.reviews.map(v => {
+      const r = C.rule(st, v.rule);
+      return [v.date, r ? r.no : '', v.ver, C.decisionLabel(v.decision), v.explain ? v.explain.date : '', v.explain ? v.explain.to : '', v.memo, v.attendees, v.snap.targets, v.snap.read, v.snap.tried, v.snap.failed, v.snap.top];
+    }));
+  C.parseCSV = text => {
+    const s = String(text || '').replace(/^﻿/, '');
+    const rows = [];
+    let row = [], cell = '', q = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (q) {
+        if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch;
+      } else if (ch === '"' && cell === '') q = true;
+      else if (ch === ',') { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && s[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += ch;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(r => r.some(c => c.trim() !== ''));
+  };
+  const unq = v => C.norm(v).replace(/^'(?=[=+\-@])/, '');
+  // Googleフォームの設問名（＝取り込みの列名）
+  C.FORM_QUESTIONS = ['文書番号', '記入した人', '結果', '理由', '書いた理由'];
+  // 定着チェックの取り込み（Googleフォームの回答・紙の写しをスプレッドシートにまとめたもの）
+  // 列：記入日（またはタイムスタンプ）・文書番号・記入した人・結果・理由・書いた理由。読めない行は理由つきで返す（黙って落とさない）
+  C.importChecks = (st, text, today) => {
+    const rows = C.parseCSV(text);
+    const res = {added: 0, dup: 0, skipped: []};
+    if (!rows.length) { res.skipped.push({line: 0, reason: '中身がありません'}); return res; }
+    const head = rows[0].map(unq);
+    const col = names => head.findIndex(h => names.includes(h));
+    const ci = {date: col(['記入日', 'タイムスタンプ', '日付']), no: col(['文書番号', 'ルール', 'ルールの番号']), who: col(['記入した人', '名前', '記入する人']), status: col(['結果']), reason: col(['理由', '守れなかった理由']), note: col(['書いた理由', '理由（書く）', 'メモ'])};
+    const lacks = ['date', 'no', 'who', 'status'].filter(k => ci[k] < 0);
+    if (lacks.length) { res.skipped.push({line: 1, reason: '見出しに ' + lacks.map(k => ({date: '記入日', no: '文書番号', who: '記入した人', status: '結果'})[k]).join('・') + ' がありません'}); return res; }
+    const statusOf = v => { const t = unq(v); return Object.keys(C.STATUS).find(k => C.STATUS[k] === t || k === t) || ''; };
+    const reasonOf = v => { const t = unq(v); if (!t) return ''; const hit = C.REASONS.find(rr => C.norm(rr.label) === t || rr.id === t || C.norm(rr.label).startsWith(t)); return hit ? hit.id : 'other'; };
+    // 文書番号は「R-01」でも「R-01 立替経費の精算」（フォームの選択肢）でも読む
+    const ruleOf = v => st.rules.find(x => v === x.no || v.startsWith(x.no + ' '));
+    if (rows.length - 1 > C.LIMITS.checks) { res.skipped.push({line: 0, reason: `行が多すぎます（${C.LIMITS.checks}行まで）`}); return res; }
+    rows.slice(1).forEach((r, k) => {
+      const line = k + 2;
+      const get = i => (i >= 0 ? unq(r[i]) : '');
+      const raw = i => (i >= 0 ? C.clean(r[i]).replace(/^'(?=[=+\-@])/, '') : '');
+      const date = C.readDate(get(ci.date));
+      const rule = ruleOf(get(ci.no));
+      const person = st.people.find(x => C.norm(x.code) === get(ci.who));
+      const who = person ? person.code : get(ci.who), status = statusOf(get(ci.status));
+      let reason = '', note = raw(ci.note);
+      if (!date) return res.skipped.push({line, reason: `記入日「${get(ci.date)}」が読めません`});
+      if (date > today) return res.skipped.push({line, reason: `記入日 ${date} が今日より後です`});
+      if (!rule) return res.skipped.push({line, reason: `文書番号「${get(ci.no)}」のルールがありません`});
+      if (!(rule.ver > 0)) return res.skipped.push({line, reason: `${rule.no} はまだ発行していません`});
+      if (date < rule.issuedAt) return res.skipped.push({line, reason: `${rule.no} 版${rule.ver}の発行日（${rule.issuedAt}）より前の記入です`});
+      if (!person) return res.skipped.push({line, reason: `記入した人「${raw(ci.who)}」が人の一覧にいません（設定で足してから取り込み直す）`});
+      if (!status) return res.skipped.push({line, reason: `結果「${get(ci.status)}」が読めません（読んだ／やってみた／守れなかった）`});
+      if (note.length > C.LIMITS.note || raw(ci.reason).length > C.LIMITS.note) return res.skipped.push({line, reason: `書いた理由が長すぎます（${C.LIMITS.note}字まで）`});
+      if (status === 'failed') {
+        const rtext = raw(ci.reason);
+        reason = reasonOf(rtext);
+        if (!reason) { reason = 'other'; note = note || '（理由の記入なし）'; }
+        else if (reason === 'other' && rtext && !C.REASONS.some(rr => C.norm(rr.label) === C.norm(rtext) || rr.id === C.norm(rtext))) note = note ? `${rtext}／${note}` : rtext;
+      } else note = '';
+      const same = st.checks.some(c => c.rule === rule.id && c.ver === rule.ver && c.who === who && c.status === status && c.date === date && (c.reason || '') === reason && (c.note || '') === note);
+      if (same) { res.dup++; return; }
+      st.checks.push({id: C.newId(st, 'c'), rule: rule.id, ver: rule.ver, who, status, reason, note, date, src: 'import'});
+      res.added++;
+    });
+    return res;
+  };
+
+  /* ---- 保存した記録・バックアップの形の確認 ---- */
+  C.migrate = o => {
+    if (!o || typeof o !== 'object') return o;
+    if (!Array.isArray(o.roles)) o.roles = clone(C.DEFAULT_ROLES);
+    if (!Array.isArray(o.sites)) o.sites = C.DEFAULT_SITES.slice();
+    if (!Array.isArray(o.authority)) o.authority = clone(C.DEFAULT_AUTHORITY);
+    if (o.ruleNoMax == null && Array.isArray(o.rules)) o.ruleNoMax = Math.max(0, ...o.rules.map(r => (r && C.ruleNum(r.no)) || 0));
+    if (!o.tour || typeof o.tour !== 'object') o.tour = {gap: false, prio: false};
+    if (Array.isArray(o.rules)) o.rules.forEach(r => { if (r && typeof r === 'object') { if (!Array.isArray(r.manual)) r.manual = []; if (!Array.isArray(r.excluded)) r.excluded = []; } });
+    return o;
+  };
+  // 読み込む記録（localStorage・バックアップ）の形を確かめる。合わないものは理由を出して断る
+  const ID = /^[A-Za-z0-9_-]{1,40}$/;
+  const isId = v => typeof v === 'string' && ID.test(v);
+  const isRef = v => v == null || v === '' || isId(v);
+  const isInt0 = v => Number.isInteger(v) && v >= 0;
+  const isStr = (v, max, min = 0) => typeof v === 'string' && v.length >= min && v.length <= max;
+  const optStr = (v, max) => v == null || isStr(v, max);
+  const optBool = v => v == null || typeof v === 'boolean';
+  const isDate = v => v == null || v === '' || (typeof v === 'string' && !!C.parseISO(v));
+  const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  C.LIMITS = {people: 500, scenes: 200, hearings: 5000, rules: 300, checks: 20000, reviews: 2000, roles: 100, sites: 30, authority: 20, steps: 30, history: 200, ids: 50, text: 2000, note: 500};
+  C.stateProblems = o => {
+    if (!isObj(o) || o.v !== 1) return ['形が違います（このボードの記録ではありません）'];
+    const p = [];
+    const L = C.LIMITS;
+    const NAMES = {people: '人の一覧', scenes: '場面の一覧', hearings: '聞き取り', rules: 'ルール', checks: '定着チェック', reviews: '見直しの記録', roles: '役割の一覧', sites: '拠点の一覧', authority: '決裁権限表'};
+    Object.keys(NAMES).forEach(k => {
+      if (!Array.isArray(o[k])) p.push(`${NAMES[k]}がありません`);
+      else if (o[k].length > L[k]) p.push(`${NAMES[k]}が多すぎます（${L[k]}件まで）`);
+    });
+    if (!isObj(o.prio)) p.push('優先順位がありません');
+    if (o.seq != null && !isInt0(o.seq)) p.push('通し番号の形が違います');
+    if (p.length) return p;
+    // 1件ずつ確かめて、最初に合わなかった所を理由にする
+    const each = (k, fn) => { const i = o[k].findIndex(x => !isObj(x) || !fn(x)); if (i >= 0) p.push(`${NAMES[k]}の${i + 1}件目の形が違います`); };
+    const idList = (a) => Array.isArray(a) && a.length <= L.ids && a.every(isId);
+    const textOk = (x, keys, max) => keys.every(k => optStr(x[k], max));
+    each('roles', r => isId(r.id) && isStr(r.label, 60, 1) && isStr(r.site, 60, 1) && optBool(r.ext) && optBool(r.end));
+    if (!o.sites.every(x => isStr(x, 60, 1))) p.push('拠点の一覧の形が違います');
+    if (p.length) return p;
+    const roleIds = new Set(o.roles.map(r => r.id));
+    each('people', x => isStr(x.code, 40, 1) && isId(x.role) && optBool(x.active));
+    if (!p.length) o.people.filter(x => !roleIds.has(x.role)).slice(0, 3).forEach(x => p.push(`人「${String(x.code).slice(0, 40)}」の役割が役割の一覧にありません`));
+    each('scenes', x => isId(x.id) && isStr(x.name, 100, 1) && optStr(x.cat, 20) && optStr(x.short, 20)
+      && (x.what == null || (isObj(x.what) && Object.keys(x.what).length <= L.ids && Object.keys(x.what).every(k => isId(k) && isStr(x.what[k], 300)))));
+    each('hearings', x => isId(x.id) && isDate(x.date) && isStr(x.who, 40) && isId(x.scene) && isRef(x.actor) && isRef(x.to) && isRef(x.approver)
+      && textOk(x, ['when', 'means', 'form', 'src'], 100) && optStr(x.note, L.note) && optBool(x.end));
+    const prioBad = Object.keys(o.prio).find(k => { const v = o.prio[k]; return !isId(k) || !isObj(v) || ![v.f, v.i, v.u].every(n => Number.isInteger(n) && n >= 1 && n <= 3) || !optStr(v.init, 40) || !optStr(v.memo, L.note); });
+    if (prioBad !== undefined || Object.keys(o.prio).length > L.scenes) p.push('優先順位の形が違います');
+    const stepOk = st => isObj(st) && isRef(st.who) && isRef(st.to) && textOk(st, ['when', 'what', 'means', 'form'], 300);
+    const histOk = h => isObj(h) && isInt0(h.ver) && isDate(h.date) && optStr(h.note, L.note);
+    each('rules', r => isId(r.id) && isStr(r.no, 20, 1) && isId(r.scene) && ['draft', 'issued', 'revising'].includes(r.status) && isInt0(r.ver)
+      && isDate(r.issuedAt) && isDate(r.created) && Array.isArray(r.steps) && r.steps.length <= L.steps && r.steps.every(stepOk)
+      && isRef(r.approver) && isRef(r.owner) && idList(r.targets || []) && idList(r.manual || []) && idList(r.excluded || []) && isDate(r.countFrom)
+      && textOk(r, ['premise', 'reason', 'future', 'exception', 'changeNote'], L.text) && optStr(r.src, 10) && optBool(r.sampleText)
+      && (r.history == null || (Array.isArray(r.history) && r.history.length <= L.history && r.history.every(histOk))));
+    const reasonIds = C.REASONS.map(x => x.id);
+    each('checks', c => isId(c.id) && isId(c.rule) && isInt0(c.ver) && isStr(c.who, 40, 1) && Object.keys(C.STATUS).includes(c.status)
+      && (c.reason == null || c.reason === '' || reasonIds.includes(c.reason)) && optStr(c.note, L.note) && typeof c.date === 'string' && !!C.parseISO(c.date) && optStr(c.src, 10));
+    each('reviews', v => isId(v.id) && isId(v.rule) && isInt0(v.ver) && typeof v.date === 'string' && !!C.parseISO(v.date) && C.DECISIONS.some(d => d.id === v.decision)
+      && optStr(v.memo, L.note) && optStr(v.attendees, 200) && isObj(v.snap) && ['targets', 'read', 'tried', 'failed'].every(k => isInt0(v.snap[k])) && optStr(v.snap.top, 300) && optStr(v.snap.state, 10)
+      && (v.explain == null || (isObj(v.explain) && typeof v.explain.date === 'string' && !!C.parseISO(v.explain.date) && optStr(v.explain.to, 200))));
+    each('authority', a => (a.upto === null || (Number.isInteger(a.upto) && a.upto > 0)) && isId(a.role));
+    if (o.tour != null && !isObj(o.tour)) p.push('はじめての3分の記録の形が違います');
+    if (!optBool(o.demoLabel) || !optBool(o.showAuthor) || !optBool(o.showVoice)) p.push('表示の設定の形が違います');
+    if (o.ruleNoMax != null && !isInt0(o.ruleNoMax)) p.push('文書番号の通し番号の形が違います');
+    ['whenExtra', 'meansExtra'].forEach(k => { if (o[k] != null && !(Array.isArray(o[k]) && o[k].length <= 30 && o[k].every(x => isStr(x, 30, 1)))) p.push('足した選択肢の形が違います'); });
+    if (!p.length) { const nos = o.rules.map(r => noKey(r.no)); const dup = nos.find((n, i) => nos.indexOf(n) !== i); if (dup) p.push(`文書番号「${dup}」が重なっています`); }
+    return p.slice(0, 8);
+  };
+  C.validState = o => C.stateProblems(o).length === 0;
+  C.BACKUP_KIND = 'marsneit_rule_board_backup';
+  C.backupJSON = (st, at) => JSON.stringify({kind: C.BACKUP_KIND, v: 1, exportedAt: at || '', state: st}, null, 1);
+  C.readBackup = text => {
+    let o;
+    try { o = JSON.parse(String(text || '').replace(/^﻿/, '')); } catch (e) { return {ok: false, errors: ['JSONとして読めません（このボードで書き出したバックアップを選んでください）']}; }
+    if (!o || typeof o !== 'object' || o.kind !== C.BACKUP_KIND) return {ok: false, errors: ['このボードのバックアップではありません（「バックアップを書き出す」で作ったファイルを選んでください）']};
+    if (o.v !== 1) return {ok: false, errors: [`バックアップの版（${o.v}）がこのボードと違います`]};
+    const st = C.migrate(o.state);
+    const p = C.stateProblems(st);
+    if (p.length) return {ok: false, errors: p};
+    return {ok: true, errors: [], state: st, info: {at: String(o.exportedAt || ''), hearings: st.hearings.length, rules: st.rules.length, checks: st.checks.length, reviews: st.reviews.length, people: st.people.length, scenes: st.scenes.length}};
+  };
+  C.emptyState = () => ({v: 1, sample: false, seq: 1000, people: [], scenes: [], hearings: [], prio: {}, rules: [], checks: [], reviews: [],
+    roles: clone(C.DEFAULT_ROLES), sites: C.DEFAULT_SITES.slice(), authority: clone(C.DEFAULT_AUTHORITY), tour: {gap: false, prio: false}});
+
+  return C;
+});
+
+/* 見本のデータ（すべて架空・デモ用）。人は役割の記号。点数の目安・曜日・金額の線などは「仮」 */
+(function (C) {
+  'use strict';
+  const P = (code, role) => ({code, role, active: true});
+  const SCENES = [
+    {id: 's1', short: '配車の変更', name: '配車の変更連絡', cat: '指示', what: {haisha: '変わった便・時間・行き先を伝え、配車表を直す'}},
+    {id: 's2', short: '時間変更', name: '荷主からの時間変更の伝達', cat: '連絡', what: {jimuH: '荷主から受けた時間変更（どの便・新しい時間・荷主の担当）を伝える', haisha: '配車表を直してから、変わった便と時間を伝える'}},
+    {id: 's3', short: '事故・遅延', name: '事故・遅延・荷物の破損の報告', cat: '報告', what: {driver: '場所・けがの有無・荷物の状態・遅れの見込みを伝える', haisha: '内容をまとめて伝え、荷主への連絡を決める', jimuG: '受けた内容を配車管理に伝え、報告書を回す'}},
+    {id: 's4', short: '立替経費', name: '立替経費（高速代・燃料）の精算', cat: '精算', what: {driver: '領収書と精算書を出す', jimuG: '中身を確かめて送る', keiri: '払い戻す'}},
+    {id: 's5', short: '修理の稟議', name: '車両の修理の稟議', cat: '決裁', what: {driver: '不具合の場所と様子を伝える', haisha: '修理の見積もりを取り、修理依頼書を回す', soumu: '稟議書にして回す'}},
+    {id: 's6', short: '休みの申請', name: '休みの申請', cat: '申請', what: {driver: '休みたい日を出す', haisha: '配車を組み直し、休暇届を回す'}},
+    {id: 's7', short: '請求の締め', name: '運賃の請求の締め', cat: '締め', what: {jimuG: '運行の実績と追加料金をまとめて送る', haisha: '追加料金（待ち時間など）を伝える', keiri: '請求書を作って送る'}},
+  ];
+  // [聞いた日, 聞いた相手, 場面, 誰が, いつ, 何で, 誰に, 承認・確認, 帳票, ここで終わり, 困っていること]
+  const H = [
+    ['2026-11-10', '配車A', 's1', 'haisha', 'その日のうち', '電話', 'driver', 'none', '配車表', 1, '夕方以降に変わると、電話がつながらないことがある'],
+    ['2026-11-10', '配車B', 's1', 'haisha', 'すぐ（その場で）', 'LINE', 'driver', 'none', 'なし', 1, '配車表は翌朝まとめて直している'],
+    ['2026-11-11', '運転手A', 's1', 'haisha', 'すぐ（その場で）', 'LINE', 'driver', 'none', 'なし', 1, '夜にLINEが来ると、朝まで気づかない'],
+    ['2026-11-12', '運転手C', 's1', 'haisha', 'その日のうち', '電話', 'driver', 'none', '配車表', 1, '車庫のホワイトボードを見て知ることもある'],
+
+    ['2026-11-09', '本社事務A', 's2', 'ninushi', 'すぐ（その場で）', '電話', 'jimuH', 'none', 'なし', 0, '荷主によっては本社にかけてくる'],
+    ['2026-11-10', '配車A', 's2', 'ninushi', 'すぐ（その場で）', '電話', 'haisha', 'none', 'なし', 0, '車庫に直接かけてくる荷主もいる'],
+    ['2026-11-09', '本社事務A', 's2', 'jimuH', 'その日のうち', 'LINE', 'driver', 'none', 'なし', 1, '急ぎのときは運転手に直接LINEする。配車に伝え忘れることがある'],
+    ['2026-11-09', '総務A', 's2', 'jimuH', '30分以内', '電話', 'haisha', 'none', '時間変更メモ', 0, '本社で受けたら配車に回す決まりのはず'],
+    ['2026-11-10', '配車B', 's2', 'jimuH', 'すぐ（その場で）', '電話', 'haisha', 'none', 'なし', 0, '本社から運転手に直接行っていることもあり、配車表が古いままになる'],
+    ['2026-11-10', '配車B', 's2', 'haisha', 'すぐ（その場で）', '電話', 'driver', 'none', '配車表', 1, ''],
+    ['2026-11-11', '運転手B', 's2', 'haisha', 'すぐ（その場で）', 'LINE', 'driver', 'none', 'なし', 1, '本社と配車の両方から連絡が来て、どちらが正しいか迷う'],
+
+    ['2026-11-11', '運転手A', 's3', 'driver', 'すぐ（その場で）', '電話', 'haisha', 'none', 'なし', 0, ''],
+    ['2026-11-11', '運転手B', 's3', 'driver', 'その日のうち', 'LINE', 'jimuG', 'none', '運転日報', 0, '軽い遅れなら、帰ってから書けばいいと思っていた'],
+    ['2026-11-12', '運転手D', 's3', 'driver', 'すぐ（その場で）', '電話', 'haisha', 'none', 'なし', 0, ''],
+    ['2026-11-10', '配車A', 's3', 'haisha', 'その日のうち', '口頭', 'daihyo', 'none', 'なし', 0, '大きいものは代表に直接。小さい遅れは伝えていない'],
+    ['2026-11-10', '配車B', 's3', 'haisha', 'すぐ（その場で）', '電話', 'soumu', 'none', '事故報告書', 0, '荷主への連絡は総務がすると思っている'],
+    ['2026-11-12', '車庫事務A', 's3', 'driver', '翌日まで', '紙（手渡し）', 'jimuG', 'none', '事故報告書', 0, '紙の報告書が翌日に出てくることがある'],
+
+    ['2026-11-11', '運転手A', 's4', 'driver', '決まった曜日（週1回）', '紙（手渡し）', 'jimuG', 'none', '経費精算書', 0, ''],
+    ['2026-11-12', '運転手C', 's4', 'driver', '月末の締めまで', '紙（手渡し）', 'jimuG', 'none', '経費精算書', 0, '週1回だと忘れるので、月末にまとめて出している'],
+    ['2026-11-12', '運転手D', 's4', 'driver', '気づいたとき', '紙（手渡し）', 'keiri', 'none', '領収書', 0, '本社に行く日に、経理へ直接渡している'],
+    ['2026-11-12', '車庫事務A', 's4', 'jimuG', '決まった曜日（週1回）', '紙（社内便）', 'keiri', 'haisha', '経費精算書', 0, '立替封筒が足りない日がある'],
+    ['2026-11-13', '経理A', 's4', 'jimuG', '決まった曜日（週1回）', '紙（社内便）', 'keiri', 'haisha', '経費精算書', 0, ''],
+    ['2026-11-13', '経理A', 's4', 'keiri', '月末の締めまで', 'システム', 'driver', 'none', '経費精算書', 1, '直接持ってくる人の分は、締めのあとに回ることがある'],
+
+    ['2026-11-11', '運転手B', 's5', 'driver', 'すぐ（その場で）', '口頭', 'haisha', 'none', 'なし', 0, 'ゲートの動きが悪いなどは、配車に口で伝えている'],
+    ['2026-11-10', '配車A', 's5', 'haisha', 'その日のうち', '電話', 'daihyo', 'daihyo', 'なし', 0, '金額が小さければ、代表に電話で了解をもらって修理に出す'],
+    ['2026-11-09', '総務A', 's5', 'haisha', '翌日まで', '紙（手渡し）', 'soumu', 'daihyo', '修理依頼書', 0, '本社では稟議書を回す決まりにしたが、車庫からは電話で済むことが多い'],
+    ['2026-11-09', '総務A', 's5', 'soumu', '決まっていない', '紙（手渡し）', 'daihyo', 'daihyo', '稟議書', 1, 'いくらから稟議にするかの線引きが決まっていない'],
+
+    ['2026-11-11', '運転手A', 's6', 'driver', '1週間前まで', '紙（手渡し）', 'haisha', 'none', '休暇届', 0, ''],
+    ['2026-11-12', '運転手C', 's6', 'driver', '1週間前まで', '紙（手渡し）', 'haisha', 'none', '休暇届', 0, ''],
+    ['2026-11-12', '運転手D', 's6', 'driver', '気づいたとき', '口頭', 'haisha', 'none', 'なし', 0, '急な用事は、配車に口で伝えている'],
+    ['2026-11-10', '配車B', 's6', 'haisha', 'その日のうち', '紙（社内便）', 'soumu', 'none', '休暇届', 1, ''],
+
+    ['2026-11-12', '車庫事務A', 's7', 'jimuG', '月末の締めまで', 'メール', 'keiri', 'none', '運賃表（Excel）', 0, '月末に運行の実績をExcelにまとめて送っている'],
+    ['2026-11-13', '経理A', 's7', 'jimuG', '決まっていない', '紙（社内便）', 'keiri', 'none', '配車表', 0, '月によってExcelのメールだったり、配車表の写しだったりする。待ち時間などの追加料金が抜けることがある'],
+    ['2026-11-13', '経理A', 's7', 'keiri', '月末の締めまで', 'システム', 'ninushi', 'none', '請求書', 1, ''],
+  ];
+  // 「はじめての3分」の1で足す聞き取り（事故の報告の途切れ「事務（車庫）のその先」が埋まる）
+  C.TOUR_HEARING = {who: '車庫事務A', scene: 's3', actor: 'jimuG', when: 'すぐ（その場で）', means: '電話', to: 'haisha', approver: 'none', form: '事故報告書', end: false,
+    note: '運転手から受けたら配車管理に電話して、紙の報告書はあとで回す'};
+  // 1枚ルールの「見本の文」（デモ用。押したときだけ入る）
+  C.SAMPLE_TEXT = {
+    s1: {premise: '配車の変更を、配車管理によって電話で伝えたりLINEで伝えたりしている。夜の変更に、運転手が朝まで気づかないことがある。',
+      reason: '伝え方と時間を1つにそろえると、運転手は見る所が1つになる。配車表と実際のずれも、その場で直せる。',
+      future: '変更は配車管理からの電話1本で来る。LINEや車庫のホワイトボードを見て回らなくてよく、「聞いていない」も起きにくくなる。',
+      exception: '配車管理がつかまらないときは、車庫事務に電話する。'},
+    s2: {premise: '荷主からの時間変更は、本社で受けることも車庫で受けることもある。受けた人によって伝える先と伝え方が違い、配車表と実際がずれることがある。',
+      reason: '配車表を直せるのは配車管理なので、変更を配車管理に集める。そうすると、ほかの便への影響も一度に確かめられる。',
+      future: '本社の人は、配車管理に伝えた時点で手を離せる。運転手は配車管理からの連絡だけを見ればよく、どちらが正しいか迷わなくてよい。',
+      exception: '配車管理がつかまらないときは、車庫事務に伝えて、配車管理への伝言を頼む。'},
+    s3: {premise: '事故・遅延・荷物の破損の連絡が、人によって電話・LINE・翌日の紙に分かれている。代表や荷主に伝わるまでの時間がばらばらになっている。',
+      reason: '最初の連絡先を配車管理に1つにする。そうすると、荷主への説明や代わりの車の手配を、配車管理がすぐに始められる。',
+      future: '配車管理への電話1本で、そのあとの荷主・本社への連絡は配車管理と事務が引き取る。何人にもかけ直さなくてよい。',
+      exception: '配車管理がつかまらないときは、車庫事務に電話する。'},
+  };
+  C.makeSample = () => {
+    const st = C.emptyState();
+    st.sample = true;
+    st.people = [P('総務A', 'soumu'), P('経理A', 'keiri'), P('本社事務A', 'jimuH'), P('車庫事務A', 'jimuG'), P('配車A', 'haisha'), P('配車B', 'haisha'),
+      P('運転手A', 'driver'), P('運転手B', 'driver'), P('運転手C', 'driver'), P('運転手D', 'driver'), P('代表', 'daihyo')];
+    st.scenes = SCENES.map(s => JSON.parse(JSON.stringify(s)));
+    st.hearings = H.map((h, k) => ({id: 'h' + (k + 1), date: h[0], who: h[1], scene: h[2], actor: h[3], when: h[4], means: h[5], to: h[6], approver: h[7], form: h[8], end: !!h[9], note: h[10], src: 'sample'}));
+    st.prio = {
+      s1: {f: 3, i: 2, u: 3, init: '', memo: ''},
+      s2: {f: 3, i: 3, u: 2, init: '', memo: ''},
+      s3: {f: 2, i: 3, u: 2, init: '', memo: ''},
+      s4: {f: 3, i: 2, u: 2, init: '', memo: ''},
+      s5: {f: 1, i: 3, u: 2, init: '稟議・決裁の整備', memo: ''},
+      s6: {f: 2, i: 1, u: 1, init: '', memo: ''},
+      s7: {f: 1, i: 3, u: 2, init: '運行管理・請求システム', memo: ''},
+    };
+    st.rules = [{
+      id: 'r1', no: 'R-01', scene: 's4', status: 'issued', ver: 1, issuedAt: '2026-11-06', created: '2026-11-04', src: 'sample', sampleText: true,
+      steps: [
+        {who: 'driver', when: '毎週金曜（仮）の帰庫後', what: '1週間分の領収書を立替封筒に入れ、日付と行き先を書いて出す', means: '紙（手渡し）', to: 'jimuG', form: '経費精算書（立替封筒）'},
+        {who: 'jimuG', when: '翌週の月曜', what: '封筒の中身と精算書を照らし、配車管理の確認をもらって送る', means: '紙（社内便）', to: 'keiri', form: '経費精算書'},
+        {who: 'keiri', when: '月末の締めまで', what: '払い戻す額を確かめて、月末にまとめて振り込む', means: 'システム', to: 'driver', form: '経費精算書'},
+      ],
+      approver: 'haisha', owner: 'keiri', targets: ['driver', 'jimuG', 'keiri', 'haisha'], manual: [], excluded: [],
+      premise: '高速代・燃料の立替を、人によって週ごと・月末・気づいたときに出している。経理の締めのたびに、確認の電話が増えている。',
+      reason: '締めの前にそろっていれば、経理は1回で払い戻しの計算ができる。出し忘れも見つけやすい。',
+      future: '金曜に封筒を出すだけで、立て替えたお金が月末にまとめて戻る。経理から「この領収書は何ですか」と聞かれることも減る。',
+      exception: '迷ったときは、車庫事務に聞く。',
+      history: [{ver: 1, date: '2026-11-06', note: '制定'}], changeNote: '',
+    }];
+    // [記入日, 記入した人, 結果, 理由, 書いた理由]（R-01 版1）
+    const CK = [
+      ['2026-11-06', '車庫事務A', 'read', '', ''],
+      ['2026-11-07', '運転手A', 'read', '', ''],
+      ['2026-11-07', '運転手B', 'read', '', ''],
+      ['2026-11-09', '運転手C', 'read', '', ''],
+      ['2026-11-09', '経理A', 'read', '', ''],
+      ['2026-11-10', '配車A', 'read', '', ''],
+      ['2026-11-13', '運転手A', 'tried', '', ''],
+      ['2026-11-13', '運転手B', 'failed', 'absent', '金曜の帰庫が遅く、車庫事務がもういなかった'],
+      ['2026-11-13', '運転手C', 'failed', 'oldway', '月末にまとめて出すほうが楽'],
+      ['2026-11-16', '車庫事務A', 'tried', '', ''],
+      ['2026-11-16', '車庫事務A', 'failed', 'tool', '立替封筒が切れていて、紙の精算書だけで受けた'],
+      ['2026-11-20', '運転手A', 'tried', '', ''],
+      ['2026-11-20', '運転手B', 'failed', 'absent', '今週も帰庫が遅く、渡せなかった'],
+    ];
+    st.checks = CK.map((c, k) => ({id: 'c' + (k + 1), rule: 'r1', ver: 1, date: c[0], who: c[1], status: c[2], reason: c[3], note: c[4], src: 'sample'}));
+    st.reviews = [];
+    st.ruleNoMax = 1;
+    st.seq = 1000;
+    return st;
+  };
+})(typeof module === 'object' && module.exports ? require('./core.js') : self.RB);
+
+/* ルールの食い違い 見える化ボード — 画面（データはすべて架空・デモ用） */
+(function () {
+  'use strict';
+  const C = window.RB;
+  const KEY = 'marsneit_rule_board_v1';
+  const TODAY = C.todayFrom(location.search);
+  let storageOK = true;
+  const store = {
+    get() { try { return window.localStorage.getItem(KEY); } catch (e) { storageOK = false; return null; } },
+    set(v) { try { window.localStorage.setItem(KEY, v); return true; } catch (e) { storageOK = false; return false; } },
+  };
+  const load = () => {
+    const raw = store.get();
+    if (raw) {
+      try { const o = C.migrate(JSON.parse(raw)); if (C.validState(o)) return o; } catch (e) { /* 壊れていれば見本から */ }
+    }
+    return C.makeSample(TODAY);
+  };
+  let state = C.useState(load());
+  let saveTimer = null;
+  const save = () => {
+    clearTimeout(saveTimer);
+    const ok = store.set(JSON.stringify(state));
+    document.getElementById('saveWarn').hidden = ok && storageOK;
+  };
+  const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); };
+
+  const freshUI = () => ({
+    tab: 'home', scene: null, rule: null, filter: '',
+    hf: null, hfOpen: false, editId: null, hfErr: [], tourHint: false,
+    showSame: false, prioOpen: null, stepOpen: null, metaOpen: false, excOpen: false,
+    ck: {who: '', rule: '', status: '', reason: '', note: ''}, ckErr: [], ckHint: false, ckAll: false,
+    rv: {date: TODAY, attendees: '代表・総務A・配車A', items: {}}, rvDup: null,
+    importRes: null, backup: null, del: null, setErr: '', ruleErr: '',
+  });
+  const ui = freshUI();
+  const TABS = [
+    {id: 'home', no: '', label: 'はじめに'},
+    {id: 'hear', no: '①', label: '聞き取りメモ'},
+    {id: 'gap', no: '②', label: '食い違い'},
+    {id: 'prio', no: '③', label: '優先順位'},
+    {id: 'rule', no: '④', label: '1枚ルール'},
+    {id: 'check', no: '⑤', label: '定着チェック'},
+    {id: 'review', no: '⑥', label: '月1回の見直し'},
+    {id: 'move', no: '', label: '移す・取り込む'},
+    {id: 'set', no: '', label: '設定'},
+  ];
+
+  /* ---- 小さな道具 ---- */
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+  const opts = (list, val) => list.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${String(v) === String(val) ? ' selected' : ''}>${esc(l)}</option>`; }).join('');
+  const roleList = ({ext = true, none = false, blank = false} = {}) => [].concat(blank ? [['', '（選ぶ）']] : [], none ? [['none', 'なし']] : [], C.ROLES.filter(r => ext || !r.ext).map(r => [r.id, r.label]));
+  const sceneName = id => (C.scene(state, id) || {name: '（消えた場面）'}).name;
+  const sceneShort = s => s.short || s.name.replace(/（.*?）/g, '').slice(0, 5);
+  const pct = x => (x == null ? '—' : `${Math.round(x * 100)}%`);
+  const head = (no, title, lead, step) => `<div class="sheet-head"><div class="sh-no${String(no).length > 1 ? ' word' : ''}">${esc(no || '　')}</div><div class="sh-title"><h2>${esc(title)}</h2>${lead ? `<p>${esc(lead)}</p>` : ''}</div>${step ? `<div class="sh-step">${esc(step)}</div>` : ''}</div>`;
+  const tag = (t, cls = '') => `<span class="tag ${esc(cls)}">${esc(t)}</span>`;
+  const miss = t => `<span class="miss">${esc(t)}</span>`;
+  const ruleStatusText = r => (r.status === 'issued' ? `版${esc(r.ver)} 発行` : r.status === 'revising' ? `版${esc(r.ver + 1)}へ直している` : '下書き');
+  const toast = msg => { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => { t.hidden = true; }, 5200); };
+  const issuedRules = () => state.rules.filter(r => r.ver > 0);
+  const usingSample = () => state.sample === true || state.hearings.some(h => h.src === 'sample') || state.rules.some(r => r.src === 'sample');
+  const demoOn = () => state.demoLabel !== false && usingSample();
+  const withCur = (list, cur) => (cur && !list.includes(cur) ? list.concat([cur]) : list);
+  const adopt = id => C.adoption(state, id, TODAY);
+  const stateTag = a => (a.state === 'review' ? tag('見直し候補', 'red') : a.state === 'waiting' ? tag('回答待ち', 'gray') : tag('順調', 'green'));
+  const download = (name, text, type) => {
+    const blob = new Blob([text], {type});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  };
+
+  /* ---- タブ ---- */
+  const badge = id => {
+    if (id === 'hear') return `${esc(state.hearings.length)}件`;
+    if (id === 'gap') return `${state.scenes.filter(s => C.sceneSummary(state, s.id).status === 'diff').length}場面`;
+    if (id === 'prio') return `足元${C.priority(state).filter(r => r.top).length}`;
+    if (id === 'rule') return `発行${issuedRules().length}`;
+    if (id === 'check') { const n = issuedRules().filter(r => adopt(r.id).review).length; return n ? `見直し候補${esc(n)}` : `記入${esc(state.checks.length)}`; }
+    if (id === 'review') return state.reviews.length ? `記録${esc(state.reviews.length)}` : '';
+    if (id === 'move') return 'スプレッドシート・Excel';
+    return '';
+  };
+  function renderTabs() {
+    const t = $('tabs');
+    t.innerHTML = TABS.map(x => `<button type="button" class="tab${ui.tab === x.id ? ' on' : ''}" data-act="tab" data-id="${esc(x.id)}" aria-current="${ui.tab === x.id ? 'page' : 'false'}">
+      <span class="t-no">${esc(x.no || '・')}</span><span class="t-l">${esc(x.label)}</span><span class="t-b">${esc(badge(x.id))}</span></button>`).join('');
+    // スマホ・タブレットの横並びの帯では、今いる画面を真ん中に見せる
+    const on = t.querySelector('.tab.on');
+    if (on && t.scrollWidth > t.clientWidth + 1) t.scrollLeft = Math.max(0, on.offsetLeft - (t.clientWidth - on.offsetWidth) / 2);
+  }
+  function setTab(id, opt = {}) {
+    ui.tab = id;
+    if (id === 'gap') state.tour.gap = true;
+    if (id === 'prio') state.tour.prio = true;
+    save();
+    render();
+    if (!opt.keepScroll) window.scrollTo(0, 0);
+  }
+
+  /* ---- はじめに ---- */
+  const tourDone = () => ({
+    1: state.hearings.some(h => h.src === 'user'),
+    2: !!state.tour.gap,
+    3: !!state.tour.prio,
+    4: state.rules.some(r => r.src === 'user' && r.ver > 0),
+    5: state.checks.some(c => c.src === 'user'),
+    6: state.reviews.length > 0,
+  });
+  function pHomeOwn() {
+    const pr = C.priority(state);
+    const done = {1: state.people.length > 0 && state.scenes.length > 0, 2: state.hearings.length > 0, 3: state.scenes.some(sc => C.sceneSummary(state, sc.id).status !== 'none'), 4: issuedRules().length > 0, 5: state.checks.length > 0, 6: state.reviews.length > 0};
+    const next = [1, 2, 3, 4, 5, 6].find(n => !done[n]);
+    const steps = [
+      [1, '役割・拠点・場面・人を自社の呼び方にする', '実名は入れず、役割の記号で（例：運転手A）', 'set', '設定を開く'],
+      [2, '聞き取りを入れる', '場面ごとに「誰が・いつ・何で・誰に」を1件ずつ', 'hear', '① を開く'],
+      [3, '食い違いと優先順位を見る', '赤い所と、点の高い「足元の3つ」', 'gap', '② を開く'],
+      [4, '1枚ルールを作って発行・印刷する', '前提・理由・守る人にとっての将来 が空だと発行できない', 'prio', '③ を開く'],
+      [5, '定着チェックを集める', '各自のスマホはGoogleフォーム → CSVで取り込む', 'move', '移す・取り込む'],
+      [6, '月1回の見直しを記録する', '守れなかった理由から、直す／説明をやり直す／そのまま', 'review', '⑥ を開く'],
+    ];
+    return homeHead()
+      + `<div class="card"><h3 class="ct">進め方</h3>
+        <table class="grid tour"><thead><tr><th class="c-no">順</th><th>やること</th><th>見る所</th><th class="c-btn">操作</th><th class="c-done">済</th></tr></thead><tbody>
+        ${steps.map(x => `<tr${done[x[0]] ? ' class="done"' : ''}><td class="c-no">${esc(x[0])}</td><th scope="row">${esc(x[1])}</th><td>${esc(x[2])}</td>
+          <td class="c-btn"><button type="button" class="btn${x[0] === next ? ' primary' : ''}" data-act="tab" data-id="${esc(x[3])}">${esc(x[4])}</button></td>
+          <td class="c-done">${done[x[0]] ? '<span class="hanko" aria-label="済み">済</span>' : ''}</td></tr>`).join('')}
+        </tbody></table><p class="muted">足元の3つ：${esc(pr.filter(r => r.top).map(r => r.name).join('・') || 'まだありません')}</p></div>`
+      + `<div class="cols2">${state.showVoice !== false ? voiceCard() : ''}
+        <div class="card"><h3 class="ct">記録について</h3><ul class="plain">
+          <li>記録はこの端末のブラウザの中だけに残ります。ほかの端末へは「移す・取り込む」のバックアップで渡します。</li>
+          <li>扱うのは社内の連絡・報告・決裁のルールだけ。法令で決まった手続きの中身は決めません。</li>
+        </ul></div></div>`;
+  }
+  const voiceCard = () => `<div class="card"><h3 class="ct">作成者の経験</h3>
+          <blockquote class="voice"><p>店でも、決めたやり方が守られないことはありました。工夫は</p><p class="q"><span class="ql">「初めの説明時の“前提事項”を入念に話すのと、</span><span class="ql">その後の説明をする時には“理由とあなたにとってどういう将来になるか”を話すようにしている」。</span></p>
+          <cite>橋本 海（携帯電話販売代理店の経営・2021年6月開業・6年目。開業1〜2年目にスタッフを最大3名雇用）</cite></blockquote></div>`;
+  // はじめにの見出し：このボードの決まり3つ
+  const homeHead = () => `<div class="sheet-head"><div class="sh-no word">案内</div><div class="sh-title"><h2>はじめに</h2>
+      <ol class="rules3"><li>決める前に聞いて、人による違いを並べる</li><li>前提・理由・守る人にとっての将来 が空だと発行できない</li><li>守れなかった理由を月1回見て直す</li></ol></div></div>`;
+  function pHome() {
+    if (!usingSample()) return pHomeOwn();
+    const d = tourDone();
+    const pr = C.priority(state);
+    const next = [1, 2, 3, 4, 5, 6].find(n => !d[n]);
+    const flow = [
+      ['①', '聞き取り', `${esc(state.hearings.length)}件`, 'hear'],
+      ['②', '食い違い', `${state.scenes.filter(s => C.sceneSummary(state, s.id).status === 'diff').length}場面`, 'gap'],
+      ['③', '優先順位', `足元${pr.filter(r => r.top).length}つ`, 'prio'],
+      ['④', '1枚ルール', `発行${issuedRules().length}`, 'rule'],
+      ['⑤', '定着チェック', `記入${esc(state.checks.length)}`, 'check'],
+      ['⑥', '月1回の見直し', `記録${esc(state.reviews.length)}`, 'review'],
+    ];
+    const steps = [
+      [1, '聞き取りを1件足す', '車庫事務Aの一歩を足すと、事故の報告の「途切れ」が1つ埋まる', 'tour1', '入れてみる'],
+      [2, '食い違いを見る', '人によって答えが違う所が赤。通り道と次に聞く人も出る', 'tour2', '② を開く'],
+      [3, '優先順位を確かめる', '［直す］で頻度・影響・急ぎを変えると、並びが変わる', 'tour3', '③ を開く'],
+      [4, '1位の場面で1枚ルールを作って発行', '分かれ道の手順を決め、前提・理由・守る人にとっての将来 を書く（空だと発行できない）', 'tour4', '作る'],
+      [5, '定着チェックを1件入れる', '運転手Bとして「守れなかった」と理由を入れる', 'tour5', '⑤ を開く'],
+      [6, '月1回の見直しを記録する', '理由から「直す／説明をやり直す／そのまま」を決めて残す', 'tour6', '⑥ を開く'],
+    ];
+    return homeHead()
+      + `<div class="flow" aria-label="このボードの流れ">${flow.map((f, k) => `${k ? '<span class="flow-arw" aria-hidden="true"></span>' : ''}<button type="button" class="flow-box" data-act="tab" data-id="${esc(f[3])}"><span class="fb-no">${esc(f[0])}</span><span class="fb-l">${esc(f[1])}</span><span class="fb-n">${esc(f[2])}</span></button>`).join('')}</div>`
+      + `<div class="card"><h3 class="ct">はじめての3分 <small>上から順に押すと、依頼の流れを1回通せます</small></h3>
+        <table class="grid tour"><thead><tr><th class="c-no">順</th><th>やること</th><th>見る所</th><th class="c-btn">操作</th><th class="c-done">済</th></tr></thead><tbody>
+        ${steps.map(s => `<tr${d[s[0]] ? ' class="done"' : ''}><td class="c-no">${esc(s[0])}</td><th scope="row">${esc(s[1])}</th><td>${esc(s[2])}</td>
+          <td class="c-btn"><button type="button" class="btn${s[0] === next ? ' primary' : ''}" data-act="${esc(s[3])}">${esc(s[4])}</button></td>
+          <td class="c-done">${d[s[0]] ? '<span class="hanko" aria-label="済み">済</span>' : ''}</td></tr>`).join('')}
+        </tbody></table></div>`
+      + `<div class="cols2">${state.showVoice !== false ? voiceCard() : ''}
+        <div class="card"><h3 class="ct">この見本について</h3><ul class="plain">
+          <li>人・聞き取り・記入はすべて架空です（デモ用）。人は役割の記号で表します。</li>
+          <li>最初からある「R-01 立替経費の精算」と記入13件は<b>見本</b>として分けて表示します。</li>
+          <li>扱うのは社内の連絡・報告・決裁のルールだけ。法令で決まった手続きの中身は決めません。</li>
+          <li>Googleスプレッドシート・Excelへの移し方は「移す・取り込む」にあります（追加の費用なし）。</li>
+        </ul></div></div>`;
+  }
+
+  /* ---- ① 聞き取りメモ ---- */
+  const blankHF = () => ({date: TODAY, who: '', scene: ui.filter || '', actor: '', when: '', means: '', to: '', approver: 'none', form: '', end: false, note: ''});
+  function pHear() {
+    const people = state.people.filter(p => p.active !== false);
+    const cov = C.coverage(state);
+    const asks = {}, askList = [];
+    state.scenes.forEach(s => C.gaps(state, s.id).forEach(g => g.ask.forEach(code => { asks[code + '|' + s.id] = true; askList.push(`${code}（${sceneShort(s)}）`); })));
+    const list = state.hearings.filter(h => !ui.filter || h.scene === ui.filter);
+    const fld = (label, html, cls = '') => `<label class="fld ${esc(cls)}"><span class="fl">${esc(label)}</span>${html}</label>`;
+    let formHTML = '';
+    if (ui.hfOpen) {
+      const f = ui.hf || (ui.hf = blankHF());
+      formHTML = `<div class="card form-card${ui.tourHint ? ' hint-on' : ''}" id="hearForm">
+      <h3 class="ct">${ui.editId ? '聞き取り票を直す' : '聞き取り票'} <small>1件＝ある場面の「一歩」</small></h3>
+      ${ui.tourHint ? '<p class="hint">見本の一歩（車庫事務Aに聞いた「事故の報告」）を入れてあります。［保存］を押してください。</p>' : ''}
+      <div class="form-grid">
+        ${fld('聞いた日', `<input type="date" data-hf="date" value="${esc(f.date)}">`)}
+        ${fld('聞いた相手', `<select data-hf="who">${opts([['', '（選ぶ）']].concat(people.map(p => [p.code, `${p.code}（${C.roleLabel(p.role)}）`])), f.who)}</select>`)}
+        ${fld('場面', `<select data-hf="scene">${opts([['', '（選ぶ）']].concat(state.scenes.map(s => [s.id, s.name])), f.scene)}</select>`)}
+        ${fld('誰が', `<select data-hf="actor">${opts(roleList({blank: true}), f.actor)}</select>`)}
+        ${fld('いつ', `<select data-hf="when">${opts([['', '（選ぶ）']].concat(withCur(C.whenList(state), f.when)), f.when)}</select>`)}
+        ${fld('何で', `<select data-hf="means">${opts([['', '（選ぶ）']].concat(withCur(C.meansList(state), f.means)), f.means)}</select>`)}
+        ${fld('誰に', `<select data-hf="to">${opts(roleList({blank: true}), f.to)}</select>`)}
+        ${fld('承認・確認', `<select data-hf="approver">${opts(roleList({none: true, ext: false}), f.approver)}</select>`)}
+        ${fld('帳票', `<input type="text" data-hf="form" list="formList" value="${esc(f.form)}" placeholder="なし・配車表 など">`)}
+        ${fld('困っていること', `<input type="text" data-hf="note" value="${esc(f.note)}" placeholder="聞いた相手の言葉のまま">`, 'w3')}
+        <label class="fld chk"><input type="checkbox" data-hf="end"${f.end ? ' checked' : ''}><span>受け取った人で、この場面は終わり</span></label>
+      </div>
+      <datalist id="formList">${opts(C.FORMS, '')}</datalist>
+      ${ui.hfErr.length ? `<p class="err" role="alert">入れていない所：${esc(ui.hfErr.join('・'))}</p>` : ''}
+      <div class="btns"><button type="button" class="btn primary" data-act="hSave">保存</button>
+        <button type="button" class="btn" data-act="hClose">やめる</button>
+        ${ui.editId ? '<button type="button" class="btn danger" data-act="hDel">この聞き取りを消す</button>' : ''}</div>
+    </div>`;
+    }
+    const row = h => `<tr${h.id === ui.editId ? ' class="sel"' : ''}>
+      <td data-l="聞いた日" class="nw">${esc(C.md(h.date))}</td><td data-l="聞いた相手" class="nw">${esc(h.who)}${h.src === 'user' ? tag('追加', 'blue') : ''}</td>
+      <td data-l="誰が" class="nw">${esc(C.roleLabel(h.actor))}</td><td data-l="いつ">${esc(h.when)}</td><td data-l="何で" class="nw">${esc(h.means)}</td><td data-l="誰に" class="nw">${esc(C.roleLabel(h.to))}${h.end ? '<small>（ここで終わり）</small>' : ''}</td>
+      <td data-l="承認・確認" class="nw">${esc(C.roleLabel(h.approver))}</td><td data-l="帳票">${esc(h.form)}</td><td data-l="困っていること" class="note">${esc(h.note)}</td>
+      <td class="c-btn"><button type="button" class="btn sm" data-act="hEdit" data-id="${esc(h.id)}">直す</button></td></tr>`;
+    const rows = state.scenes.filter(s => !ui.filter || s.id === ui.filter).map(s => {
+      const hs = list.filter(h => h.scene === s.id);
+      return hs.length ? `<tr class="grp"><th colspan="10">${esc(s.name)}<span>${esc(hs.length)}件</span></th></tr>` + hs.map(row).join('') : '';
+    }).join('');
+    return head('①', '聞き取りメモ', '場面ごとに「誰が・いつ・何で・誰に」を聞いて、1件ずつ入れます。', 'STEP1')
+      + `<div class="toolbar">${ui.hfOpen ? '' : '<button type="button" class="btn primary" data-act="hNew">聞き取りを足す</button>'}
+        <label class="inline">場面で絞る <select data-chg="filter">${opts([['', 'すべて']].concat(state.scenes.map(s => [s.id, s.name])), ui.filter)}</select></label></div>`
+      + formHTML
+      + `<details class="card fold"><summary><b>聞き取りの進み（人×場面）</b>${askList.length ? `<span class="warn">次に聞く人：${esc(askList.join('・'))}</span>` : ''}</summary>
+        <div class="tw"><table class="grid cov"><thead><tr><th>聞いた相手</th>${state.scenes.map(s => `<th title="${esc(s.name)}">${esc(sceneShort(s))}</th>`).join('')}<th>計</th></tr></thead><tbody>
+        ${cov.map(c => `<tr><th scope="row">${esc(c.code)}<small>${esc(C.roleLabel(c.role))}</small></th>${c.n.map((n, k) => `<td class="${n ? 'has' : ''}">${esc(n || '・')}${asks[c.code + '|' + state.scenes[k].id] ? '<b class="next">次</b>' : ''}</td>`).join('')}<td class="sum">${esc(c.n.reduce((a, b) => a + b, 0))}</td></tr>`).join('')}
+        </tbody></table></div></details>`
+      + `<div class="card"><h3 class="ct">聞き取りの一覧 <small>${esc(list.length)}件</small></h3>
+        <table class="grid list hl stack"><thead><tr><th>日</th><th>聞いた相手</th><th>誰が</th><th>いつ</th><th>何で</th><th>誰に</th><th>承認・確認</th><th>帳票</th><th>困っていること</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="10">まだありません</td></tr>'}</tbody></table></div>`;
+  }
+
+  /* ---- ② 食い違い ---- */
+  const nodeHTML = (role, split) => `<span class="r-node${split ? ' split' : ''}${C.role(role) && C.role(role).ext ? ' ext' : ''}">${esc(C.roleLabel(role))}${split ? '<small>分かれ道</small>' : ''}</span>`;
+  const edgeHTML = s => `<span class="r-edge${s.variants.length > 1 ? ' red' : ''}">${s.variants.map(v => `<span class="ev">${esc(v.means || '？')}・${esc(v.when || '？')}<small>${esc(v.who.join('・'))}</small></span>`).join('')}<span class="arw" aria-hidden="true">→</span></span>`;
+  const routeHTML = rt => {
+    if (!rt.steps.length) return '';
+    let h = nodeHTML(rt.steps[0].from, rt.steps[0].split);
+    rt.steps.forEach((s, k) => { h += edgeHTML(s); const nx = rt.steps[k + 1]; h += nodeHTML(s.to, nx ? nx.split : false); });
+    h += rt.gap ? '<span class="r-tail gap">この先が聞けていない</span>' : rt.loop ? '<span class="r-tail">（前に戻る）</span>' : '<span class="r-tail end">終</span>';
+    return `<div class="route">${h}</div>`;
+  };
+  function pGap() {
+    const pr = C.priority(state);
+    if (!ui.scene || !C.scene(state, ui.scene)) ui.scene = (pr[0] || {}).sid || (state.scenes[0] || {}).id || null;
+    const rm = C.roleMatrix(state);
+    const cellHTML = c => (c.out ? `出す${c.diffs ? `<b class="red">違い${esc(c.diffs)}</b>` : ''}` : c.recv ? `受ける${c.gap ? '<b class="red">途切れ</b>' : ''}` : '・');
+    const matrixHTML = `<div class="card"><h3 class="ct">全社の見取り図（役割×場面） <small>赤＝人によって答えが違う・途切れている。場面の名前を押すと下に中身</small></h3>
+      <div class="tw"><table class="grid rmx"><thead><tr><th>拠点</th><th>役割</th>${state.scenes.map(sc => `<th class="${sc.id === ui.scene ? 'on' : ''}"><button type="button" class="sc-btn" data-act="pickScene" data-sid="${esc(sc.id)}" title="${esc(sc.name)}">${esc(sceneShort(sc))}</button></th>`).join('')}</tr></thead><tbody>
+      ${rm.map((r, k) => `<tr>${k === 0 || rm[k - 1].site !== r.site ? `<th rowspan="${esc(rm.filter(x => x.site === r.site).length)}" class="site">${esc(r.site)}</th>` : ''}<th scope="row">${esc(r.label)}</th>
+        ${r.cells.map(c => `<td class="${c.diffs || c.gap ? 'diff' : c.out || c.recv ? 'has' : ''}${c.sid === ui.scene ? ' on' : ''}">${cellHTML(c)}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div></div>`;
+    if (!ui.scene) return head('②', '食い違い（今のやり方）', '同じ一歩で、人によって答えが違う所が赤です。', 'STEP1') + matrixHTML;
+    const m = C.sceneSummary(state, ui.scene);
+    const routes = C.routes(state, ui.scene);
+    const rule = C.ruleOfScene(state, ui.scene);
+    const diffGroups = m.groups.filter(g => g.diffs), sameGroups = m.groups.filter(g => !g.diffs);
+    const groupRows = g => {
+      const keys = C.FIELDS.filter(f => g.fields[f.k].diff).map(f => f.label);
+      return `<tr class="grp"><th colspan="7">誰が：${esc(C.roleLabel(g.actor))}<span>${esc(g.people.length)}人に聞いた${keys.length ? `・<b class="red">違い：${esc(keys.join('・'))}</b>` : '・そろっている'}${g.parallel.length ? `・並行の連絡：${esc(g.parallel.join('・'))}` : ''}</span></th></tr>`
+        + g.recs.map(h => `<tr><td data-l="聞いた相手">${esc(h.who)}</td>${C.FIELDS.map(f => `<td data-l="${esc(f.label)}" class="${C.cellRed(g, h, f.k) ? 'diff' : ''}">${esc(C.fieldText(f.k, h[f.k])) || '<span class="muted">（聞けていない）</span>'}</td>`).join('')}<td data-l="困っていること" class="note">${esc(h.note)}</td></tr>`).join('');
+    };
+    const shown = ui.showSame ? m.groups : diffGroups;
+    const mainBtn = rule ? `<button type="button" class="btn primary" data-act="openRule" data-id="${esc(rule.id)}">${esc(rule.no)} を開く</button>` : (m.status === 'diff' ? `<button type="button" class="btn primary" data-act="mkRule" data-sid="${esc(ui.scene)}">この場面の1枚ルールを作る</button>` : '');
+    return head('②', '食い違い（今のやり方）', '同じ一歩で、人によって答えが違う所が赤です。', 'STEP1')
+      + matrixHTML
+      + `<div class="card scene-card"><div class="scene-top"><label class="inline">場面 <select data-chg="scene">${opts(state.scenes.map(s => [s.id, s.name]), ui.scene)}</select></label>
+          <span class="sum">聞いた人${esc(m.people.length)}・<b class="${m.diffs ? 'red' : ''}">食い違い${esc(m.diffs)}</b>・<b class="${m.gaps.length ? 'red' : ''}">途切れ${esc(m.gaps.length)}</b>・通り道${esc(routes.length)}${m.cross ? '・拠点間' : ''}</span>${mainBtn}</div>
+        <h4 class="sub">つなぎ合わせた通り道 <small>矢印の上＝何で・いつ（言った人）</small></h4>
+        <div class="routes">${routes.map(routeHTML).join('') || '<p class="muted">まだ聞き取りがありません。</p>'}</div>
+        <h4 class="sub">人によって違う所</h4>
+        ${shown.length ? `<table class="grid cmp stack"><thead><tr><th>聞いた相手</th>${C.FIELDS.map(f => `<th>${esc(f.label)}</th>`).join('')}<th>困っていること</th></tr></thead><tbody>${shown.map(groupRows).join('')}</tbody></table>` : '<p class="muted">人によって違う所はありません。</p>'}
+        ${sameGroups.length ? `<div class="btns"><button type="button" class="btn sm" data-act="toggleSame">${ui.showSame ? 'そろっている一歩を隠す' : `そろっている一歩も見る（${esc(sameGroups.length)}）`}</button></div>` : ''}
+        ${m.gaps.length ? `<h4 class="sub">途切れ（次に聞くこと）</h4><ul class="gaps">${m.gaps.map(g => `<li><b>${esc(C.roleLabel(g.role))}</b> のその先が聞けていない。次に聞く人：<b>${esc(g.ask.join('・') || '人の一覧にいない')}</b>
+          ${g.ask.length ? `<button type="button" class="btn sm" data-act="askGap" data-sid="${esc(ui.scene)}" data-role="${esc(g.role)}" data-who="${esc(g.ask[0])}">${esc(g.ask[0])}の聞き取りを入れる</button>` : ''}</li>`).join('')}</ul>` : ''}
+      </div>`;
+  }
+
+  /* ---- ③ 優先順位 ---- */
+  function pPrio() {
+    const rows = C.priority(state);
+    const firstTop = rows.find(r => r.top && !r.rule);
+    const sel = (r, k) => `<label class="fld"><span class="fl">${esc(C.SCALE[k].label)}</span><select data-chg="prio" data-sid="${esc(r.sid)}" data-k="${esc(k)}">${opts([3, 2, 1].map(n => [n, `${esc(n)}　${esc(C.SCALE[k].opts[n])}`]), r[k])}</select></label>`;
+    return head('③', '優先順位', '点＝頻度×影響×急ぎ（各1〜3・仮）。食い違いがありルールのない上から3つが「足元」です。', 'STEP2')
+      + `<div class="card"><table class="grid prio stack"><thead><tr><th class="c-no">順位</th><th>場面</th><th>頻度×影響×急ぎ</th><th class="c-sc">点</th><th>食い違い</th><th>重なる施策</th><th></th></tr></thead><tbody>
+      ${rows.map(r => `<tr class="${r.top ? 'top' : ''}${r.status !== 'diff' ? ' quiet' : ''}">
+        <td class="c-no" data-l="順位">${esc(r.rank)}${r.top ? '<span class="ashimoto">足元</span>' : ''}</td>
+        <th scope="row" data-l="場面">${esc(r.name)}${r.issued ? tag('ルール発行済み', 'green') : r.rule ? tag('下書きあり', 'gray') : ''}</th>
+        <td data-l="頻度×影響×急ぎ" class="fiu" title="頻度：${esc(C.SCALE.f.opts[r.f])}／影響：${esc(C.SCALE.i.opts[r.i])}／急ぎ：${esc(C.SCALE.u.opts[r.u])}">${esc(r.f)}×${esc(r.i)}×${esc(r.u)}<small>${esc(C.SCALE.f.opts[r.f])}・${esc(C.SCALE.i.opts[r.i])}・${esc(C.SCALE.u.opts[r.u])}</small></td>
+        <td data-l="点" class="score">${esc(r.score)}</td><td data-l="食い違い">${esc(r.diffs)}か所${r.gaps ? `<small>途切れ${esc(r.gaps)}</small>` : ''}</td>
+        <td data-l="重なる施策">${esc(r.init || '—')}</td>
+        <td class="c-btn"><button type="button" class="btn sm" data-act="prioOpen" data-sid="${esc(r.sid)}">${ui.prioOpen === r.sid ? '閉じる' : '直す'}</button>
+          ${r.rule ? `<button type="button" class="btn sm" data-act="openRule" data-id="${esc(r.rule)}">ルールを開く</button>` : r.status === 'diff' ? `<button type="button" class="btn sm${firstTop && firstTop.sid === r.sid ? ' primary' : ''}" data-act="mkRule" data-sid="${esc(r.sid)}">ルールを作る</button>` : ''}</td></tr>
+        ${ui.prioOpen === r.sid ? `<tr class="edit"><td colspan="7"><div class="form-grid four">${sel(r, 'f')}${sel(r, 'i')}${sel(r, 'u')}
+          <label class="fld"><span class="fl">重なる施策</span><select data-chg="prio" data-sid="${esc(r.sid)}" data-k="init">${opts(C.INITS.map(x => [x, x || '—（なし）']), r.init)}</select></label></div></td></tr>` : ''}`).join('')}
+      </tbody></table>
+      <p class="muted">重なる施策＝稟議・決裁の整備や運行管理・請求システムなど、ほかで進んでいる取り組み。重なる場面は担当の方と相談して決めます。</p></div>`;
+  }
+
+  /* ---- ④ 1枚ルール ---- */
+  const ruleDoc = r => {
+    const empty = '<span class="doc-empty">（空欄のままでは発行できません）</span>';
+    const p = t => (C.norm(t) ? esc(t).replace(/\n/g, '<br>') : empty);
+    const verText = r.status === 'issued' ? `版${esc(r.ver)}` : r.status === 'revising' ? `版${esc(r.ver + 1)}（直している）` : '下書き';
+    const appr = r.approver === 'table'
+      ? `<table class="doc-auth"><tr>${C.authorityRows(state).map(x => `<th>${esc(x.label)}</th>`).join('')}</tr><tr>${C.authorityRows(state).map(x => `<td>${esc(C.roleLabel(x.role))}</td>`).join('')}</tr></table><small>決裁権限表（金額は仮）</small>`
+      : esc(r.approver === 'none' ? 'なし（伝えるだけ）' : C.roleLabel(r.approver));
+    return `<article class="doc">
+      <header class="doc-head">
+        <div class="doc-ttl"><div class="doc-kind">1枚ルール　社内の連絡・報告・決裁</div><h3>${esc(sceneName(r.scene))}</h3></div>
+        <table class="inkan" aria-label="印の欄"><tr><th>作成</th><th>確認</th><th>承認</th></tr><tr><td></td><td></td><td></td></tr></table>
+      </header>
+      <table class="doc-meta"><tr><th>文書番号</th><td>${esc(r.no)}</td><th>版</th><td>${esc(verText)}</td><th>制定・改訂日</th><td>${esc(r.issuedAt || '—')}</td></tr>
+        <tr><th>守る人</th><td colspan="3">${esc((r.targets || []).map(C.roleLabel).join('・')) || empty}</td><th>担当（相談先）</th><td>${esc(C.roleLabel(r.owner))}</td></tr></table>
+      <section class="doc-pre"><h4>前提　なぜこの場面をそろえるのか</h4><p>${p(r.premise)}</p></section>
+      <table class="doc-steps"><colgroup><col style="width:5%"><col style="width:13%"><col style="width:14%"><col style="width:32%"><col style="width:11%"><col style="width:13%"><col style="width:12%"></colgroup>
+        <thead><tr><th>順</th><th>誰が</th><th>いつ</th><th>何を</th><th>何で</th><th>誰に</th><th>使う帳票</th></tr></thead><tbody>
+        ${r.steps.map((s, i) => `<tr><td class="n">${esc(i + 1)}</td><td data-l="誰が">${esc(C.roleLabel(s.who))}</td><td data-l="いつ">${esc(s.when)}</td><td data-l="何を">${esc(s.what)}</td><td data-l="何で">${esc(s.means)}</td><td data-l="誰に">${esc(C.roleLabel(s.to))}</td><td data-l="使う帳票">${esc(s.form)}</td></tr>`).join('') || `<tr><td colspan="7">${empty}</td></tr>`}
+      </tbody></table>
+      <div class="doc-why"><section><h4>理由</h4><p>${p(r.reason)}</p></section><section class="you"><h4>守ると、あなたにとって</h4><p>${p(r.future)}</p></section></div>
+      <table class="doc-foot"><tr><th>承認する人</th><td>${appr}</td></tr><tr><th>迷ったとき</th><td>${esc(r.exception) || '担当（相談先）に聞く'}</td></tr></table>
+      <p class="doc-check">読んだら「定着チェック」に、読んだ／やってみた／守れなかった（理由）を付けてください。守れなかった理由は、月1回の見直しでルールを直すために使います。</p>
+      <footer class="doc-fn"><span>${r.src === 'sample' ? '見本（架空）' : ''}</span><span>改訂の記録：${esc((r.history || []).map(x => `版${esc(x.ver)} ${esc(x.date)} ${esc(x.note)}`).join('／') || 'なし')}</span></footer>
+    </article>`;
+  };
+  function ruleSide(r) {
+    const v = C.validateRule(r, state);
+    const rd = C.readability(r);
+    return (v.ok ? '<p class="okline">発行できます</p>' : `<div class="err-box" role="alert"><b>まだ発行できません</b><ul>${v.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`)
+      + (rd.length ? `<div class="read-box"><b>わかりやすさの点検</b><ul>${rd.map(x => `<li><span class="where">${esc(x.where)}</span>${esc(x.text)}</li>`).join('')}</ul></div>` : '');
+  }
+  function refreshRuleSide() {
+    const r = C.rule(state, ui.rule);
+    if (!r || ui.tab !== 'rule') return;
+    const side = $('ruleSide'), pv = $('rulePreview'), b = $('issueBtn');
+    if (side) side.innerHTML = ruleSide(r);
+    if (pv) pv.innerHTML = ruleDoc(r);
+    if (b) b.disabled = !C.validateRule(r, state).ok;
+  }
+  const targetsText = r => {
+    const ppl = C.targetPeople(state, r);
+    return (r.targets || []).map(id => `${C.roleLabel(id)}${ppl.filter(p => p.role === id).length}`).join('・') + `（${esc(ppl.length)}人）`;
+  };
+  function pRule() {
+    if (!ui.rule || !C.rule(state, ui.rule)) ui.rule = state.rules.length ? state.rules[state.rules.length - 1].id : null;
+    const free = state.scenes.filter(s => !C.ruleOfScene(state, s.id));
+    const listHTML = `<div class="rule-list">${state.rules.map(r => `<button type="button" class="rl${r.id === ui.rule ? ' on' : ''}" data-act="openRule" data-id="${esc(r.id)}"><b>${esc(r.no)}</b><span>${esc(sceneName(r.scene))}</span><small>${esc(ruleStatusText(r))}${r.src === 'sample' ? '・見本' : ''}</small></button>`).join('')}
+      ${free.length ? `<span class="rl-new"><select id="newRuleScene" aria-label="ルールを作る場面">${opts(free.map(s => [s.id, s.name]), (C.priority(state).find(x => x.top && !x.rule) || {}).sid)}</select><button type="button" class="btn" data-act="mkRuleSel">たたき台を作る</button></span>` : ''}</div>`;
+    const r = C.rule(state, ui.rule);
+    const lead = '前提・理由・守る人にとっての将来 が空のままでは発行できません。A4で印刷して掲示します。';
+    if (!r) return head('④', '1枚ルール', lead, 'STEP3〜') + listHTML + '<div class="card"><p>③ の「ルールを作る」か、上の「たたき台を作る」から始めます。</p></div>';
+    if (r.status === 'issued') {
+      return head('④', '1枚ルール', lead, 'STEP3〜') + listHTML
+        + `<div class="card"><div class="rule-top"><b>${esc(r.no)}　${esc(sceneName(r.scene))}</b><span>版${esc(r.ver)}・${esc(r.issuedAt)}発行・守る人${esc(C.targetPeople(state, r).length)}人${r.src === 'sample' ? '・見本（架空）' : ''}</span>
+          <button type="button" class="btn primary" data-act="rulePrint">印刷する（A4）</button><button type="button" class="btn" data-act="ruleRevise">直す（版を上げる）</button></div>
+          <div class="paper" id="rulePreview">${ruleDoc(r)}</div></div>`;
+    }
+    const d = r.ver === 0 ? C.draftFromHearing(state, r.scene) : null;
+    const hasSample = !!C.SAMPLE_TEXT[r.scene];
+    const branchWho = C.ruleBranches(r).map(b => b.who);
+    const stepHTML = r.steps.map((s, i) => {
+      const open = ui.stepOpen === i;
+      const line = `<div class="step-line${open ? ' open' : ''}"><span class="sn">${esc(i + 1)}</span>
+        <span class="sw">${s.who ? esc(C.roleLabel(s.who)) : miss('誰が')} → ${s.to ? esc(C.roleLabel(s.to)) : miss('誰に')}</span>
+        <span class="sm">${s.when ? esc(s.when) : miss('いつ')}・${s.means ? esc(s.means) : miss('何で')}</span>
+        <span class="st">${branchWho.includes(s.who) ? '<b class="branch">分かれ道</b>' : ''}${s.what ? esc(s.what) : miss('何を')}</span><span class="sf">${esc(s.form || 'なし')}</span>
+        <button type="button" class="btn sm" data-act="stepOpen" data-i="${esc(i)}">${open ? '閉じる' : '直す'}</button></div>`;
+      if (!open) return line;
+      return line + `<div class="step-edit"><div class="form-grid">
+        <label class="fld"><span class="fl">誰が</span><select data-rs="who" data-i="${esc(i)}">${opts(roleList({blank: true, ext: false}), s.who)}</select></label>
+        <label class="fld"><span class="fl">誰に</span><select data-rs="to" data-i="${esc(i)}">${opts(roleList({blank: true}), s.to)}</select></label>
+        <label class="fld"><span class="fl">何で</span><select data-rs="means" data-i="${esc(i)}">${opts([['', '（選ぶ）']].concat(withCur(C.meansList(state), s.means)), s.means)}</select></label>
+        <label class="fld"><span class="fl">いつ</span><input type="text" data-rs="when" data-i="${esc(i)}" list="whenList" value="${esc(s.when)}"></label>
+        <label class="fld w2"><span class="fl">何を</span><input type="text" data-rs="what" data-i="${esc(i)}" value="${esc(s.what)}"></label>
+        <label class="fld w3"><span class="fl">使う帳票</span><input type="text" data-rs="form" data-i="${esc(i)}" list="formList2" value="${esc(s.form)}"></label>
+      </div><div class="btns"><button type="button" class="btn sm" data-act="stepUp" data-i="${esc(i)}"${i ? '' : ' disabled'}>上へ</button><button type="button" class="btn sm danger" data-act="stepDel" data-i="${esc(i)}">この手順を消す</button></div></div>`;
+    }).join('');
+    const apprOpts = [['', '（選ぶ）'], ['none', 'なし（伝えるだけ）']].concat(C.validateAuthority(state).length ? [] : [['table', '決裁権限表のとおり（金額で分ける）']]).concat(C.internalRoles().map(x => [x.id, x.label]));
+    const metaHTML = `<div class="step-line meta${ui.metaOpen ? ' open' : ''}"><span class="sn">承認</span><span class="sw">${esc(C.approverText(state, r)) || miss('承認する人')}</span><span class="sm">担当：${esc(C.roleLabel(r.owner)) || miss('担当')}</span><span class="st">守る人：${esc(targetsText(r))}</span>
+        <button type="button" class="btn sm" data-act="metaOpen">${ui.metaOpen ? '閉じる' : '直す'}</button></div>`
+      + (ui.metaOpen ? `<div class="step-edit"><div class="form-grid">
+        <label class="fld"><span class="fl">文書番号</span><input type="text" data-rno="${esc(r.id)}" value="${esc(r.no)}" maxlength="20"></label>
+        <label class="fld"><span class="fl">承認する人</span><select data-rf="approver">${opts(apprOpts, r.approver)}</select></label>
+        <label class="fld"><span class="fl">担当の管理者（相談先）</span><select data-rf="owner">${opts([['', '（選ぶ）']].concat(C.internalRoles().map(x => [x.id, x.label])), r.owner)}</select></label>
+        <fieldset class="fld w3 targets"><legend class="fl">守る人（手順の相手を変えると自動で見直します）</legend>${C.internalRoles().map(x => `<label class="ck"><input type="checkbox" data-rt="${esc(x.id)}"${(r.targets || []).includes(x.id) ? ' checked' : ''}>${esc(x.label)}<small>${esc(state.people.filter(p => p.role === x.id && p.active !== false).length)}人</small></label>`).join('')}</fieldset>
+      </div></div>` : '');
+    const ties = d ? d.splits.filter(s => s.tie).length : 0;
+    const ta = (k, label, help, req) => `<label class="fld big ${esc(k)}"><span class="fl">${esc(label)}${req ? '<b class="req">必須</b>' : ''}<small class="help">${esc(help)}</small></span><textarea data-rf="${esc(k)}" rows="3">${esc(r[k])}</textarea></label>`;
+    const showExc = ui.excOpen || C.norm(r.exception);
+    return head('④', '1枚ルール', lead, 'STEP3〜') + listHTML
+      + `<div class="card rule-ed">${ui.ruleErr ? `<p class="err" role="alert">${esc(ui.ruleErr)}</p>` : ''}<h3 class="ct">${esc(r.no)}　${esc(sceneName(r.scene))} <small>${esc(ruleStatusText(r))}${r.ver === 0 ? (d && d.empty ? '・聞き取りがまだないので手順は空（手順を足して書く）' : '・手順は今の聞き取りの多数派から作ったたたき台') : ''}</small></h3>
+        ${d && (d.splits.length || d.branches.length) ? `<details class="fold-in"><summary>聞き取りで分かれていた所 ${esc(d.splits.length + d.branches.length)}（同数 ${esc(ties)}）</summary><ul>${d.branches.map(b => `<li>${esc(C.roleLabel(b.actor))}から先：${b.tos.map(t => `${esc(C.roleLabel(t.to))}（${esc(t.who.join('・'))}）`).join('／')}。${b.parallel.length ? `両方を答えた人：${esc(b.parallel.join('・'))}（並行の連絡）` : '両方を答えた人はいない（人によって違うだけかもしれない）'}</li>`).join('')}${d.splits.map(s => `<li>${esc(C.roleLabel(s.actor))}→${esc(C.roleLabel(s.to))}の「${esc(s.label)}」：${s.alts.map(a => `${esc(C.fieldText(s.k, a.v))}（${esc(a.who.join('・'))}）`).join('／')}${s.tie ? ' <b class="red">同数</b>' : ''}</li>`).join('')}</ul>
+          ${d.entries.length ? `<p>入口：${d.entries.map(e => `${esc(C.roleLabel(e.from))}から ${esc(e.to.map(C.roleLabel).join('・'))}`).join('／')}（外部の人は手順に入れない）</p>` : ''}</details>` : ''}
+        <h4 class="sub">手順</h4>
+        <div class="steps-box">${stepHTML}<div class="btns"><button type="button" class="btn sm" data-act="stepAdd">手順を1つ足す</button></div></div>
+        <datalist id="whenList">${opts(C.whenList(state), '')}</datalist><datalist id="formList2">${opts(C.FORMS, '')}</datalist>
+        <div class="steps-box">${metaHTML}</div>
+        <div class="why3">
+          ${ta('premise', '前提　なぜこの場面をそろえるのか', '最初に説明すること', true)}
+          ${ta('reason', '理由', 'このやり方にする理由', true)}
+          ${ta('future', '守る人にとっての将来（守ると、あなたにとってどうなるか）', '読む人の立場で', true)}
+          ${showExc ? ta('exception', '迷ったとき', '書いていない場面・相手がいないとき', false) : ''}
+          ${r.status === 'revising' ? ta('changeNote', '版を上げる理由（何を直したか）', '月1回の見直しで決めたこと', true) : ''}
+        </div>
+        ${showExc ? '' : '<div class="btns"><button type="button" class="btn sm" data-act="excOpen">＋ 迷ったとき（任意）を書く</button></div>'}
+        <div id="ruleSide">${ruleSide(r)}</div>
+        <div class="btns sticky-btns">
+          <button type="button" class="btn primary" id="issueBtn" data-act="ruleIssue"${C.validateRule(r, state).ok ? '' : ' disabled'}>${r.status === 'revising' ? `版${esc(r.ver + 1)}として発行する` : '発行する'}</button>
+          ${hasSample ? '<button type="button" class="btn" data-act="ruleSample">見本の文を入れる（デモ用）</button>' : ''}
+          <button type="button" class="btn" data-act="rulePrint">印刷する（A4）</button>
+          ${r.ver === 0 ? '<button type="button" class="btn danger" data-act="ruleDelete">この下書きを消す</button>' : ''}
+        </div>
+      </div>
+      <details class="card fold"><summary><b>印刷の見た目（A4縦）</b><span>発行前の確かめ</span></summary><div class="paper" id="rulePreview">${ruleDoc(r)}</div></details>`;
+  }
+
+  /* ---- ⑤ 定着チェック ---- */
+  function pCheck() {
+    const iss = issuedRules();
+    if (ui.ck.rule && !iss.some(r => r.id === ui.ck.rule)) ui.ck.rule = '';
+    if (!ui.ck.rule && iss.length) ui.ck.rule = iss[iss.length - 1].id;
+    const people = state.people.filter(p => p.active !== false);
+    const ck = ui.ck;
+    const formHTML = `<div class="card form-card${ui.ckHint ? ' hint-on' : ''}" id="checkForm"><h3 class="ct">現場の記入 <small>スマホ・タブレットで1件ずつ（各自のスマホはGoogleフォームで集めて取り込む）</small></h3>
+      ${ui.ckHint ? '<p class="hint">運転手Bとして入れてみます。理由を選んで［記録する］を押してください。</p>' : ''}
+      ${iss.length ? `<div class="form-grid">
+        <label class="fld"><span class="fl">記入する人</span><select data-ck="who">${opts([['', '（選ぶ）']].concat(people.map(p => [p.code, `${p.code}（${C.roleLabel(p.role)}）`])), ck.who)}</select></label>
+        <label class="fld w2"><span class="fl">ルール</span><select data-ck="rule">${opts(iss.map(r => [r.id, `${r.no} ${sceneName(r.scene)}（版${r.ver}）`]), ck.rule)}</select></label>
+      </div>
+      <div class="st-btns" role="group" aria-label="結果">${Object.keys(C.STATUS).map(k => `<button type="button" class="st-btn ${esc(k)}${ck.status === k ? ' on' : ''}" data-act="ckStatus" data-v="${esc(k)}" aria-pressed="${esc(ck.status === k)}">${esc(C.STATUS[k])}</button>`).join('')}</div>
+      ${ck.status === 'failed' ? `<fieldset class="reasons"><legend>守れなかった理由（1つ選ぶ）</legend>${C.REASONS.map(rr => `<label class="rd"><input type="radio" name="ckReason" data-chg="ckReason" value="${esc(rr.id)}"${ck.reason === rr.id ? ' checked' : ''}>${esc(rr.label)}</label>`).join('')}
+        <label class="fld"><span class="fl">理由を書く（任意・「その他」は必須）</span><input type="text" data-ck="note" value="${esc(ck.note)}" placeholder="例：帰りが遅く、渡す相手がいなかった"></label></fieldset>` : ''}
+      ${ui.ckErr.length ? `<p class="err" role="alert">${esc(ui.ckErr.join('／'))}</p>` : ''}
+      <div class="btns"><button type="button" class="btn primary" data-act="ckAdd">記録する</button></div>` : '<p>発行したルールがまだありません。④ で発行してから記入します。</p>'}</div>`;
+    const sumRows = iss.map(r => {
+      const a = adopt(r.id);
+      return `<tr class="${a.review ? 'rev' : ''}"><th scope="row" data-l="ルール">${esc(r.no)} ${esc(sceneName(r.scene))}${r.src === 'sample' ? tag('見本', 'gray') : ''}${r.countFrom ? `<small>${esc(C.md(r.countFrom))}から数え直し（説明のやり直し）</small>` : ''}</th><td data-l="版">${esc(r.ver)}</td>
+        <td data-l="読んだ">${esc(a.read.length)}／${esc(a.targets.length)}人</td><td data-l="声をかける人（未読）">${esc(a.unread.join('・')) || '—'}</td>
+        <td data-l="やってみた">${esc(a.triedN)}回</td><td data-l="守れなかった" class="${a.failedN ? 'red-t' : ''}">${esc(a.failedN)}回</td><td data-l="守れなかった割合">${esc(pct(a.failRate))}</td>
+        <td data-l="状態">${stateTag(a)}${a.review ? `<small>${esc(a.why.join('・'))}</small>` : ''}</td></tr>`;
+    }).join('');
+    const all = C.allReasons(state);
+    const maxN = all.reduce((x, y) => Math.max(x, y.n), 0) || 1;
+    const sorted = state.checks.map((c, k) => ({c, k})).sort((a, b) => (b.c.date > a.c.date ? 1 : b.c.date < a.c.date ? -1 : 0) || (b.k - a.k)).map(x => x.c);
+    const recent = ui.ckAll ? sorted : sorted.slice(0, 10);
+    return head('⑤', '定着チェック', '現場の人が「読んだ／やってみた／守れなかった（理由）」を付けます。数えるのは今の版だけです。', '4か月目〜')
+      + formHTML
+      + `<div class="card"><h3 class="ct">ルールごとの集計</h3>
+        <table class="grid sum stack"><thead><tr><th>ルール</th><th>版</th><th>読んだ</th><th>声をかける人（未読）</th><th>やってみた</th><th>守れなかった</th><th>守れなかった割合</th><th>状態</th></tr></thead><tbody>${sumRows || '<tr><td colspan="8">発行したルールがありません</td></tr>'}</tbody></table>
+        <p class="muted">守れなかった割合＝守れなかった÷（やってみた＋守れなかった）。やってみた・守れなかった を付けた人は「読んだ」にも数えます。</p>
+        <p class="muted">${esc(C.TH_TEXT)}</p></div>`
+      + `<div class="card"><h3 class="ct">守れなかった理由の多い順 <small>全部のルール（今の版）</small></h3>
+        ${all.length ? `<table class="grid reasons-t stack"><thead><tr><th>理由</th><th>件数</th><th>見直しの向き</th><th>書いた理由</th></tr></thead><tbody>${all.map(x => { const rr = C.reason(x.id); return `<tr><th scope="row" data-l="理由">${esc(x.label)}</th><td data-l="件数" class="barcell"><span class="bar" style="width:${esc(Math.round(x.n / maxN * 100))}%"></span><b>${esc(x.n)}</b></td><td data-l="見直しの向き">${esc(rr.fix ? C.decisionLabel(rr.fix) : '読んで決める')}：${esc(rr.hint)}</td><td data-l="書いた理由" class="note">${esc(x.notes.join('／'))}</td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">まだ「守れなかった」の記入はありません。</p>'}</div>`
+      + `<div class="card"><h3 class="ct">記入の一覧 <small>新しい順・全${esc(state.checks.length)}件</small></h3>
+        <table class="grid list stack"><thead><tr><th>記入日</th><th>ルール</th><th>記入した人</th><th>結果</th><th>理由</th><th>書いた理由</th><th>入れ方</th><th></th></tr></thead><tbody>
+        ${recent.map(c => { const r = C.rule(state, c.rule); const rr = C.reason(c.reason); return `<tr><td data-l="記入日">${esc(C.md(c.date))}</td><td data-l="ルール">${esc(r ? r.no : '')} 版${esc(c.ver)}</td><td data-l="記入した人">${esc(c.who)}</td>
+          <td data-l="結果" class="${c.status === 'failed' ? 'red-t' : ''}">${esc(C.STATUS[c.status])}</td><td data-l="理由">${esc(rr ? rr.label : '')}</td><td data-l="書いた理由" class="note">${esc(c.note)}</td>
+          <td data-l="入れ方">${c.src === 'sample' ? tag('見本', 'gray') : c.src === 'import' ? tag('取り込み', 'blue') : tag('画面', 'blue')}</td>
+          <td class="c-btn">${c.src === 'sample' ? '' : `<button type="button" class="btn sm" data-act="ckDel" data-id="${esc(c.id)}">取り消す</button>`}</td></tr>`; }).join('') || '<tr><td colspan="8">まだありません</td></tr>'}
+        </tbody></table>
+        ${sorted.length > 10 ? `<div class="btns"><button type="button" class="btn sm" data-act="ckAll">${ui.ckAll ? '新しい10件だけにする' : `全部見る（${esc(sorted.length)}件）`}</button></div>` : ''}</div>`;
+  }
+
+  /* ---- ⑥ 月1回の見直し ---- */
+  function pReview() {
+    const iss = issuedRules();
+    const rv = ui.rv;
+    const rows = iss.map(r => {
+      const a = adopt(r.id);
+      const it = rv.items[r.id] || (rv.items[r.id] = {decision: a.suggest ? a.suggest.decision : 'keep', memo: ''});
+      const top = C.topReasons(a.reasons);
+      return `<tr class="${a.review ? 'rev' : ''}"><th scope="row" data-l="ルール">${esc(r.no)} ${esc(sceneName(r.scene))}<small>版${esc(r.ver)}・${esc(r.issuedAt)}発行</small>${stateTag(a)}</th>
+        <td data-l="読んだ">${esc(a.read.length)}／${esc(a.targets.length)}人</td>
+        <td data-l="やってみた／守れなかった">${esc(a.triedN)}回／<b class="${a.failedN ? 'red' : ''}">${esc(a.failedN)}回</b></td>
+        <td data-l="多い理由" class="note">${top.length ? `${top.map(x => `${esc(x.label)} ${esc(x.n)}件`).join('<br>')}${top.length > 1 ? '<small><b class="red">同数</b></small>' : ''}` : '—'}</td>
+        <td data-l="おすすめ">${a.suggest ? `<b>${esc(C.decisionLabel(a.suggest.decision))}</b><small>${esc(a.suggest.why)}</small>` : '—'}</td>
+        <td data-l="決めたこと"><select data-rvd="${esc(r.id)}" aria-label="${esc(r.no)}で決めたこと">${opts(C.DECISIONS.map(x => [x.id, x.label]), it.decision)}</select>
+          ${it.decision === 'explain' ? `<label class="mini">説明した日<input type="date" data-rve="${esc(r.id)}" value="${esc(it.explainDate || rv.date)}"></label><label class="mini">相手<input type="text" data-rvt="${esc(r.id)}" value="${esc(it.explainTo || '')}" placeholder="例：運転手全員・配車管理"></label><small>その日から数え直します</small>` : ''}</td>
+        <td data-l="メモ"><input type="text" data-rvm="${esc(r.id)}" value="${esc(it.memo)}" placeholder="何を直す・誰に説明する"></td></tr>`;
+    }).join('');
+    const hist = state.reviews.slice().reverse().map(v => { const r = C.rule(state, v.rule); return `<tr><td data-l="見直した日">${esc(v.date)}</td><td data-l="ルール">${esc(r ? r.no : '')} 版${esc(v.ver)}</td><td data-l="決めたこと"><b>${esc(C.decisionLabel(v.decision))}</b></td><td data-l="メモ" class="note">${esc(v.memo)}</td>
+      <td data-l="そのときの数">読んだ${esc(v.snap.read)}／${esc(v.snap.targets)}・やってみた${esc(v.snap.tried)}・守れなかった${esc(v.snap.failed)}</td><td data-l="出席">${esc(v.attendees)}</td></tr>`; }).join('');
+    const revising = state.rules.filter(r => r.status === 'revising');
+    const dup = ui.rvDup;
+    return head('⑥', '月1回の見直し', '月1回、守れなかった理由を見て「直す／説明をやり直す／そのまま」を決めて残します。', '4か月目〜')
+      + `<div class="card review-sheet"><div class="rv-head"><h3 class="ct">見直し会のシート</h3>
+          <label class="fld"><span class="fl">見直した日</span><input type="date" data-rv="date" value="${esc(rv.date)}"></label>
+          <label class="fld"><span class="fl">出席（役割の記号）</span><input type="text" data-rv="attendees" value="${esc(rv.attendees)}"></label>
+          <table class="inkan sm" aria-label="印の欄"><tr><th>記録</th><th>確認</th></tr><tr><td></td><td></td></tr></table></div>
+        <table class="grid rv stack"><thead><tr><th>ルール</th><th>読んだ</th><th>やってみた／守れなかった</th><th>多い理由</th><th>おすすめ（理由から）</th><th>決めたこと</th><th>メモ</th></tr></thead><tbody>${rows || '<tr><td colspan="7">発行したルールがありません</td></tr>'}</tbody></table>
+        ${dup ? `<div class="confirm" id="rvDup" role="alertdialog"><p><b>${esc(String(dup.date).slice(0, 7))}</b> にもう見直しの記録があります：${esc(dup.nos.join('・'))}。重ねて記録しますか？</p>
+          <div class="btns"><button type="button" class="btn primary" data-act="rvSaveForce">重ねて記録する</button><button type="button" class="btn" data-act="rvDupCancel">やめる</button></div></div>`
+          : `<div class="btns"><button type="button" class="btn primary" data-act="rvSave"${iss.length ? '' : ' disabled'}>この内容で記録する</button><button type="button" class="btn" data-act="pagePrint">印刷する（A4横）</button></div>`}
+        ${revising.length ? `<p class="hint">直している途中：${revising.map(r => `<button type="button" class="btn sm" data-act="openRule" data-id="${esc(r.id)}">${esc(r.no)} を ④ で直す</button>`).join(' ')}</p>` : ''}</div>`
+      + `<div class="card"><h3 class="ct">見直しの記録 <small>${esc(state.reviews.length)}件</small></h3><table class="grid list stack" id="rvHist"><thead><tr><th>見直した日</th><th>ルール</th><th>決めたこと</th><th>メモ</th><th>そのときの数</th><th>出席</th></tr></thead><tbody>${hist || '<tr><td colspan="6">まだありません</td></tr>'}</tbody></table></div>`;
+  }
+
+  /* ---- 移す・取り込む ---- */
+  const CSVS = [
+    ['rules', 'ルール一覧', 'ルール一覧', '文書番号・版・状態・場面・発行日・守る人・承認する人・担当・前提・理由・守る人にとっての将来・迷ったとき・改訂の記録', C.exportRules],
+    ['steps', 'ルールの手順', 'ルールの手順', '文書番号・版・順・誰が・いつ・何を・何で・誰に・使う帳票', C.exportSteps],
+    ['checks', '定着チェック', '定着チェック', '記入日・文書番号・版・場面・記入した人・結果・理由・書いた理由・見本', C.exportChecks],
+    ['hearing', '聞き取りメモ', '聞き取り', '聞いた日・聞いた相手・拠点・場面・誰が・いつ・何で・誰に・承認・帳票・困っていること', C.exportHearing],
+    ['diffs', '食い違い一覧', '食い違い', '場面・誰が・項目・やり方の数・値と言った人（途切れは次に聞く人）', C.exportDiffs],
+    ['priority', '優先順位', '優先順位', '順位・場面・頻度・影響・急ぎ・点・食い違い・足元の3つ・重なる施策', C.exportPriority],
+    ['reviews', '見直しの記録', '見直し', '見直した日・文書番号・版・決めたこと・メモ・出席・そのときの数', C.exportReviews],
+  ];
+  const csvText = k => { const c = CSVS.find(x => x[0] === k); return C.toCSV(c[4](state)); };
+  const formChoices = () => [
+    '【文書番号】プルダウン', ...issuedRules().map(r => `${r.no} ${sceneName(r.scene)}`), '',
+    '【記入した人】プルダウン', ...state.people.filter(p => p.active !== false).map(p => p.code), '',
+    '【結果】ラジオボタン', ...Object.values(C.STATUS), '',
+    '【理由】プルダウン（守れなかったときだけ）', ...C.REASONS.map(r => r.label), '',
+    '【書いた理由】記述式（任意）',
+  ].join('\n');
+  function pMove() {
+    const res = ui.importRes, bk = ui.backup;
+    return head('移す', '移す・取り込む', 'Googleスプレッドシート・Excelに移せます（追加の費用なし）。この画面から外への通信はしません。', '')
+      + `<div class="card"><h3 class="ct">ボード全体のバックアップ <small>聞き取り・優先順位・ルール・定着チェック・見直し・設定を1つのファイル（JSON）に</small></h3>
+        <div class="btns"><button type="button" class="btn primary" data-act="backupOut">バックアップを書き出す</button>
+          <label class="file-in"><input type="file" id="bkFile" accept=".json,application/json" data-chg="backupIn"><span class="btn">バックアップを読み込む（置きかえ）</span></label></div>
+        ${bk && bk.ok ? `<div class="confirm" id="bkConfirm" role="alertdialog"><p>このファイル（${esc(bk.info.at || '書き出した日時なし')}）で、今のボードを<b>置きかえます</b>。聞き取り${esc(bk.info.hearings)}件・ルール${esc(bk.info.rules)}・定着チェック${esc(bk.info.checks)}件・見直し${esc(bk.info.reviews)}件・人${esc(bk.info.people)}・場面${esc(bk.info.scenes)}。今の記録は消えます（先に書き出しておくと戻せます）。</p>
+          <div class="btns"><button type="button" class="btn primary" data-act="backupDo">置きかえる</button><button type="button" class="btn" data-act="backupCancel">やめる</button></div></div>` : ''}
+        ${bk && !bk.ok ? `<div class="err-box" role="alert"><b>読み込めませんでした（ボードはそのまま）</b><ul>${bk.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''}
+        <p class="muted">使い方の例：事務所のPCを正本にして、月1回の見直しの前に書き出し、共有フォルダに置く。</p></div>`
+      + `<div class="card"><h3 class="ct">スプレッドシートに移す <small>1つのスプレッドシートに、タブ（シート）を7つ作って、CSVを1つずつ入れる</small></h3>
+        <table class="grid csvs stack"><thead><tr><th>タブ（シート）の名前</th><th>置くもの</th><th>列</th><th></th></tr></thead><tbody>
+        ${CSVS.map(c => `<tr><th scope="row" data-l="タブ">${esc(c[2])}</th><td data-l="置くもの">${esc(c[1])}</td><td data-l="列" class="note">${esc(c[3])}</td><td class="c-btn"><button type="button" class="btn sm" data-act="csv" data-k="${esc(c[0])}">CSVを書き出す</button></td></tr>`).join('')}</tbody></table>
+        <p class="muted">Googleスプレッドシート：ファイル → インポート → アップロード →「新しいシートを挿入」。Excel：CSVをそのまま開く（BOMつきUTF-8で文字化けしない）。</p></div>`
+      + `<div class="card"><h3 class="ct">各自のスマホの記入を集める（Googleフォーム・無料）</h3>
+        <div class="flow mini" aria-label="記入が集まる流れ"><span class="flow-box">各自のスマホ</span><span class="flow-arw" aria-hidden="true"></span><span class="flow-box">Googleフォーム</span><span class="flow-arw" aria-hidden="true"></span><span class="flow-box">回答のスプレッドシート</span><span class="flow-arw" aria-hidden="true"></span><span class="flow-box">CSVでダウンロード</span><span class="flow-arw" aria-hidden="true"></span><span class="flow-box on">このボードに取り込む → ⑤の集計</span></div>
+        <div class="cols2 tight"><div><b>作り方（3つ）</b><ol class="plain">
+          <li>Googleフォームを作り、設問を下の5つの名前で作る（名前＝取り込みの列名）</li>
+          <li>文書番号・記入した人・理由はプルダウン、結果はラジオボタンにして、右の選択肢を貼る</li>
+          <li>回答をスプレッドシートにリンク → ファイル → ダウンロード → CSV → 下で取り込む</li></ol>
+          <table class="grid qs"><thead><tr><th>設問の名前</th><th>形</th></tr></thead><tbody>${C.FORM_QUESTIONS.map((q, k) => `<tr><th scope="row">${esc(q)}</th><td>${esc(['プルダウン', 'プルダウン', 'ラジオボタン', 'プルダウン（守れなかったときだけ）', '記述式（任意）'][k])}</td></tr>`).join('')}</tbody></table>
+          <p class="muted">日時はフォームの「タイムスタンプ」をそのまま読みます。</p></div>
+          <div><b>フォームに貼る選択肢</b><textarea id="formChoices" class="choices" readonly rows="14">${esc(formChoices())}</textarea>
+          <div class="btns"><button type="button" class="btn sm" data-act="selectChoices">全部選ぶ（コピー用）</button></div></div></div>
+        <h4 class="sub">回答のCSVを取り込む</h4>
+        <label class="file-in"><input type="file" id="ckFile" accept=".csv,text/csv" data-chg="ckImport"><span class="btn">CSVを選んで取り込む</span></label>
+        ${res ? `<div class="imp-res"><p><b>${esc(res.added)}件</b>を取り込みました。重なり ${esc(res.dup)}件。読めなかった行 ${esc(res.skipped.length)}件。</p>${res.skipped.length ? `<ul class="err-list">${res.skipped.map(s => `<li>${s.line ? `${esc(s.line)}行目：` : ''}${esc(s.reason)}</li>`).join('')}</ul>` : ''}</div>` : ''}</div>`;
+  }
+
+  /* ---- 設定 ---- */
+  function pSet() {
+    const del = ui.del;
+    let delHTML = '';
+    if (del) {
+      const used = del.usageText ? `「${esc(del.name)}」は ${esc(del.usageText)} で使われています。` : `「${esc(del.name)}」を消します。`;
+      const toSel = del.choices ? `<label class="inline">付け替え先 <select data-set="delTo">${opts(del.choices, del.to)}</select></label>` : '';
+      delHTML = `<div class="confirm" id="delConfirm" role="alertdialog"><p>${used}${del.kind === 'scene' && del.usageText ? 'いっしょに消えます。' : ''}</p>${toSel}
+        <div class="btns"><button type="button" class="btn danger" data-act="delDo">${del.choices ? '付け替えて消す' : '消す'}</button><button type="button" class="btn" data-act="delCancel">やめる</button></div></div>`;
+    }
+    const auth = state.authority || [];
+    const authErr = C.validateAuthority(state);
+    return head('設定', '設定', '役割・拠点・場面の名前は、実際の呼び方に置きかえられます（実名は入れない）。', '')
+      + (ui.setErr ? `<p class="err" role="alert">${esc(ui.setErr)}</p>` : '') + delHTML
+      + `<div class="cols2"><div class="card"><h3 class="ct">役割</h3><table class="grid names"><thead><tr><th>名前</th><th>拠点</th><th>使われている数</th><th></th></tr></thead><tbody>
+          ${C.ROLES.map(r => `<tr><td><input type="text" data-set="roleLabel" data-id="${esc(r.id)}" value="${esc(r.label)}" aria-label="役割の名前"></td>
+            <td><select data-set="roleSite" data-id="${esc(r.id)}" aria-label="拠点">${opts(state.sites.concat([C.EXT_SITE]), r.site)}</select></td>
+            <td>${esc(C.usageTotal(C.roleUsage(state, r.id)))}</td><td class="c-btn"><button type="button" class="btn sm" data-act="delAsk" data-kind="role" data-id="${esc(r.id)}">消す</button></td></tr>`).join('')}
+          </tbody></table>
+          <div class="addrow"><input type="text" id="newRoleLabel" placeholder="例：倉庫（車庫）" aria-label="新しい役割"><select id="newRoleSite" aria-label="拠点">${opts(state.sites.concat([C.EXT_SITE]), state.sites[0])}</select><button type="button" class="btn sm" data-act="roleAdd">足す</button></div></div>
+        <div><div class="card"><h3 class="ct">拠点</h3><table class="grid names"><thead><tr><th>名前</th><th>役割の数</th><th></th></tr></thead><tbody>
+          ${state.sites.map(s => `<tr><td><input type="text" data-set="siteName" data-name="${esc(s)}" value="${esc(s)}" aria-label="拠点の名前"></td><td>${esc(C.siteUsage(state, s).roles)}</td><td class="c-btn"><button type="button" class="btn sm" data-act="delAsk" data-kind="site" data-id="${esc(s)}">消す</button></td></tr>`).join('')}
+          </tbody></table>
+          <div class="addrow"><input type="text" id="newSite" placeholder="例：静岡営業所" aria-label="新しい拠点"><button type="button" class="btn sm" data-act="siteAdd">足す</button></div></div>
+        <div class="card"><h3 class="ct">決裁権限表（仮） <small>稟議の場面の「承認する人」に使う</small></h3><table class="grid names"><thead><tr><th>金額</th><th>上限（円・未満）</th><th>承認する人</th><th></th></tr></thead><tbody>
+          ${C.authorityRows(state).map((x, i) => `<tr><th scope="row">${esc(x.label)}</th><td>${i === auth.length - 1 ? '上限なし' : `<input type="number" min="1" step="1000" data-set="authUpto" data-i="${esc(i)}" value="${esc(x.upto)}" aria-label="上限の金額">`}</td>
+            <td><select data-set="authRole" data-i="${esc(i)}" aria-label="承認する人">${opts(C.internalRoles().map(r => [r.id, r.label]), x.role)}</select></td>
+            <td class="c-btn">${auth.length > 1 ? `<button type="button" class="btn sm" data-act="authDel" data-i="${esc(i)}">消す</button>` : ''}</td></tr>`).join('')}
+          </tbody></table>${authErr.length ? `<p class="err">${esc(authErr.join('／'))}</p>` : ''}
+          <div class="btns"><button type="button" class="btn sm" data-act="authAdd">金額の線を1つ足す</button></div></div></div></div>`
+      + `<div class="cols2"><div class="card"><h3 class="ct">場面</h3><table class="grid names"><thead><tr><th>名前</th><th>区分</th><th>聞き取り</th><th></th></tr></thead><tbody>
+          ${state.scenes.map(s => `<tr><td><input type="text" data-set="sceneName" data-id="${esc(s.id)}" value="${esc(s.name)}" aria-label="場面の名前"></td><td><select data-set="sceneCat" data-id="${esc(s.id)}" aria-label="区分">${opts(C.CATS, s.cat)}</select></td><td>${esc(C.sceneRecs(state, s.id).length)}件</td>
+            <td class="c-btn"><button type="button" class="btn sm" data-act="delAsk" data-kind="scene" data-id="${esc(s.id)}">消す</button></td></tr>`).join('')}
+          </tbody></table>
+          <div class="addrow"><input type="text" id="newScene" placeholder="例：車両の鍵の受け渡し" aria-label="新しい場面"><select id="newCat" aria-label="区分">${opts(C.CATS, '連絡')}</select><button type="button" class="btn sm" data-act="sceneAdd">足す</button></div></div>
+        <div class="card"><h3 class="ct">人の一覧 <small>役割の記号で持つ</small></h3><table class="grid names"><thead><tr><th>記号</th><th>役割</th><th></th></tr></thead><tbody>
+          ${state.people.map(p => `<tr class="${p.active === false ? 'quiet' : ''}"><th scope="row">${esc(p.code)}</th><td>${esc(C.roleLabel(p.role))}</td><td class="c-btn"><button type="button" class="btn sm" data-act="personToggle" data-code="${esc(p.code)}">${p.active === false ? '戻す' : '外す'}</button></td></tr>`).join('')}
+          </tbody></table>
+          <div class="addrow"><input type="text" id="newCode" placeholder="例：運転手E" aria-label="記号"><select id="newRole" aria-label="役割">${opts(C.internalRoles().map(x => [x.id, x.label]), 'driver')}</select><button type="button" class="btn sm" data-act="personAdd">足す</button></div></div></div>`
+      + `<div class="cols2"><div class="card"><h3 class="ct">聞き取りの選択肢 <small>「いつ」「何で」に足す</small></h3>
+          ${[['when', 'いつ', '例：点呼のとき・帰庫後'], ['means', '何で', '例：写真・業務用スマホ']].map(([k, label, ph]) => `<div class="opt-row"><b>${esc(label)}</b>：${(state[k + 'Extra'] || []).map(x => `<span class="opt">${esc(x)}<button type="button" class="opt-x" data-act="optDel" data-k="${esc(k)}" data-v="${esc(x)}" aria-label="${esc(x)}を外す">×</button></span>`).join('') || '<span class="muted">足した選択肢はありません</span>'}
+            <div class="addrow"><input type="text" id="newOpt-${esc(k)}" placeholder="${esc(ph)}" aria-label="${esc(label)}の選択肢" maxlength="30"><button type="button" class="btn sm" data-act="optAdd" data-k="${esc(k)}">足す</button></div></div>`).join('')}</div>
+        <div class="card"><h3 class="ct">表示</h3>
+          <label class="ck blk"><input type="checkbox" data-set="demoLabel"${state.demoLabel !== false ? ' checked' : ''}>見本を使っている間、画面の上・下と、見直し会などの印刷に「デモ用・架空」を出す（1枚ルールは見本のR-01にだけ「見本（架空）」と出ます）</label>
+          <label class="ck blk"><input type="checkbox" data-set="showAuthor"${state.showAuthor !== false ? ' checked' : ''}>見出しに「作成 橋本 海（Via）」と進め方の資料のリンクを出す</label>
+          <label class="ck blk"><input type="checkbox" data-set="showVoice"${state.showVoice !== false ? ' checked' : ''}>「はじめに」に作成者の経験を出す</label></div></div>`
+      + `<div class="card"><h3 class="ct">見本と最初に戻す</h3><div class="btns"><button type="button" class="btn" data-act="resetSample">見本の状態に戻す</button><button type="button" class="btn danger" data-act="resetEmpty">空から始める（人・役割・場面は残す）</button></div>
+        <p class="muted">記録はこの端末のブラウザの中だけに残ります。ほかの端末へは「移す・取り込む」のバックアップで渡します。</p></div>`;
+  }
+
+  /* ---- 印刷 ---- */
+  const reviewDoc = () => {
+    const iss = issuedRules();
+    const rows = iss.map(r => {
+      const a = adopt(r.id);
+      const it = ui.rv.items[r.id] || {decision: a.suggest ? a.suggest.decision : 'keep', memo: ''};
+      return `<tr><td>${esc(r.no)} ${esc(sceneName(r.scene))}</td><td>${esc(r.ver)}</td><td>${esc(a.read.length)}／${esc(a.targets.length)}人</td><td>${esc(a.triedN)}回／${esc(a.failedN)}回</td><td>${esc(C.topText(a.reasons) || '—')}</td><td>${esc(C.ADOPT_LABEL[a.state])}</td>
+        <td><b>${esc(C.decisionLabel(it.decision))}</b>${it.decision === 'explain' ? `<br>説明：${esc(it.explainDate || ui.rv.date)}・${esc(it.explainTo || '守る人全員')}` : ''}</td><td>${esc(it.memo)}</td></tr>`;
+    }).join('');
+    const hist = state.reviews.slice().reverse().map(v => { const r = C.rule(state, v.rule); return `<tr><td>${esc(v.date)}</td><td>${esc(r ? r.no : '')} 版${esc(v.ver)}</td><td>${esc(C.decisionLabel(v.decision))}${v.explain ? `（${esc(v.explain.date)}・${esc(v.explain.to)}）` : ''}</td><td>${esc(v.memo)}</td><td>読んだ${esc(v.snap.read)}／${esc(v.snap.targets)}・やってみた${esc(v.snap.tried)}・守れなかった${esc(v.snap.failed)}</td></tr>`; }).join('');
+    return `<article class="doc wide"><header class="doc-head"><div class="doc-ttl"><div class="doc-kind">月1回の見直し会</div><h3>見直し会のシート</h3></div>
+      <table class="inkan" aria-label="印の欄"><tr><th>記録</th><th>確認</th></tr><tr><td></td><td></td></tr></table></header>
+      <table class="doc-meta"><tr><th>見直した日</th><td>${esc(ui.rv.date)}</td><th>出席</th><td>${esc(ui.rv.attendees)}</td></tr></table>
+      <table class="doc-steps rvdoc"><thead><tr><th>ルール</th><th>版</th><th>読んだ</th><th>やってみた／守れなかった</th><th>いちばん多い理由</th><th>状態</th><th>決めたこと</th><th>メモ</th></tr></thead><tbody>${rows || '<tr><td colspan="8">発行したルールがありません</td></tr>'}</tbody></table>
+      ${hist ? `<h4 class="pr-sub">これまでの見直しの記録</h4><table class="doc-steps rvdoc"><thead><tr><th>見直した日</th><th>ルール</th><th>決めたこと</th><th>メモ</th><th>そのときの数</th></tr></thead><tbody>${hist}</tbody></table>` : ''}
+      <footer class="doc-fn"><span>${demoOn() ? 'デモ用・架空' : ''}</span><span>${esc(TODAY)} 印刷</span></footer></article>`;
+  };
+  // ブラウザの印刷（Ctrl+P）でも、今開いている画面を出す：④＝1枚ルール（A4縦）、⑥＝見直し会のシート、ほか＝今の画面の写し（A4横）
+  function preparePrint(kind) {
+    const pr = $('printRoot');
+    pr.innerHTML = ''; pr.className = '';
+    const k = kind || (ui.tab === 'rule' && curRule() ? 'rule' : ui.tab === 'review' ? 'review' : 'panel');
+    if (k === 'rule') { const r = curRule(); if (r) pr.innerHTML = ruleDoc(r); return pr.innerHTML.length; }
+    pr.className = 'land';
+    if (k === 'review') { pr.innerHTML = reviewDoc(); return pr.innerHTML.length; }
+    const t = TABS.find(x => x.id === ui.tab) || TABS[0];
+    const top = document.createElement('div');
+    top.className = 'pr-head';
+    top.textContent = `ルールの食い違い 見える化ボード　${t.no ? t.no + ' ' : ''}${t.label}　${TODAY}${demoOn() ? '　デモ用・架空' : ''}`;
+    const clone = $('panel-' + ui.tab).cloneNode(true);
+    clone.removeAttribute('id'); clone.hidden = false;
+    clone.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+    clone.querySelectorAll('.sc-btn').forEach(b => b.replaceWith(document.createTextNode(b.textContent)));
+    clone.querySelectorAll('button, .btns, .toolbar, .file-in, .hint, .confirm').forEach(e => e.remove());
+    clone.querySelectorAll('select').forEach(x => x.replaceWith(document.createTextNode(x.selectedOptions[0] ? x.selectedOptions[0].text : '')));
+    clone.querySelectorAll('input, textarea').forEach(x => x.replaceWith(document.createTextNode(x.type === 'checkbox' || x.type === 'radio' ? (x.checked ? '■' : '□') : (x.value || ''))));
+    clone.querySelectorAll('details').forEach(x => x.setAttribute('open', ''));
+    pr.appendChild(top); pr.appendChild(clone);
+    return pr.innerHTML.length;
+  }
+
+  /* ---- 全体の描画 ---- */
+  const PANELS = {home: pHome, hear: pHear, gap: pGap, prio: pPrio, rule: pRule, check: pCheck, review: pReview, move: pMove, set: pSet};
+  function render() {
+    $('todayCell').textContent = TODAY;
+    Object.keys(PANELS).forEach(id => {
+      const el = $('panel-' + id);
+      const on = ui.tab === id;
+      el.hidden = !on;
+      el.innerHTML = on ? PANELS[id]() : '';
+    });
+    renderTabs();
+    $('saveWarn').hidden = storageOK;
+    $('demoRow').hidden = !demoOn();
+    $('demoNote').hidden = !demoOn();
+    $('authorRow').hidden = state.showAuthor === false;
+    $('docRow').hidden = state.showAuthor === false;
+    document.title = demoOn() ? 'ルールの食い違い 見える化ボード（デモ用・架空）' : 'ルールの食い違い 見える化ボード';
+  }
+
+  /* ---- 操作 ---- */
+  const curRule = () => C.rule(state, ui.rule);
+  function makeRule(sid) {
+    const ex = C.ruleOfScene(state, sid);
+    if (ex) { ui.rule = ex.id; setTab('rule'); return ex; }
+    const r = C.newRule(state, sid, TODAY);
+    ui.rule = r.id; ui.stepOpen = null; ui.metaOpen = false; ui.excOpen = false;
+    save();
+    setTab('rule');
+    toast(C.sceneRecs(state, sid).length ? `${r.no} のたたき台を作りました（今の聞き取りの多数派から）。分かれ道を決め、前提・理由・守る人にとっての将来 を書いて発行します。` : `${r.no} を作りました。聞き取りがまだないので手順は空です。手順を足して書きます。`);
+    return r;
+  }
+  const noteTargets = ch => { if (ch.added.length || ch.removed.length) toast(`守る人を見直しました：${ch.added.map(x => '＋' + C.roleLabel(x)).concat(ch.removed.map(x => '－' + C.roleLabel(x))).join('・')}`); };
+  const openHearForm = hf => { ui.hf = hf; ui.hfOpen = true; ui.editId = null; ui.hfErr = []; };
+  const ACT = {
+    tab: b => setTab(b.dataset.id),
+    tour1: () => { openHearForm(Object.assign({date: TODAY}, C.TOUR_HEARING)); ui.tourHint = true; setTab('hear'); const f = $('hearForm'); if (f) f.scrollIntoView({block: 'start'}); },
+    tour2: () => { const top = C.priority(state).find(r => r.top); if (top) ui.scene = top.sid; setTab('gap'); },
+    tour3: () => setTab('prio'),
+    tour4: () => { const top = C.priority(state).find(r => r.top); if (top) makeRule(top.sid); else setTab('rule'); },
+    tour5: () => {
+      const mine = issuedRules().filter(r => r.src === 'user');
+      const r = mine.length ? mine[mine.length - 1] : issuedRules()[0];
+      ui.ck = {who: '運転手B', rule: r ? r.id : '', status: 'failed', reason: '', note: ''};
+      ui.ckErr = []; ui.ckHint = true;
+      setTab('check');
+    },
+    tour6: () => setTab('review'),
+    hNew: () => { openHearForm(blankHF()); ui.tourHint = false; render(); },
+    hSave: () => {
+      const f = Object.assign({}, ui.hf);
+      f.form = C.clean(f.form); f.note = C.clean(f.note);
+      const err = C.validateHearing(state, f);
+      if (err.length) { ui.hfErr = err; render(); return; }
+      const before = C.sceneSummary(state, f.scene);
+      if (ui.editId) Object.assign(state.hearings.find(x => x.id === ui.editId), f);
+      else state.hearings.push(Object.assign({id: C.newId(state, 'h'), src: 'user'}, f));
+      const after = C.sceneSummary(state, f.scene);
+      ui.hf = null; ui.hfOpen = false; ui.editId = null; ui.hfErr = []; ui.tourHint = false;
+      save(); render();
+      toast(`保存しました。「${sceneName(f.scene)}」の食い違い ${before.diffs}か所 → ${after.diffs}か所、途切れ ${before.gaps.length} → ${after.gaps.length}。`);
+    },
+    hClose: () => { ui.hf = null; ui.hfOpen = false; ui.editId = null; ui.hfErr = []; ui.tourHint = false; render(); },
+    hEdit: b => {
+      const h = state.hearings.find(x => x.id === b.dataset.id);
+      if (!h) return;
+      const hf = {}; C.HEARING_KEYS.forEach(k => { hf[k] = h[k]; });
+      openHearForm(hf); ui.editId = h.id; ui.tourHint = false;
+      render();
+      const f = $('hearForm'); if (f) f.scrollIntoView({block: 'start'});
+    },
+    hDel: () => {
+      if (!ui.editId || !window.confirm('この聞き取りを消します。よろしいですか？')) return;
+      state.hearings = state.hearings.filter(h => h.id !== ui.editId);
+      ui.hf = null; ui.hfOpen = false; ui.editId = null;
+      save(); render(); toast('聞き取りを1件消しました。');
+    },
+    pickScene: b => { ui.scene = b.dataset.sid; ui.showSame = false; render(); },
+    toggleSame: () => { ui.showSame = !ui.showSame; render(); },
+    askGap: b => {
+      openHearForm(Object.assign(blankHF(), {who: b.dataset.who, scene: b.dataset.sid, actor: b.dataset.role}));
+      ui.tourHint = false; setTab('hear');
+      const f = $('hearForm'); if (f) f.scrollIntoView({block: 'start'});
+    },
+    prioOpen: b => { ui.prioOpen = ui.prioOpen === b.dataset.sid ? null : b.dataset.sid; state.tour.prio = true; save(); render(); },
+    mkRule: b => makeRule(b.dataset.sid),
+    mkRuleSel: () => { const s = $('newRuleScene'); if (s && s.value) makeRule(s.value); },
+    openRule: b => { ui.rule = b.dataset.id; ui.stepOpen = null; ui.metaOpen = false; ui.excOpen = false; ui.ruleErr = ''; setTab('rule'); },
+    stepOpen: b => { const i = +b.dataset.i; ui.stepOpen = ui.stepOpen === i ? null : i; render(); },
+    metaOpen: () => { ui.metaOpen = !ui.metaOpen; render(); },
+    excOpen: () => { ui.excOpen = true; render(); },
+    stepAdd: () => { const r = curRule(); r.steps.push({who: '', when: '', what: '', means: '', to: '', form: 'なし'}); ui.stepOpen = r.steps.length - 1; save(); render(); },
+    stepDel: b => { const r = curRule(); r.steps.splice(+b.dataset.i, 1); ui.stepOpen = null; noteTargets(C.syncTargets(state, r)); save(); render(); },
+    stepUp: b => { const r = curRule(), i = +b.dataset.i; if (i > 0) { const x = r.steps[i]; r.steps[i] = r.steps[i - 1]; r.steps[i - 1] = x; ui.stepOpen = i - 1; } save(); render(); },
+    ruleSample: () => {
+      const r = curRule(), x = C.SAMPLE_TEXT[r.scene];
+      if (!x) return;
+      ['premise', 'reason', 'future', 'exception'].forEach(k => { r[k] = x[k]; });
+      r.sampleText = true;
+      save(); render();
+      toast('見本の文を入れました（デモ用）。自分の言葉に直してから発行できます。');
+    },
+    ruleIssue: () => {
+      const r = curRule();
+      const res = C.issueRule(state, r.id, TODAY);
+      if (!res.ok) { render(); toast('まだ発行できません。赤い枠の所を埋めてください。'); return; }
+      ui.stepOpen = null; ui.metaOpen = false; ui.excOpen = false;
+      save(); render();
+      toast(`${r.no} 版${r.ver}を発行しました。印刷して掲示し、⑤ 定着チェックで集めます。`);
+    },
+    ruleRevise: () => { const r = curRule(); C.startRevise(r); save(); render(); toast(`${r.no} を直す状態にしました。直したら「版${r.ver + 1}として発行する」。`); },
+    ruleDelete: () => {
+      const r = curRule();
+      if (!r || r.ver > 0 || !window.confirm(`${esc(r.no)} の下書きを消します。よろしいですか？`)) return;
+      state.rules = state.rules.filter(x => x.id !== r.id);
+      ui.rule = null; save(); render();
+    },
+    rulePrint: () => { preparePrint('rule'); window.print(); },
+    pagePrint: () => { preparePrint(); window.print(); },
+    ckStatus: b => { ui.ck.status = b.dataset.v; if (ui.ck.status !== 'failed') ui.ck.reason = ''; ui.ckErr = []; render(); },
+    ckAdd: () => {
+      const res = C.addCheck(state, Object.assign({date: TODAY}, ui.ck));
+      if (!res.ok) { ui.ckErr = res.errors; render(); return; }
+      const r = C.rule(state, res.rec.rule);
+      ui.ck = {who: '', rule: ui.ck.rule, status: '', reason: '', note: ''}; ui.ckErr = []; ui.ckHint = false;
+      save(); render();
+      const a = adopt(r.id);
+      toast(`記録しました（${res.rec.who}・${r.no}・${C.STATUS[res.rec.status]}）。${r.no}：読んだ ${a.read.length}/${a.targets.length}人・守れなかった ${a.failedN}回・${C.ADOPT_LABEL[a.state]}`);
+    },
+    ckDel: b => { state.checks = state.checks.filter(c => c.id !== b.dataset.id || c.src === 'sample'); save(); render(); },
+    ckAll: () => { ui.ckAll = !ui.ckAll; render(); },
+    rvSave: () => saveReview(false),
+    rvSaveForce: () => saveReview(true),
+    rvDupCancel: () => { ui.rvDup = null; render(); },
+    backupOut: () => {
+      download(`ルールボード_バックアップ_${TODAY}.json`, C.backupJSON(state, `${TODAY} 書き出し`), 'application/json');
+      toast(`ルールボード_バックアップ_${TODAY}.json を書き出しました。`);
+    },
+    backupDo: () => {
+      const bk = ui.backup;
+      if (!bk || !bk.ok) return;
+      state = C.useState(bk.state);
+      Object.assign(ui, freshUI(), {tab: 'move'});
+      save(); render();
+      toast('バックアップで置きかえました。');
+    },
+    backupCancel: () => { ui.backup = null; render(); },
+    selectChoices: () => {
+      const t = $('formChoices'); if (!t) return;
+      t.focus(); t.select();
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch (e) { copied = false; }
+      toast(copied ? '選択肢をコピーしました。Googleフォームの選択肢に貼れます。' : '選択肢を選びました。コピーして貼ってください。');
+    },
+    csv: b => {
+      const c = CSVS.find(x => x[0] === b.dataset.k);
+      download(`${c[1]}_${TODAY}.csv`, csvText(c[0]), 'text/csv;charset=utf-8');
+      toast(`${c[1]}_${TODAY}.csv を書き出しました。`);
+    },
+    delAsk: b => {
+      const kind = b.dataset.kind, id = b.dataset.id;
+      if (kind === 'role') {
+        const me = C.role(id), u = C.roleUsage(state, id), others = C.ROLES.filter(r => r.id !== id && !!r.ext === !!(me && me.ext));
+        const used = C.usageTotal(u) > 0;
+        ui.del = {kind, id, name: C.roleLabel(id), usageText: used ? C.usageText(u) : '', choices: used ? others.map(r => [r.id, r.label]) : null, to: used && others[0] ? others[0].id : ''};
+      } else if (kind === 'site') {
+        if (state.sites.length <= 1) { ui.setErr = '拠点は1つ以上必要です'; render(); return; }
+        const n = C.siteUsage(state, id).roles, others = state.sites.filter(s => s !== id);
+        ui.del = {kind, id, name: id, usageText: n ? `役割${esc(n)}` : '', choices: n ? others.map(s => [s, s]) : null, to: n ? others[0] : ''};
+      } else {
+        const u = C.sceneUsage(state, id);
+        ui.del = {kind, id, name: sceneName(id), usageText: C.usageText(u), choices: null, to: ''};
+      }
+      ui.setErr = ''; render(); window.scrollTo(0, 0);
+    },
+    delDo: () => {
+      const d = ui.del; if (!d) return;
+      const err = d.kind === 'role' ? C.deleteRole(state, d.id, d.to) : d.kind === 'site' ? C.deleteSite(state, d.id, d.to) : C.deleteScene(state, d.id);
+      if (err) { ui.setErr = err; render(); return; }
+      ui.del = null; ui.setErr = '';
+      if (d.kind === 'scene' && ui.scene === d.id) ui.scene = null;
+      save(); render(); toast(`「${d.name}」を消しました。`);
+    },
+    delCancel: () => { ui.del = null; render(); },
+    roleAdd: () => { const res = C.addRole(state, $('newRoleLabel').value, $('newRoleSite').value); ui.setErr = res.err || ''; if (!res.err) { save(); toast(`役割「${res.role.label}」を足しました。`); } render(); },
+    siteAdd: () => { const err = C.addSite(state, $('newSite').value); ui.setErr = err; if (!err) save(); render(); },
+    sceneAdd: () => { const res = C.addScene(state, $('newScene').value, $('newCat').value); ui.setErr = res.err || ''; if (!res.err) { save(); toast('場面を足しました。① で聞き取りを入れます。'); } render(); },
+    optAdd: b => { const k = b.dataset.k; const inp = $('newOpt-' + k); const err = C.addOption(state, k, inp ? inp.value : ''); ui.setErr = err; if (!err) save(); render(); },
+    optDel: b => { C.removeOption(state, b.dataset.k, b.dataset.v); save(); render(); },
+    authAdd: () => {
+      const a = state.authority, finite = a.filter(x => x.upto != null);
+      const last = finite.length ? finite[finite.length - 1].upto : 0;
+      a.splice(Math.max(0, a.length - 1), 0, {upto: last ? last * 2 : 50000, role: (a[a.length - 1] || {}).role || 'daihyo'});
+      save(); render();
+    },
+    authDel: b => {
+      const a = state.authority, i = +b.dataset.i;
+      if (a.length <= 1) return;
+      a.splice(i, 1);
+      a[a.length - 1].upto = null;
+      save(); render();
+    },
+    personToggle: b => { const p = C.person(state, b.dataset.code); if (p) p.active = p.active === false; save(); render(); },
+    personAdd: () => {
+      const code = C.clean($('newCode').value), role = $('newRole').value;
+      const err = C.addPerson(state, code, role);
+      ui.setErr = err;
+      if (!err) { save(); toast(`${code}（${C.roleLabel(role)}）を足しました。`); }
+      render();
+    },
+    resetSample: () => { if (!window.confirm('見本の状態に戻します。入れた記録は消えます。よろしいですか？')) return; state = C.useState(C.makeSample(TODAY)); Object.assign(ui, freshUI()); save(); setTab('home'); },
+    resetEmpty: () => {
+      if (!window.confirm('聞き取り・ルール・記入・見直しを消して、空から始めます（人・役割・場面は残します）。よろしいですか？')) return;
+      const keep = {people: state.people, scenes: state.scenes, roles: state.roles, sites: state.sites, authority: state.authority, whenExtra: state.whenExtra, meansExtra: state.meansExtra, showAuthor: state.showAuthor, showVoice: state.showVoice, demoLabel: state.demoLabel, prio: {}};
+      state.scenes.forEach(s => { keep.prio[s.id] = {f: 2, i: 2, u: 2, init: '', memo: ''}; });
+      state = C.useState(Object.assign(C.emptyState(), keep));
+      Object.assign(ui, freshUI()); save(); setTab('home');
+    },
+  };
+  function saveReview(force) {
+    const iss = issuedRules();
+    const date = C.parseISO(ui.rv.date) || TODAY;
+    const ids = iss.map(r => r.id);
+    const dups = C.reviewDups(state, date, ids);
+    if (dups.length && !force) { ui.rvDup = {date, nos: dups.map(id => C.rule(state, id).no)}; render(); return; }
+    const items = iss.map(r => { const it = ui.rv.items[r.id] || {}; return {rule: r.id, decision: it.decision || 'keep', memo: it.memo || '', explainDate: it.explainDate || date, explainTo: it.explainTo || ''}; });
+    const out = C.addReview(state, {date, attendees: ui.rv.attendees, items});
+    ui.rv.items = {}; ui.rvDup = null;
+    save(); render();
+    const fix = out.filter(v => v.decision === 'rule').map(v => C.rule(state, v.rule).no);
+    toast(`見直しを${out.length}件記録しました。${fix.length ? `${fix.join('・')} は「直す」に。④ で直して版を上げます。` : ''}`);
+  }
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    const fn = ACT[b.dataset.act];
+    if (fn) { e.preventDefault(); fn(b, e); }
+  });
+  const onSet = el => {
+    const k = el.dataset.set, v = el.value;
+    let err = '';
+    if (k === 'roleLabel') err = C.renameRole(state, el.dataset.id, v);
+    else if (k === 'roleSite') err = C.setRoleSite(state, el.dataset.id, v);
+    else if (k === 'siteName') err = C.renameSite(state, el.dataset.name, v);
+    else if (k === 'sceneName') err = C.renameScene(state, el.dataset.id, v);
+    else if (k === 'sceneCat') { const sc = C.scene(state, el.dataset.id); if (sc) sc.cat = v; }
+    else if (k === 'authUpto') { const n = Math.round(+v); state.authority[+el.dataset.i].upto = Number.isFinite(n) && n > 0 ? n : 0; }
+    else if (k === 'authRole') state.authority[+el.dataset.i].role = v;
+    else if (k === 'delTo') { if (ui.del) ui.del.to = v; return; }
+    else if (k === 'demoLabel') state.demoLabel = el.checked;
+    else if (k === 'showAuthor') state.showAuthor = el.checked;
+    else if (k === 'showVoice') state.showVoice = el.checked;
+    ui.setErr = err;
+    if (!err) save();
+    render();
+  };
+  const onField = (e, isChange) => {
+    const el = e.target;
+    if (el.dataset.hf) {
+      const k = el.dataset.hf;
+      ui.hf = ui.hf || blankHF();
+      ui.hf[k] = el.type === 'checkbox' ? el.checked : el.value;
+      if (k === 'who' && isChange && !ui.hf.actor) { const p = C.person(state, el.value); if (p) { ui.hf.actor = p.role; render(); } }
+      return;
+    }
+    if (el.dataset.set) { if (isChange) onSet(el); return; }
+    if (el.dataset.rno) { if (isChange) { ui.ruleErr = C.renameRuleNo(state, el.dataset.rno, el.value); if (!ui.ruleErr) save(); render(); } return; }
+    if (el.dataset.rf || el.dataset.rs || el.dataset.rt) {
+      const r = curRule();
+      if (!r || r.status === 'issued') return;
+      if (el.dataset.rt) { if (isChange) { noteTargets(C.toggleTarget(state, r, el.dataset.rt, el.checked)); save(); render(); } return; }
+      const k = el.dataset.rf || el.dataset.rs;
+      if (el.dataset.rf) r[k] = el.value; else r.steps[+el.dataset.i][k] = el.value;
+      // 相手・承認する人を変えたら、守る人を見直して描き直す（文字の欄は描き直さない）
+      if (isChange && (k === 'who' || k === 'to' || k === 'approver' || k === 'owner' || k === 'means')) {
+        if (k !== 'owner' && k !== 'means') noteTargets(C.syncTargets(state, r));
+        save(); render(); return;
+      }
+      saveSoon(); refreshRuleSide();
+      return;
+    }
+    if (el.dataset.ck) { ui.ck[el.dataset.ck] = el.value; return; }
+    if (el.dataset.rvd) { (ui.rv.items[el.dataset.rvd] = ui.rv.items[el.dataset.rvd] || {decision: 'keep', memo: ''}).decision = el.value; if (isChange) render(); return; }
+    if (el.dataset.rve) { (ui.rv.items[el.dataset.rve] = ui.rv.items[el.dataset.rve] || {decision: 'explain', memo: ''}).explainDate = el.value; return; }
+    if (el.dataset.rvt) { (ui.rv.items[el.dataset.rvt] = ui.rv.items[el.dataset.rvt] || {decision: 'explain', memo: ''}).explainTo = el.value; return; }
+    if (el.dataset.rvm) { (ui.rv.items[el.dataset.rvm] = ui.rv.items[el.dataset.rvm] || {decision: 'keep', memo: ''}).memo = el.value; return; }
+    if (el.dataset.rv) { ui.rv[el.dataset.rv] = el.value; return; }
+    if (!isChange) return;
+    const c = el.dataset.chg;
+    if (c === 'filter') { ui.filter = el.value; render(); }
+    else if (c === 'scene') { ui.scene = el.value; ui.showSame = false; render(); }
+    else if (c === 'prio') {
+      const p = state.prio[el.dataset.sid] = C.prioOf(state, el.dataset.sid);
+      p[el.dataset.k] = el.dataset.k === 'init' ? el.value : +el.value;
+      state.tour.prio = true; save(); render();
+    } else if (c === 'ckReason') { ui.ck.reason = el.value; }
+    else if (c === 'ckImport') readFile(el, 'csv');
+    else if (c === 'backupIn') readFile(el, 'backup');
+  };
+  document.addEventListener('input', e => onField(e, false));
+  document.addEventListener('change', e => onField(e, true));
+
+  function readFile(el, kind) {
+    const file = el.files && el.files[0];
+    if (!file) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      let text;
+      try { text = new TextDecoder('utf-8', {fatal: true}).decode(fr.result); } catch (e) {
+        try { text = new TextDecoder('shift_jis').decode(fr.result); } catch (e2) { text = ''; }
+      }
+      el.value = '';
+      if (kind === 'csv') {
+        ui.importRes = C.importChecks(state, text, TODAY);
+        save(); render();
+        toast(`定着チェックを${ui.importRes.added}件取り込みました。`);
+      } else {
+        ui.backup = C.readBackup(text);
+        render();
+      }
+    };
+    fr.readAsArrayBuffer(file);
+  }
+
+  window.addEventListener('beforeprint', () => preparePrint());
+  window.__app = {get state() { return state; }, ui, C, setTab, render, csvText, preparePrint, save, TODAY, backupText: () => C.backupJSON(state, `${TODAY} 書き出し`)};
+  render();
+  save();
+})();
+</script>
+</body>
+</html>
