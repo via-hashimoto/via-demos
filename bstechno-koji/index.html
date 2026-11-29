@@ -1,0 +1,2252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>竣功書類づくり（工事写真帳・測定記録）デモ</title>
+<style>@page { size: A4 portrait; margin: 12mm 13mm; }</style>
+<style>
+/* 竣功書類づくり — 見た目
+   考え方：施主に出す竣功書類（工事写真帳・測定記録表）と、図面の表題欄。墨1色の罫と網掛けで区切り、
+   影・角丸・色の面は使わない。直す所（点検の赤・否・故障箇所の印）だけ朱。工事黒板の緑は写真の中だけ。
+   書体は Windows（BIZ UDPゴシック・メイリオ）と Mac（BIZ UDゴシック）の両方にあるもの。表題は BIZ UD明朝。 */
+:root {
+  color-scheme: light;
+  --paper: #ffffff;
+  --text: #1c1c1c;        /* 墨 */
+  --pencil: #5a5a57;      /* 補足 */
+  --ink: #1c1c1c;         /* 刷りの罫・主ボタン */
+  --rule: #a9a9a4;        /* 細罫 */
+  --rule-2: #d6d6d0;
+  --tint: #efefea;        /* 網掛け（項目欄） */
+  --tint-2: #f7f7f4;
+  --desk: #e4e4df;        /* 書類を置く台 */
+  --board: #2e4a3b;       /* 工事黒板 */
+  --red: #c4261d;         /* 朱 */
+  --red-tint: #fdf0ee;
+  --red-rule: #e7b1ab;
+  --font: "BIZ UDPGothic", "BIZ UDGothic", Meiryo, "Yu Gothic UI", "Hiragino Sans", sans-serif;
+  --font-num: "BIZ UDGothic", "BIZ UDPGothic", Meiryo, "Hiragino Sans", sans-serif;
+  --font-doc: "BIZ UDPMincho", "BIZ UDMincho", "Yu Mincho", YuMincho, "Hiragino Mincho ProN", serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
+button, input, select, textarea { font: inherit; color: inherit; }
+h1, h2, h3 { line-height: 1.4; margin: 0; }
+p { margin: 0; }
+[hidden] { display: none !important; }
+input[type=checkbox] { accent-color: var(--ink); }
+.app { min-height: 100vh; display: flex; flex-direction: column; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+/* ---------- 上：表題と表題欄（図面の右下の欄の形） ---------- */
+.top { border-bottom: 3px double var(--ink); }
+.top-in { max-width: 1320px; margin: 0 auto; padding: 14px 24px 12px; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
+.kicker { font-size: 12.5px; letter-spacing: .3em; color: var(--pencil); }
+.top h1 { font-family: var(--font-doc); font-size: 23px; letter-spacing: .06em; font-weight: 700; }
+.lede { font-size: 13px; color: var(--pencil); margin-top: 2px; max-width: 46em; }
+.titleblock { border-collapse: collapse; border: 2px solid var(--ink); font-size: 13px; flex: none; min-width: 340px; max-width: 460px; }
+.titleblock th { background: var(--tint); border: 1px solid var(--ink); padding: 2px 10px; font-weight: 700; white-space: nowrap; text-align: left; width: 5.5em; }
+.titleblock td { border: 1px solid var(--ink); padding: 2px 10px; }
+.titleblock .tb-demo { text-align: center; font-weight: 700; letter-spacing: .08em; }
+
+/* ---------- 左：インデックス（書類の見出し札） ---------- */
+.layout { flex: 1; max-width: 1320px; width: 100%; margin: 0 auto; display: grid; grid-template-columns: 228px minmax(0, 1fr); gap: 24px; padding: 20px 24px 28px; }
+.nav { display: flex; flex-direction: column; position: sticky; top: 14px; align-self: start; border: 1px solid var(--ink); }
+.nav .tab { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-bottom: 1px solid var(--rule); background: var(--paper); text-align: left; font-weight: 700; cursor: pointer; }
+.nav .tab:hover { background: var(--tint-2); }
+.nav .tab[aria-current="page"] { background: var(--ink); color: #fff; }
+.nav .tab .no { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border: 1px solid currentColor; font-size: 13px; font-family: var(--font-num); }
+.nav .tab .cnt { margin-left: auto; font-size: 12.5px; font-family: var(--font-num); padding: 0 6px; border: 1px solid var(--red-rule); color: var(--red); background: var(--paper); line-height: 1.6; white-space: nowrap; }
+.nav .tab .cnt.ok { border-color: transparent; background: transparent; color: inherit; }
+.nav .tab[aria-current="page"] .cnt { border-color: rgba(255,255,255,.7); background: transparent; color: #fff; }
+.nav .reset { border: 0; background: transparent; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 10px 12px 2px; text-align: left; font-size: 13.5px; min-height: 40px; }
+.nav .savestate { font-size: 12px; color: var(--pencil); padding: 0 12px 10px; }
+.nav .rec { display: flex; flex-direction: column; align-items: flex-start; padding: 2px 12px 6px; border-top: 1px solid var(--rule-2); margin-top: 6px; }
+.nav .reclink { border: 0; background: transparent; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 6px 0 2px; font-size: 13.5px; text-align: left; min-height: 32px; }
+.nav .reclink:disabled { color: var(--pencil); text-decoration: none; cursor: default; }
+.nav .reclink input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.nav label.reclink:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+.nav .rec small { font-size: 12px; color: var(--pencil); }
+
+/* ---------- 本文 ---------- */
+.main { min-width: 0; outline: none; }
+.main:focus, .main:focus-visible { outline: none; }
+.phead { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; border-bottom: 2px solid var(--ink); padding-bottom: 6px; margin-bottom: 10px; }
+.phead h2 { font-size: 21px; letter-spacing: .04em; }
+.notice { font-size: 13.5px; color: var(--pencil); margin-bottom: 16px; max-width: 64em; }
+.notice b { color: var(--text); }
+.hint { font-size: 13px; color: var(--pencil); font-weight: 400; }
+.small { font-size: 13px; }
+.ng { color: var(--red); }
+.okline { font-weight: 700; padding: 6px 0; }
+.blankcell { color: var(--red); font-weight: 700; }
+.why-off { font-size: 13.5px; font-weight: 700; color: var(--red); margin-bottom: 8px; }
+.card { border: 1px solid var(--rule); padding: 14px 16px 16px; margin-bottom: 18px; background: var(--paper); }
+.card > h3 { font-size: 15.5px; margin: -14px -16px 12px; padding: 7px 16px; background: var(--tint); border-bottom: 1px solid var(--rule); }
+.card h3 .step { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--ink); background: var(--paper); font-size: 12.5px; margin-right: 8px; font-family: var(--font-num); }
+.card.empty p { font-weight: 700; }
+
+/* 流れ（拾う → 流し込む → 点検） */
+.flowline { display: flex; align-items: stretch; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.flowline span { border: 1px solid var(--ink); padding: 5px 12px; font-weight: 700; font-size: 14px; display: flex; flex-direction: column; line-height: 1.35; }
+.flowline span small { font-weight: 400; font-size: 12px; color: var(--pencil); }
+.flowline span.red { border-color: var(--red); color: var(--red); }
+.flowline i { font-style: normal; align-self: center; font-weight: 700; }
+
+/* 付け札 */
+.chip { display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 700; line-height: 1.55; padding: 1px 7px; border: 1px solid var(--rule); background: var(--paper); white-space: nowrap; }
+.chip.danger { color: var(--red); border-color: var(--red-rule); background: var(--red-tint); }
+.chip.ok { color: var(--text); border-color: transparent; }
+.chip.ok::before { content: "✓ "; }
+.chip.warn { border: 1px dashed var(--pencil); color: var(--text); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* ボタン */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 18px; border: 1px solid var(--ink); border-radius: 0; background: var(--paper); cursor: pointer; font-weight: 700; text-decoration: none; text-align: center; }
+.btn:hover { background: var(--tint); }
+.btn.primary { background: var(--ink); color: #fff; }
+.btn.primary:hover { background: #000; }
+.btn.sm { min-height: 38px; padding: 4px 13px; font-size: 14px; }
+.link { border: 0; background: transparent; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-weight: 700; padding: 6px 4px; min-height: 38px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 16px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* 記入欄 */
+.fld { display: block; }
+.fld > span { display: block; font-weight: 700; font-size: 13.5px; margin-bottom: 3px; }
+.fld > span small { font-weight: 400; color: var(--pencil); margin-left: 6px; }
+.fld.is-bad > span { color: var(--red); }
+.fld.is-bad input, .fld.is-bad select { border-color: var(--red); background: var(--red-tint); }
+input[type=text], select, textarea { width: 100%; border: 1px solid #77776f; border-radius: 0; padding: 7px 9px; background: var(--paper); min-height: 44px; }
+input[type=file] { font-size: 14px; max-width: 100%; }
+textarea { resize: vertical; line-height: 1.5; font-family: var(--font-num); font-size: 13.5px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--ink); outline-offset: 0; }
+.numin { width: 6em !important; text-align: right; font-family: var(--font-num); }
+.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 700; cursor: pointer; }
+.check input { width: 24px; height: 24px; margin-top: 1px; flex: none; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
+details.more { margin-top: 14px; border-top: 1px solid var(--rule-2); padding-top: 10px; }
+details.more summary { cursor: pointer; font-weight: 700; min-height: 36px; display: list-item; }
+details.more[open] summary { margin-bottom: 10px; }
+
+/* 表（罫） */
+.tw { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+.t th, .t td { border: 1px solid var(--rule); padding: 5px 8px; text-align: left; vertical-align: top; }
+.t thead th { background: var(--tint); border-color: var(--ink); border-bottom-width: 2px; white-space: nowrap; font-size: 13.5px; }
+.t .r { text-align: right; }
+.t .c { text-align: center; }
+.t tr.bad td { background: var(--red-tint); }
+.t tr.held td { color: var(--pencil); }
+.t.list td { white-space: nowrap; }
+.t.list tbody tr { cursor: pointer; }
+.t.list tbody tr:hover td { background: var(--tint-2); }
+.t.list tbody tr.bad:hover td { background: #fbe4e1; }
+.rowbtn { border: 0; background: transparent; padding: 2px 4px; min-width: 32px; min-height: 28px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-weight: 700; text-align: right; }
+.t.req td.c input { width: 24px; height: 24px; margin: 0; }
+.t.req td.c { padding: 0; }
+.t.req label.cb { display: flex; align-items: center; justify-content: center; min-height: 40px; min-width: 40px; cursor: pointer; }
+.t.req td small { display: block; font-size: 12px; font-weight: 700; }
+.t.howto { margin-top: 16px; font-size: 13.5px; min-width: 560px; }
+.t.howto td:first-child { white-space: nowrap; font-weight: 700; }
+
+/* ---------- ② 点検 ---------- */
+.sumbar { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--ink); margin-bottom: 16px; }
+.sb { border: 0; background: var(--paper); padding: 6px 10px; text-align: left; cursor: pointer; min-height: 58px; display: flex; flex-direction: column; justify-content: center; }
+.sb span { font-size: 12.5px; font-weight: 700; line-height: 1.35; }
+.sb b { font-size: 22px; line-height: 1.2; }
+.sb.red b { color: var(--red); }
+.sb.on { background: var(--ink); color: #fff; }
+.sb.on.red b { color: #fff; }
+.card.rows { padding: 0; }
+.card.rows > h3 { margin: 0; }
+.card.rows .okline { padding: 12px 16px; }
+.row { border-bottom: 1px solid var(--rule); }
+.row:last-child { border-bottom: 0; }
+.row.bad { border-left: 4px solid var(--red); }
+.row.held { border-left: 4px dashed var(--pencil); }
+.row.held.bad { border-left: 4px dashed var(--red); }
+.row.fixed { border-left: 4px solid var(--ink); }
+.row.fixed .rsum .what small, .row.clean .rsum .what small { color: var(--pencil); }
+.row.clean { border-left: 4px solid transparent; }
+.holdline { font-weight: 700; padding: 6px 10px; margin-bottom: 10px; border: 1px dashed var(--pencil); background: var(--paper); font-size: 13.5px; }
+.undo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; border: 1px solid var(--ink); padding: 6px 12px; margin-bottom: 14px; font-weight: 700; }
+.gnotes, .banner { list-style: none; margin: 0 0 14px; padding: 6px 12px; border: 1px solid var(--red); background: var(--red-tint); color: var(--red); font-weight: 700; font-size: 13.5px; }
+.gnotes li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.gnotes .link { color: var(--text); min-height: 30px; padding: 2px 4px; }
+.banner { text-align: left; letter-spacing: 0; }
+.sheet .banner { margin: 0 0 12px; }
+.maptext { font-size: 13.5px; }
+.miss li.unset { color: var(--red); }
+.rows > h3 .link { font-size: 13px; min-height: 0; padding: 0 4px; }
+.rsum { display: grid; grid-template-columns: 64px minmax(0, 1fr) 100px auto; gap: 10px; align-items: center; width: 100%; min-height: 56px; padding: 7px 14px; border: 0; background: var(--paper); text-align: left; cursor: pointer; }
+.rsum:hover { background: var(--tint-2); }
+.rsum[aria-expanded="true"] { background: var(--tint); }
+.rsum .no { font-weight: 700; }
+.rsum .what { font-weight: 700; min-width: 0; }
+.rsum .what small { display: block; font-weight: 400; font-size: 13px; color: var(--red); }
+.row.held .rsum .what small { color: var(--pencil); }
+.row.held.bad .rsum .what small { color: var(--red); }
+.rsum .date { font-size: 13.5px; }
+.redit { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px; padding: 14px 16px 16px; background: var(--tint-2); border-top: 1px solid var(--rule); }
+.redit-ph .phimg { width: 100%; border: 1px solid var(--ink); display: block; cursor: zoom-in; }
+.redit-ph .hint { margin-top: 4px; }
+.flags { margin: 0 0 12px; padding: 8px 12px 8px 26px; border: 1px solid var(--red-rule); background: var(--paper); color: var(--red); font-size: 14px; }
+.flags b { color: var(--red); }
+.miss { margin: 0; padding: 0; list-style: none; }
+.miss li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.thumb { margin: 0; border: 1px solid var(--rule); }
+.thumb .phimg { width: 100%; display: block; cursor: zoom-in; }
+.thumb figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 8px; font-size: 13px; border-top: 1px solid var(--rule); }
+.rows-note { font-size: 12.5px; color: var(--pencil); padding: 6px 16px; border-bottom: 1px solid var(--rule); }
+.thumb.retake { border: 2px solid var(--ink); }
+.rt-note { display: block; width: 100%; font-size: 12.5px; }
+.rt-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; font-size: 13.5px; }
+.xprog { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 13.5px; }
+.xprog .bar { flex: 0 0 200px; height: 10px; border: 1px solid var(--ink); }
+.xprog .bar i { display: block; height: 100%; background: var(--ink); transition: width .2s; }
+.nophoto { line-height: 1.5; gap: 2px; aspect-ratio: 4 / 3; border: 1px dashed var(--red); background: var(--red-tint); display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--red); font-weight: 700; text-align: center; padding: 8px; }
+.nophoto small { display: block; font-weight: 400; font-size: 12.5px; font-family: var(--font-num); }
+.nophoto span { display: block; }
+
+/* ---------- 書類（A4の紙を台に置く） ---------- */
+.sheets { background: var(--desk); padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.sheet { background: var(--paper); width: 100%; max-width: 794px; border: 1px solid #b9b9b3; padding: 34px 38px; }
+.doc-kind { font-size: 13px; letter-spacing: .4em; text-align: center; color: var(--pencil); }
+.doc-title { font-family: var(--font-doc); font-size: 34px; text-align: center; letter-spacing: .12em; border-bottom: 3px double var(--ink); padding-bottom: 6px; margin: 4px auto 26px; width: fit-content; min-width: 60%; }
+.doc-title.sm { font-size: 24px; margin-bottom: 14px; }
+.cover { min-height: 420px; }
+.cover-t { border-collapse: collapse; width: 100%; max-width: 560px; margin: 30px auto 24px; font-size: 15px; }
+.cover-t th, .cover-t td { border: 1px solid var(--ink); padding: 9px 14px; text-align: left; }
+.cover-t th { background: var(--tint); width: 8em; letter-spacing: .1em; }
+.cover-note { text-align: center; font-size: 12.5px; color: var(--pencil); }
+.sheet-h { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--ink); font-size: 12.5px; padding-bottom: 4px; margin-bottom: 10px; }
+.ent { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); border: 1px solid var(--ink); margin-bottom: 10px; }
+.ent:last-child { margin-bottom: 0; }
+.ent.bad { outline: 3px solid var(--red); outline-offset: -1px; }
+.ent.held { outline: 3px dashed var(--red); outline-offset: -1px; }
+.ent-ph { border-right: 1px solid var(--ink); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.ph { position: relative; line-height: 0; }
+.ph .phimg { width: 100%; display: block; }
+.ph.marking { cursor: crosshair; outline: 3px dashed var(--red); outline-offset: 2px; }
+.mk { position: absolute; width: 15%; aspect-ratio: 1; border: 3px solid var(--red); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.mk i { position: absolute; right: -10px; top: -10px; background: var(--red); color: #fff; font-style: normal; font-size: 12px; line-height: 18px; width: 18px; text-align: center; font-family: var(--font-num); }
+.ent-tools { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; line-height: 1.5; }
+.mklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; line-height: 1.5; }
+.mklist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.mklist b { color: var(--red); font-size: 13.5px; }
+.mklist input { min-height: 38px; padding: 4px 8px; }
+.mklist .link { min-height: 38px; }
+.kiji { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.kiji th, .kiji td { border-bottom: 1px solid var(--rule); padding: 4px 8px; text-align: left; vertical-align: top; }
+.kiji th { width: 5.2em; background: var(--tint); font-weight: 700; border-right: 1px solid var(--rule); white-space: nowrap; }
+.kiji small { display: block; color: var(--pencil); font-size: 12px; }
+.kiji tr.flagrow th, .kiji tr.flagrow td, .kiji tr.holdrow th, .kiji tr.holdrow td { color: var(--red); background: var(--red-tint); font-weight: 700; }
+.kiji tr.markrow td { color: var(--red); font-weight: 700; }
+.sheet-h b { font-size: 12.5px; }
+.mrec-h { font-size: 13.5px; margin-bottom: 14px; text-align: center; }
+.mrec-t { font-size: 15px; margin: 16px 0 6px; border-left: 4px solid var(--ink); padding-left: 8px; }
+.mrec-t small { font-weight: 400; font-size: 13px; margin-left: 6px; }
+.mrec-cond { font-size: 13.5px; margin: -6px 0 12px; text-align: center; }
+.mrec-cond .gap { display: inline-block; width: 6em; border-bottom: 1px solid var(--rule); height: 1.1em; vertical-align: bottom; }
+.mrec-sum { font-weight: 700; margin-top: 12px; font-size: 14px; }
+.t.meas small.holdwhy { display: block; color: var(--red); font-weight: 700; font-size: 12.5px; }
+.t.meas tr.held td { color: var(--text); background: var(--red-tint); }
+.t.meas td.jd { font-weight: 700; text-align: center; }
+.t.meas th, .t.meas td { white-space: nowrap; }
+.t.meas td:nth-child(2) { white-space: normal; min-width: 9em; }
+.mrec-note { font-size: 12.5px; color: var(--pencil); margin-top: 12px; }
+.chkt td.res { text-align: center; font-weight: 700; width: 4em; font-size: 16px; }
+.chkt td.res.ng { color: var(--red); }
+.chkt tr.grp td { background: var(--tint); font-weight: 700; font-size: 13px; }
+.chk-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 18px; flex-wrap: wrap; }
+.chk-foot .who { min-width: 240px; flex: 1; max-width: 360px; }
+.chk-foot .who > span { font-weight: 700; margin-right: 10px; }
+.chk-foot .who > b { border-bottom: 1px solid var(--ink); padding: 0 20px; }
+.stamp { border: 3px double var(--ink); padding: 8px 18px; font-weight: 700; font-size: 18px; letter-spacing: .08em; }
+.stamp.ng { border-color: var(--red); color: var(--red); }
+
+/* ---------- 写真を大きく ---------- */
+.dlg { position: fixed; inset: 0; background: rgba(20, 20, 20, .6); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+.dlg-in { background: var(--paper); border: 1px solid var(--ink); padding: 10px; max-width: min(960px, 100%); width: 100%; max-height: 100%; overflow: auto; }
+.dlg-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.dlg-in .phimg { width: 100%; display: block; }
+.dlg-in.ask { max-width: 520px; padding: 18px 20px; }
+.dlg-in.ask p { font-weight: 700; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; font-size: 14px; z-index: 60; max-width: calc(100% - 32px); }
+.foot { max-width: 1320px; width: 100%; margin: 0 auto; padding: 10px 24px 18px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 12.5px; color: var(--pencil); border-top: 1px solid var(--rule); }
+.print-area { display: none; }
+
+/* ---------- スマホ・タブレット ---------- */
+@media (max-width: 980px) {
+  .top-in { flex-direction: column; align-items: stretch; }
+  .titleblock { min-width: 0; max-width: none; width: 100%; }
+  .layout { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 24px; gap: 14px; }
+  .nav { position: static; flex-direction: row; overflow-x: auto; }
+  .nav .tab { width: auto; flex: none; border-bottom: 0; border-right: 1px solid var(--rule); white-space: nowrap; }
+  .nav .reset, .nav .savestate, .nav .rec { display: none; }
+  .sumbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .sumbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .xprog .bar { flex-basis: 100px; }
+  /* スマホ：上の表題は低くする（件名と工期だけ） */
+  .top-in { padding: 8px 16px 6px; gap: 6px; }
+  .top h1 { font-size: 17px; letter-spacing: 0; }
+  .kicker, .lede { display: none; }
+  .titleblock { font-size: 12px; border-width: 1px; }
+  .titleblock th, .titleblock td { padding: 0 6px; }
+  .titleblock tr:nth-child(2), .titleblock tr:nth-child(4) { display: none; }
+  .grid2, .grid4, .redit { grid-template-columns: minmax(0, 1fr); }
+  .rsum { grid-template-columns: 52px minmax(0, 1fr); }
+  .rsum .date { grid-column: 2; }
+  .rsum .chips { grid-column: 1 / -1; }
+  .sheets { padding: 8px; }
+  .sheet { padding: 16px 12px; }
+  .doc-title { font-size: 26px; }
+  .ent { grid-template-columns: minmax(0, 1fr); }
+  .ent-ph { border-right: 0; border-bottom: 1px solid var(--ink); }
+  .foot { padding: 10px 16px 18px; }
+}
+
+/* ---------- 印刷（A4） ---------- */
+@media print {
+  body { background: #fff; font-size: 10.5pt; }
+  .dlg, .toast { display: none !important; }
+  body:not([data-print="screen"]) .app { display: none !important; }
+  body:not([data-print="screen"]) .print-area { display: block; }
+  /* ①②⑥：画面の中身をそのまま出す（左のメニューは出さない） */
+  body[data-print="screen"] .nav { display: none; }
+  body[data-print="screen"] .layout { display: block; padding: 0; }
+  body[data-print="screen"] .top-in, body[data-print="screen"] .foot { padding-left: 0; padding-right: 0; }
+  /* 幅の広い表は折り返す（はみ出すと、ブラウザがページ全体を縮めてしまう） */
+  body[data-print="screen"] .t th, body[data-print="screen"] .t td { white-space: normal; }
+  body[data-print="screen"] .t.howto { min-width: 0; }
+  body[data-print="screen"] .card, body[data-print="screen"] .row { break-inside: avoid; }
+  .print-area .sheet { border: 0; padding: 0; max-width: none; break-after: page; }
+  .print-area .sheet:last-child { break-after: auto; }
+  .print-area .cover { min-height: 0; padding-top: 50mm; }
+  .print-area .ent { break-inside: avoid; margin-bottom: 4mm; grid-template-columns: 62% 38%; }
+  .print-area .ent-ph { padding: 2mm; }
+  .print-area .ph { width: fit-content; max-width: 100%; margin: 0 auto; }
+  .print-area .ph .phimg { height: 66mm; width: auto; max-width: 100%; }
+  .print-area .ent.bad { outline: 2px solid var(--red); }
+  .print-area .kiji { font-size: 9.5pt; }
+  .print-area .t { font-size: 9.5pt; }
+  .print-area .tw { overflow: visible; }
+  .print-area .banner { font-size: 9.5pt; margin-bottom: 4mm; }
+  .print-area .cover .banner { margin-top: 8mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div class="top-in">
+      <div class="brand">
+        <p class="kicker">竣功書類づくり</p>
+        <h1>工事写真帳・測定記録の流し込みと点検</h1>
+        <p class="lede">写真の一覧を入れると、工事写真帳と測定記録に流し込み、未入力・差し替え漏れ・範囲外・日付の矛盾を赤で知らせます。</p>
+      </div>
+      <table class="titleblock" aria-label="工事の表題">
+        <tr><th>工事件名</th><td id="tbKenmei">—</td></tr>
+        <tr><th>施主</th><td id="tbSesyu">—</td></tr>
+        <tr><th>工期</th><td id="tbKouki">—</td></tr>
+        <tr><td colspan="2" class="tb-demo" id="tbDemo">試作版（様式・基準は仮）</td></tr>
+      </table>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="nav" id="nav" aria-label="画面の切り替え"></nav>
+    <main class="main" id="main" tabindex="-1"></main>
+  </div>
+  <footer class="foot"><span>作成：橋本 海（屋号 via）</span><span id="footNote">試作版。工種・様式・測定の基準は仮です</span></footer>
+</div>
+<div class="dlg" id="dlg" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div id="printArea" class="print-area" aria-hidden="true"></div>
+<script>
+// core.js — 工事写真の一覧の読み取り・点検（赤）・写真帳と測定記録への流し込み・提出前チェック・CSV（画面に依存しない）
+(function (root, factory) {
+  const m = factory();
+  if (typeof module === 'object' && module.exports) module.exports = m; else root.Core = m;
+})(typeof self !== 'undefined' ? self : this, function () {
+'use strict';
+
+/* ---------- 小さな道具 ---------- */
+const nfkc = s => String(s == null ? '' : s).normalize('NFKC').trim();
+const str = v => (v == null ? '' : String(v)).trim();
+const pad = n => String(n).padStart(2, '0');
+const clone = o => JSON.parse(JSON.stringify(o));
+const key = s => nfkc(s).replace(/\s/g, '');
+const HOLD_DEFAULT = '再測定・確認待ち';
+
+/* ---------- 写真の一覧の列（仮の列名と別名）。御社の一覧の見出しに合わせて別名を足す ---------- */
+// syn＝まず当てる別名、weak＝ほかに当て先がないときだけ使う別名（例：摘要 は 備考にも内容にも使われる）
+const FIELDS = [
+  {key: 'no', label: '一覧No.', syn: ['一覧No', '写真番号', '番号', 'No', '写真No', '通し番号', '整理番号', '連番']},
+  {key: 'file', label: 'ファイル名', req: true, syn: ['ファイル名', '写真ファイル名', '写真ファイル', '画像ファイル名', '画像ファイル', '写真名', '写真', '画像', 'ファイル']},
+  {key: 'date', label: '撮影日', req: true, syn: ['撮影日', '撮影年月日', '撮影日時', '年月日', '日付', '測定日', '施工日', '月日']},
+  {key: 'basho', label: '場所', req: true, syn: ['場所', '施工箇所', '撮影箇所', '撮影場所', '施工場所', '設置場所', '設置箇所', '箇所', '位置', '測点', '分岐器']},
+  {key: 'kosyu', label: '工種', req: true, syn: ['工種', '作業区分', '写真区分', '作業', '種別', '工程']},
+  {key: 'naiyo', label: '内容', syn: ['内容', '撮影内容', '説明', '記事', '状況'], weak: ['摘要', '回路']},
+  {key: 'value', label: '測定値', syn: ['測定値', '測定結果', '実測値', '測定数値', '計測値', '数値', '値', '結果']},
+  {key: 'teikaku', label: '定格値', syn: ['定格値', '定格', '設計値', '公称値']},
+  {key: 'sashikae', label: '差し替え', syn: ['差し替え', '差替', '差替え', '差し替え要否', '差替要否', '撮り直し']},
+  {key: 'newFile', label: '差し替え後', syn: ['差し替え後', '差替後', '差替え後', '差し替え後ファイル', '差替後ファイル', '差替え後ファイル', '差し替え写真', '差替写真', '新ファイル']},
+  {key: 'biko', label: '備考', syn: ['備考', 'メモ', '注記', 'コメント'], weak: ['摘要']},
+];
+const FIELD_KEYS = FIELDS.map(f => f.key);
+
+/* ---------- CSV・Excelから貼った表の読み取り ---------- */
+function parseCSV(text) {
+  text = String(text || '').replace(/^﻿/, '');
+  const first = text.split(/\r?\n/).find(l => l.trim()) || '';
+  const d = (first.match(/\t/g) || []).length > (first.match(/,/g) || []).length ? '\t' : ',';
+  const rows = [];
+  let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c;
+      continue;
+    }
+    if (c === '"' && f.trim() === '') { q = true; f = ''; continue; }
+    if (c === d) { row.push(f); f = ''; continue; }
+    if (c === '\r') continue;
+    if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; continue; }
+    f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows.map(r => r.map(x => x.trim())).filter(r => r.some(x => x !== ''));
+}
+function decodeBytes(u8) {
+  try { return {text: new TextDecoder('utf-8', {fatal: true}).decode(u8), encoding: 'UTF-8'}; } catch (e) { /* UTF-8 ではない */ }
+  try { return {text: new TextDecoder('shift_jis').decode(u8), encoding: 'Shift_JIS'}; } catch (e) { /* 使えない環境 */ }
+  return {text: new TextDecoder('utf-8').decode(u8), encoding: 'UTF-8（読めない文字あり）'};
+}
+const normHeader = s => nfkc(s).replace(/[\s()[\]{}「」『』【】・:：_\-－/／.]/g, '').toLowerCase();
+function guessMapping(headers) {
+  const H = headers.map(normHeader), used = new Set(), map = {};
+  // 部分一致で取り違えやすい組み合わせ：「差替後ファイル」をファイル名や差し替えに当てない
+  const skip = (k, h) => (k === 'file' && /差|替|後/.test(h)) || (k === 'sashikae' && /後/.test(h));
+  const pass = (list, exact) => {
+    for (const f of FIELDS) {
+      if (Number.isInteger(map[f.key])) continue;
+      for (const syn of f[list] || []) {
+        const sn = normHeader(syn);
+        if (!exact && sn.length < 2) continue;
+        const idx = H.findIndex((h, i) => !used.has(i) && h !== '保留' && (exact ? h === sn : (h.includes(sn) && !skip(f.key, h))));
+        if (idx >= 0) { map[f.key] = idx; used.add(idx); break; }
+      }
+    }
+  };
+  // 強い別名（同じ名前 → 含む）を全部の欄で先に当て、残った列にだけ弱い別名を当てる
+  pass('syn', true); pass('syn', false); pass('weak', true); pass('weak', false);
+  return map;
+}
+const colName = (headers, i) => str(headers[i]) || `${i + 1}列目`;
+/** どの欄にも当てなかった列（黙って捨てない。名指しで出す） */
+function unusedColumns(map, headers) {
+  const used = new Set(Object.values(map));
+  return headers.map((h, i) => i).filter(i => !used.has(i) && normHeader(headers[i]) !== '保留').map(i => colName(headers, i));
+}
+/** 1行目が見出しでなく写真の行らしい（日付やファイル名が入っている） */
+function headerLooksLikeData(headers) {
+  return headers.some(c => parseDateInfo(c).d || /\.(jpe?g|png|heic|gif|bmp|tiff?)$/i.test(nfkc(c)));
+}
+/** 表（1行目が見出し）→ 行。mapOverride（列の当て方）を渡すとそれを使う。足りない必須の列を返す（黙って空にしない） */
+function tableToRows(table, mapOverride) {
+  if (!table.length) return {rows: [], map: {}, missing: FIELDS.filter(f => f.req).map(f => f.label), headers: []};
+  const headers = table[0].map(str);
+  const map = {};
+  const src = mapOverride || guessMapping(headers);
+  for (const k of FIELD_KEYS) if (Number.isInteger(src[k]) && src[k] >= 0 && src[k] < headers.length) map[k] = src[k];
+  const missing = FIELDS.filter(f => f.req && !Number.isInteger(map[f.key])).map(f => f.label);
+  const holdIdx = headers.findIndex(h => normHeader(h) === '保留'); // 「直した写真の一覧」を読み直したときの保留の印
+  const rows = table.slice(1).map((r, i) => {
+    const o = {id: i + 1};
+    for (const k of FIELD_KEYS) o[k] = Number.isInteger(map[k]) ? str(r[map[k]]) : '';
+    if (!o.no) o.no = String(i + 1);
+    const h = holdIdx >= 0 ? str(r[holdIdx]) : '';
+    o.hold = !!h; o.holdWhy = h ? (h.replace(/^保留[：:]?/, '') || HOLD_DEFAULT) : '';
+    return o;
+  });
+  return {rows, map, missing, headers, unused: unusedColumns(map, headers), headerSuspect: headerLooksLikeData(headers)};
+}
+/** 読んだ列の説明（例「場所＝施工箇所」） */
+function mappingText(map, headers) {
+  return FIELDS.map(f => `${f.label}＝${Number.isInteger(map[f.key]) ? colName(headers, map[f.key]) : '（なし）'}`);
+}
+
+/* ---------- 日付（2026/10/6・2026-10-06・R8.10.6・令和8年10月6日・20261006・Excelの日付の連番） ---------- */
+const DIM = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+/** 暦として実在する日付だけを返す（繰り上がりに頼らない）。実在しなければ null */
+function ymd(y, m, d) {
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return null;
+  if (y < 1990 || y > 2100 || m < 1 || m > 12 || d < 1) return null;
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  if (d > (m === 2 && leap ? 29 : DIM[m - 1])) return null;
+  return `${y}-${pad(m)}-${pad(d)}`;
+}
+const SERIAL_MIN = 32874, SERIAL_MAX = 73415; // Excelの日付の連番として読む範囲（1990/01/01〜2100/12/31）
+function serialToYmd(n) {
+  const dt = new Date((Math.floor(n) - 25569) * 86400000); // 25569 ＝ 1970/01/01
+  return ymd(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+}
+/** 日付の文字 → {d: 'YYYY-MM-DD'（読めないときは ''）, why: '' | 'empty' | 'noyear' | 'invalid'（暦にない）| 'unreadable'} */
+function parseDateInfo(s) {
+  let t = nfkc(s).replace(/\s+/g, ' ').replace(/\([月火水木金土日祝]\)/, '').trim();
+  if (!t) return {d: '', why: 'empty'};
+  t = t.replace(/[ T]\d{1,2}:\d{2}(?::\d{2})?$/, '').replace(/(日)\d{1,2}:\d{2}(?::\d{2})?$/, '$1').replace(/\s/g, '');
+  let m, d = null, shaped = false;
+  if ((m = t.match(/^(\d{4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})日?$/))) { shaped = true; d = ymd(+m[1], +m[2], +m[3]); }
+  else if ((m = t.match(/^(?:R|令和)(\d{1,2})[.\/\-年](\d{1,2})[.\/\-月](\d{1,2})日?$/i))) { shaped = true; d = ymd(2018 + Number(m[1]), +m[2], +m[3]); }
+  else if ((m = t.match(/^(\d{4})(\d{2})(\d{2})$/))) { shaped = true; d = ymd(+m[1], +m[2], +m[3]); }
+  else if ((m = t.match(/^(\d{5})(?:\.\d+)?$/)) && +m[1] >= SERIAL_MIN && +m[1] <= SERIAL_MAX) { shaped = true; d = serialToYmd(+m[1]); }
+  else if (/^\d{1,2}[\/\-.月]\d{1,2}日?$/.test(t)) return {d: '', why: 'noyear'};
+  if (d) return {d, why: ''};
+  return {d: '', why: shaped ? 'invalid' : 'unreadable'};
+}
+/** '' ＝ 空、null ＝ 読めない（暦にない日付・年がない・形が分からない）、それ以外は 'YYYY-MM-DD' */
+function parseDate(s) { const i = parseDateInfo(s); return i.d ? i.d : (i.why === 'empty' ? '' : null); }
+function dateWhy(label, raw, info) {
+  if (info.why === 'noyear') return `${label}「${raw}」に年がありません`;
+  if (info.why === 'invalid') return `${label}「${raw}」が日付として読めない（暦にない日付）`;
+  return `${label}「${raw}」が日付として読めない`;
+}
+const slash = d => (d ? d.replace(/-/g, '/') : '');
+const md = d => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '');
+/** 'YYYY-MM-DD' → Excelの日付の連番 */
+function toSerial(d) { return Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000) + 25569; }
+const numClean = s => nfkc(s).replace(/[,\s]/g, '').replace(/(MΩ|kΩ|Ω|M|A|V|℃)$/i, '');
+function parseNum(s) {
+  const t = numClean(s);
+  if (t === '') return '';
+  return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null;
+}
+/** 表示用：書かれたとおりの桁（24.0 は 24.0 のまま）。数字でなければ書かれたまま */
+const numShow = s => { const t = numClean(s); return /^-?\d+(\.\d+)?$/.test(t) ? t : str(s); };
+/** 測定値：数字／下限つきの値（∞・100以上・>2000・2000超）／読めない。下限つきの値は「以上」の基準の項目でだけ合否を付ける */
+function parseValue(s) {
+  const n = parseNum(s);
+  if (n === '') return {kind: 'empty'};
+  if (typeof n === 'number') return {kind: 'num', n};
+  const t = nfkc(s).replace(/[,\s]/g, '').replace(/(MΩ|kΩ|Ω)/gi, '');
+  if (/^(∞|無限大|OL|O\.L\.?|OVER|オーバー(レンジ)?)$/i.test(t)) return {kind: 'bound', n: Infinity, text: str(s)};
+  const m = t.match(/^(?:>=|>|≧|≥)(\d+(?:\.\d+)?)$/) || t.match(/^(\d+(?:\.\d+)?)(?:以上|超|over|\+)$/i);
+  if (m) return {kind: 'bound', n: Number(m[1]), text: str(s)};
+  return {kind: 'bad'};
+}
+
+/** 工期：着工日・竣功日が両方読めて、前後が合っているときだけ「工期の外」を点検する。できないときは理由を返す（黙って止めない） */
+function period(job) {
+  const A = parseDateInfo(job.chakko), B = parseDateInfo(job.shunko), notes = [];
+  const st = i => (i.why === 'empty' ? 'empty' : i.d ? 'ok' : 'bad');
+  const aS = st(A), bS = st(B), reversed = !!(A.d && B.d && B.d < A.d);
+  const bad = [];
+  if (aS === 'bad') bad.push(dateWhy('着工日', str(job.chakko), A));
+  if (bS === 'bad') bad.push(dateWhy('竣功日', str(job.shunko), B));
+  if (bad.length) notes.push({code: 'period_bad', msg: `${bad.join('・')}。工期が読めないので日付の点検（工期の外）ができていません`});
+  else if (reversed) notes.push({code: 'period_rev', msg: `竣功日（${slash(B.d)}）が着工日（${slash(A.d)}）より前です。工期が読めないので日付の点検（工期の外）ができていません`});
+  else if (aS === 'empty' || bS === 'empty') notes.push({code: 'period_empty', msg: `工期（${[aS === 'empty' ? '着工日' : '', bS === 'empty' ? '竣功日' : ''].filter(Boolean).join('・')}）が未入力なので、工期の外の点検はしていません`});
+  const ok = aS === 'ok' && bS === 'ok' && !reversed;
+  const show = (s, i) => (s === 'ok' ? slash(i.d) : s === 'empty' ? '（未入力）' : '（読めない日付）');
+  return {a: ok ? A.d : '', b: ok ? B.d : '', aS, bS, reversed, ok, notes, text: `${show(aS, A)} 〜 ${show(bS, B)}`};
+}
+const inPeriod = (d, P) => !P.ok || (d >= P.a && d <= P.b);
+
+/* ---------- 工種・基準（仮。御社と施主の様式に合わせて変える） ---------- */
+const KUBUN = ['着工前', '施工中', '測定', '完成'];
+const kosyuOf = (cfg, name) => { const n = key(name); return n ? cfg.kosyu.find(k => key(k.name) === n) || null : null; };
+const kijunOf = (cfg, id) => cfg.kijun.find(k => k.id === id) || null;
+const fileKey = f => nfkc(f).toLowerCase();
+/** 記事欄の工種の書き方（工種と区分が同じ名前なら二重に書かない） */
+const kosyuLabel = (name, kubun) => (kubun && key(kubun) !== key(name) ? `${name}（${kubun}）` : str(name));
+
+/** 1行の「いまの値」（手で直した値を上にかぶせる） */
+function eff(row) {
+  const o = row.ov || {}, out = {};
+  for (const k of FIELD_KEYS) out[k] = Object.prototype.hasOwnProperty.call(o, k) ? o[k] : row[k];
+  out.id = row.id; out.hold = !!row.hold; out.added = !!row.added;
+  out.holdWhy = out.hold ? (str(row.holdWhy) || HOLD_DEFAULT) : '';
+  return out;
+}
+/** 写真帳に載せるファイル（差し替え後があればそちら） */
+const useFile = e => (str(e.newFile) || str(e.file));
+const needsSashikae = e => /^(要|要差替|要差し替え|差し替える|差替|あり|○|〇)$/.test(key(e.sashikae));
+/** 差し替えの状態：なし／要（差し替え後がまだ）／済 */
+const isSashikaeDone = e => /^(済|済み|差し替え済み?|差替済み?|完了)$/.test(key(e.sashikae));
+function sashikaeState(e) {
+  if (str(e.newFile)) return '済';
+  if (needsSashikae(e)) return '要';
+  return isSashikaeDone(e) ? '済' : 'なし';
+}
+
+/** 差（%）の書き方：小数2桁。境目（±基準）の近くは、判定と食い違って見えない桁まで出す。判定は生の値でする */
+function pctFmt(pct, limit) {
+  const a = Math.abs(pct), over = limit != null && a > limit + 1e-9;
+  let dg = 2;
+  if (limit != null) for (; dg < 6; dg++) { if ((Number(a.toFixed(dg)) > limit) === over) break; }
+  const body = a.toFixed(dg), zero = Number(body) === 0;
+  // csv：画面と同じ桁の数字（1.20 は 1.20 のまま。Excel は数値として読む）
+  return {text: (zero ? '' : pct > 0 ? '+' : '-') + body + '%', num: zero ? 0 : Number((pct > 0 ? '' : '-') + body), csv: (zero || pct > 0 ? '' : '-') + body};
+}
+const fmtPct = (p, limit) => pctFmt(p, limit).text;
+
+/** 判定：{ok, text, rule} ok=null は判定できない。vShow・rShow は書かれたとおりの表示、bound は下限つきの値で合にしたもの */
+function judge(e, cfg) {
+  const ks = kosyuOf(cfg, e.kosyu);
+  if (!ks || !ks.item) return null;
+  const kj = kijunOf(cfg, ks.item);
+  if (!kj) return null;
+  const pv = parseValue(e.value);
+  const rule = kijunText(kj);
+  const base = {kj, rule, vShow: pv.kind === 'num' ? numShow(e.value) : pv.kind === 'bound' ? pv.text : '', unitShow: pv.kind === 'bound' && /Ω/.test(nfkc(pv.text)) ? '' : kj.unit, rShow: numShow(e.teikaku)};
+  if (pv.kind === 'empty') return Object.assign(base, {ok: null, v: '', text: '—'});
+  if (pv.kind === 'bad') return Object.assign(base, {ok: null, v: null, text: '—'});
+  if (pv.kind === 'bound') {
+    if (kj.type === 'min' && pv.n >= kj.value) return Object.assign(base, {ok: true, v: pv.text, bound: true, text: '合'});
+    return Object.assign(base, {ok: null, v: null, text: '—'});
+  }
+  const v = pv.n;
+  if (kj.type === 'min') return Object.assign(base, {ok: v >= kj.value, v, text: v >= kj.value ? '合' : '否'});
+  if (kj.type === 'max') return Object.assign(base, {ok: v <= kj.value, v, text: v <= kj.value ? '合' : '否'});
+  if (kj.type === 'rated') {
+    const r = parseNum(e.teikaku);
+    if (r === '' || r === null || r === 0) return Object.assign(base, {ok: null, v, text: '—'});
+    const pct = (v - r) / r * 100;
+    const ok = Math.abs(pct) <= kj.value + 1e-9;
+    const pf = pctFmt(pct, kj.value);
+    return Object.assign(base, {ok, v, r, pct, pctText: pf.text, pctNum: pf.num, pctCsv: pf.csv, text: ok ? '合' : '否'});
+  }
+  return null;
+}
+/** 測定値の表示（書かれたとおり＋単位） */
+const valueText = j => (j && j.vShow !== '' ? j.vShow + (j.unitShow ? ' ' + j.unitShow : '') : '');
+function kijunText(kj) {
+  if (kj.type === 'min') return `${kj.value} ${kj.unit} 以上`;
+  if (kj.type === 'max') return `${kj.value} ${kj.unit} 以下`;
+  return `定格の ±${kj.value}% 以内`;
+}
+/** 帳票に書く判定（保留の行は「保留」） */
+const judgeText = x => (x.hold ? '保留' : x.judge ? x.judge.text : '');
+/** 故障箇所の印の書き方（印1：○○／印2） */
+const marksText = list => (list || []).map((m, i) => `印${i + 1}${m && str(m.note) ? '：' + str(m.note) : ''}`).join('／');
+
+/* ---------- 点検（赤） ----------
+   cat：miss＝未入力／swap＝写真の差し替え漏れ／range＝測定値の範囲外／date＝日付の矛盾 */
+const CATS = [
+  {id: 'miss', label: '未入力'},
+  {id: 'swap', label: '写真の差し替え漏れ'},
+  {id: 'range', label: '測定値の範囲外'},
+  {id: 'date', label: '日付の矛盾'},
+];
+/** 一覧全体から、行ごとの点検に要る情報を作る */
+function context(rows, cfg, photos) {
+  const E = rows.map(eff);
+  const P = period(cfg.job);
+  // 同じ写真の二重使用：保留の行も帳票に載るので、保留の行が使っている写真も数える
+  const fileUse = {};
+  for (const e of E) { const f = fileKey(useFile(e)); if (f) (fileUse[f] = fileUse[f] || []).push(e); }
+  // 一覧No.の重なり
+  const noUse = {};
+  for (const e of E) { const k = key(e.no); if (k) noUse[k] = (noUse[k] || 0) + 1; }
+  // 場所ごとの日付（読める日付・工期内のものだけで比べる。保留の行も比べる＝保留にしても日付の矛盾は隠さない）
+  const byPlace = {};
+  for (const e of E) {
+    const d = parseDate(e.date), ks = kosyuOf(cfg, e.kosyu), p = key(e.basho);
+    if (!d || !ks || !p || !inPeriod(d, P)) continue;
+    (byPlace[p] = byPlace[p] || []).push({e, d, kubun: ks.kubun, item: ks.item || '', ks});
+  }
+  const photoKeys = photos ? new Set(Object.keys(photos).map(fileKey)) : null;
+  return {cfg, E, P, fileUse, noUse, byPlace, photoKeys, hasPhotos: !!(photoKeys && photoKeys.size)};
+}
+/** 行の赤。保留の行は、日付の矛盾だけ出す（保留が止めるのは値の確認待ち。日付の矛盾は隠さない） */
+function flagsOf(row, ctx) {
+  const all = flagsAll(row, ctx);
+  return row.hold ? all.filter(f => f.cat === 'date') : all;
+}
+function flagsAll(row, ctx) {
+  const e = eff(row), cfg = ctx.cfg, out = [];
+  const add = (cat, code, msg) => out.push({cat, code, msg});
+  const ks = kosyuOf(cfg, e.kosyu);
+  // 未入力
+  if ((ctx.noUse[key(e.no)] || 0) > 1) add('miss', 'dup_no', `一覧No.「${e.no}」がほかの行と重なっている（${ctx.noUse[key(e.no)]}行）`);
+  if (!str(e.file)) add('miss', 'miss_file', 'ファイル名が空');
+  if (!str(e.date)) add('miss', 'miss_date', '撮影日が空');
+  if (!str(e.basho)) add('miss', 'miss_basho', '場所が空');
+  if (!str(e.kosyu)) add('miss', 'miss_kosyu', '工種が空');
+  else if (!ks) add('miss', 'kosyu_unknown', `工種「${e.kosyu}」が工種の一覧にない`);
+  if (!str(e.naiyo)) add('miss', 'miss_naiyo', '内容が空');
+  if (ks && ks.item) {
+    const kj = kijunOf(cfg, ks.item), pv = parseValue(e.value);
+    if (pv.kind === 'empty') add('miss', 'miss_value', `${kj ? kj.name : '測定'}の測定値が空`);
+    else if (pv.kind === 'bad') add('miss', 'bad_value', `測定値「${e.value}」が数字として読めない`);
+    else if (pv.kind === 'bound' && kj && kj.type !== 'min') add('miss', 'bad_value', `測定値「${e.value}」は下限つきの値（∞・〜以上）なので、「${kj.type === 'max' ? '以下' : '定格の±%'}」の基準では数字として読めない`);
+    else if (pv.kind === 'bound' && kj && pv.n < kj.value) add('miss', 'bad_value', `測定値「${e.value}」は、下限が基準（${kijunText(kj)}）より小さいので合否を決められない`);
+    if (kj && kj.type === 'rated') {
+      const r = parseNum(e.teikaku);
+      if (r === '') add('miss', 'miss_teikaku', '定格値が空（判定できない）');
+      else if (r === null || r === 0) add('miss', 'bad_teikaku', `定格値「${e.teikaku}」が数字として読めない（判定できない）`);
+    }
+  }
+  // 写真の差し替え漏れ
+  if (needsSashikae(e) && !str(e.newFile)) add('swap', 'swap_pending', '「差し替え：要」なのに、差し替え後の写真が入っていない');
+  else if (isSashikaeDone(e) && !str(e.newFile)) add('swap', 'swap_done_empty', '「差し替え：済」なのに、差し替え後の写真が入っていない');
+  if (str(e.newFile) && fileKey(e.newFile) === fileKey(e.file)) add('swap', 'swap_same', `差し替え後が元と同じ写真（${e.file}）になっている`);
+  const f = fileKey(useFile(e));
+  if (f && (ctx.fileUse[f] || []).length > 1) {
+    const others = ctx.fileUse[f].filter(x => x.id !== e.id).map(x => 'No.' + x.no + (x.hold ? '（保留）' : '')).join('・');
+    add('swap', 'dup_file', `同じ写真（${useFile(e)}）を ${others} でも使っている`);
+  }
+  if (f && ctx.hasPhotos && !ctx.photoKeys.has(f)) add('swap', 'no_photo', `写真のファイル（${useFile(e)}）が、読み込んだ写真の中にない`);
+  // 測定値の範囲外
+  const j = judge(e, cfg);
+  if (j && j.ok === false) {
+    const detail = j.kj.type === 'rated' ? `${j.vShow} ${j.kj.unit}（定格 ${j.rShow} ${j.kj.unit} に対して ${j.pctText}）` : `${j.vShow} ${j.kj.unit}`;
+    add('range', 'range', `${j.kj.name} ${detail}。基準は ${j.rule}`);
+  }
+  // 日付の矛盾
+  const di = parseDateInfo(e.date), d = di.d, P = ctx.P;
+  if (!d && di.why !== 'empty') add('date', 'bad_date', dateWhy('撮影日', str(e.date), di));
+  else if (d && !inPeriod(d, P)) add('date', 'out_period', `撮影日 ${slash(d)} が工期（${slash(P.a)}〜${slash(P.b)}）の外`);
+  else if (d && ks) {
+    const list = ctx.byPlace[key(e.basho)] || [];
+    const sekou = list.filter(x => x.kubun === '施工中' && x.e.id !== e.id);
+    if (ks.kubun === '着工前') {
+      const later = list.filter(x => x.kubun !== '着工前' && x.e.id !== e.id && x.d < d).sort((a, b) => a.d < b.d ? -1 : 1);
+      if (later.length) add('date', 'order', `着工前の写真（${md(d)}）が、同じ場所の No.${later[0].e.no}（${later[0].e.kosyu}・${md(later[0].d)}）より後`);
+    } else if (ks.kubun === '完成') {
+      const after = list.filter(x => x.kubun !== '完成' && x.e.id !== e.id && x.d > d).sort((a, b) => a.d > b.d ? -1 : 1);
+      if (after.length) add('date', 'order', `完成の写真（${md(d)}）が、同じ場所の No.${after[0].e.no}（${after[0].e.kosyu}・${md(after[0].d)}）より前`);
+    } else if (ks.kubun === '測定' && ks.after) {
+      const need = sekou.filter(x => ks.after.includes(x.ks.name) && x.d > d).sort((a, b) => a.d > b.d ? -1 : 1);
+      if (need.length) add('date', 'order', `測定（${md(d)}）が、同じ場所の No.${need[0].e.no}（${need[0].e.kosyu}・${md(need[0].d)}）より前`);
+    }
+  }
+  return out;
+}
+
+/* ---------- 場所ごとの写真の欠け・一覧にない写真 ---------- */
+function places(rows, cfg) {
+  const seen = [];
+  for (const e of rows.map(eff)) if (str(e.basho) && !seen.some(p => key(p) === key(e.basho))) seen.push(str(e.basho));
+  const order = (cfg.placeOrder || []).map(key);
+  return seen.sort((a, b) => {
+    const ia = order.indexOf(key(a)), ib = order.indexOf(key(b));
+    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.localeCompare(b, 'ja', {numeric: true});
+  });
+}
+/** その場所に必要な写真（工種）。決めていなければ null（＝未設定。「そろっている」とは言わない） */
+function requiredOf(cfg, p) {
+  const r = Object.prototype.hasOwnProperty.call(cfg.required, p) ? cfg.required[p] : cfg.required['*'];
+  return Array.isArray(r) && r.length ? r : null;
+}
+function missingByPlace(rows, cfg) {
+  const out = [];
+  // 保留の行も「ある」と数える（保留は提出前チェックで別に止める）
+  const E = rows.map(eff);
+  for (const p of places(rows, cfg)) {
+    const here = E.filter(e => key(e.basho) === key(p));
+    for (const k of requiredOf(cfg, p) || []) if (!here.some(e => key(e.kosyu) === key(k))) out.push({basho: p, kosyu: k});
+  }
+  return out;
+}
+const unsetPlaces = (rows, cfg) => places(rows, cfg).filter(p => !requiredOf(cfg, p));
+function unusedPhotos(rows, photos) {
+  if (!photos) return [];
+  const used = new Set(rows.map(eff).flatMap(e => [fileKey(e.file), fileKey(e.newFile)]).filter(Boolean));
+  return Object.keys(photos).filter(f => !used.has(fileKey(f))).sort();
+}
+
+/** 一覧にない写真のうち、差し替え待ちの行の撮り直しらしいもの（例 IMG_0247.JPG → IMG_0247_2.JPG）→ {ファイル名: 行} */
+function retakeFor(rows, unused) {
+  const stem = f => nfkc(f).toLowerCase().replace(/\.[a-z0-9]+$/, '');
+  const pend = rows.map(eff).filter(e => !e.hold && needsSashikae(e) && !str(e.newFile) && str(e.file));
+  const out = {};
+  for (const f of unused) { const e = pend.find(p => stem(f) !== stem(p.file) && stem(f).startsWith(stem(p.file))); if (e) out[f] = e; }
+  return out;
+}
+
+/* ---------- 点検の集計 ---------- */
+function review(rows, cfg, photos) {
+  const ctx = context(rows, cfg, photos);
+  const items = rows.map(r => ({row: r, e: eff(r), flags: flagsOf(r, ctx)}));
+  const flagged = items.filter(x => x.flags.length);
+  const byCat = {};
+  for (const c of CATS) byCat[c.id] = items.filter(x => x.flags.some(f => f.cat === c.id)).length;
+  const missing = missingByPlace(rows, cfg);
+  const unset = unsetPlaces(rows, cfg);
+  const unused = unusedPhotos(rows, photos);
+  const holds = items.filter(x => x.e.hold);
+  const both = holds.filter(x => x.flags.length).length; // 保留で、日付の矛盾の赤もある行
+  const noPhotos = rows.length > 0 && !ctx.hasPhotos;
+  // 一覧全体にかかわる知らせ（点検ができていない理由。黙って止めない）
+  const notes = ctx.P.notes.slice();
+  if (noPhotos) notes.push({code: 'no_photos', msg: '写真がまだ読み込まれていません（写真のファイルがあるかの点検はしていません）'});
+  return {ctx, items, flagged, byCat, missing, unset, unused, holds, both, clean: rows.length - flagged.length - holds.length + both, total: rows.length, retake: retakeFor(rows, unused), period: ctx.P, noPhotos, notes};
+}
+
+/* ---------- 写真帳（並び：場所 → 着工前・施工中・測定・完成 → 撮影日 → 写真番号）。保留の行も「保留」と明示して載せる ---------- */
+function ledger(rows, cfg, photos) {
+  const ctx = context(rows, cfg, photos);
+  const pl = places(rows, cfg).map(key);
+  const items = rows.map(r => ({r, e: eff(r)})).map(({r, e}) => {
+    const ks = kosyuOf(cfg, e.kosyu);
+    return {row: r, e, ks, kubun: ks ? ks.kubun : '', d: parseDate(e.date) || '', flags: flagsOf(r, ctx), judge: judge(e, cfg), hold: e.hold, holdWhy: e.holdWhy};
+  });
+  // 区分が決まらない行（工種の一覧にない・空）は、その場所の最後に置く
+  const ku = x => { const i = KUBUN.indexOf(x.kubun); return i < 0 ? 99 : i; };
+  items.sort((a, b) => {
+    const pa = pl.indexOf(key(a.e.basho)), pb = pl.indexOf(key(b.e.basho));
+    return (pa < 0 ? 999 : pa) - (pb < 0 ? 999 : pb)
+      || ku(a) - ku(b)
+      || (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)
+      || (Number(a.e.no) || 0) - (Number(b.e.no) || 0);
+  });
+  items.forEach((x, i) => { x.seq = i + 1; x.newName = ledgerName(x, i + 1); });
+  return items;
+}
+function ledgerName(x, seq) {
+  const f = useFile(x.e), ext = (f.match(/\.[A-Za-z0-9]+$/) || ['.jpg'])[0].toLowerCase();
+  const clean = s => nfkc(s).replace(/[\\/:*?"<>|\s]/g, '');
+  return `${String(seq).padStart(3, '0')}_${clean(x.e.basho) || '場所なし'}_${clean(x.e.kosyu) || '工種なし'}${ext}`;
+}
+
+/* ---------- 測定記録（測定項目ごと）。件数＝合＋否＋保留＋判定なし ---------- */
+function tally(list) {
+  const t = {n: list.length, pass: 0, fail: 0, hold: 0, none: 0};
+  for (const x of list) { if (x.hold) t.hold++; else if (x.judge && x.judge.ok === true) t.pass++; else if (x.judge && x.judge.ok === false) t.fail++; else t.none++; }
+  return t;
+}
+const tallyText = t => `${t.n}件・合 ${t.pass}・否 ${t.fail}・保留 ${t.hold}${t.none ? `・判定なし ${t.none}` : ''}`;
+function measurements(rows, cfg) {
+  const L = ledger(rows, cfg, null);
+  return cfg.kijun.map(kj => { const list = L.filter(x => x.ks && x.ks.item === kj.id); return {kj, rows: list, tally: tally(list)}; }).filter(g => g.rows.length);
+}
+const measureTally = groups => tally(groups.flatMap(g => g.rows));
+
+/* ---------- 帳票の上に出す帯（保留・赤・写真の欠けを黙って落とさない） ---------- */
+function banners(rows, cfg, photos) {
+  const rv = review(rows, cfg, photos), out = [];
+  const nos = list => list.map(x => x.e.no).join('・');
+  if (rv.holds.length) out.push(`保留 ${rv.holds.length} 行を含みます。提出前に解決してください（一覧No. ${nos(rv.holds)}）`);
+  if (rv.flagged.length) out.push(`赤（未解決）の行を ${rv.flagged.length} 行含みます。提出前に直してください（一覧No. ${nos(rv.flagged)}）`);
+  if (rv.missing.length) out.push(`写真の欠け ${rv.missing.length} 件（${rv.missing.map(m => `${m.basho}の${m.kosyu}`).join('・')}）は、この書類に載っていません`);
+  for (const n of rv.notes) out.push(n.msg); // 点検ができていない理由（写真0枚・工期が空／読めない）
+  return out;
+}
+
+/* ---------- 提出前チェック表 ---------- */
+function checklist(rows, cfg, photos, manual) {
+  const rv = review(rows, cfg, photos);
+  const job = cfg.job, P = rv.period;
+  const jobMiss = [['kenmei', '工事件名'], ['sesyu', '施主'], ['chakko', '着工日'], ['shunko', '竣功日']].filter(([k]) => !str(job[k])).map(([, l]) => l);
+  const jobBad = P.aS === 'bad' || P.bS === 'bad' || P.reversed;
+  const jobDetail = [jobMiss.length ? '空：' + jobMiss.join('・') : '', P.aS === 'bad' ? '着工日が読めない' : '', P.bS === 'bad' ? '竣功日が読めない' : '', P.reversed ? '竣功日が着工日より前' : ''].filter(Boolean).join('／');
+  const meas = measurements(rows, cfg), t = measureTally(meas);
+  const placeDetail = [rv.missing.map(m => `${m.basho}の${m.kosyu}`).join('・'), rv.unset.length ? '必要な写真が未設定：' + rv.unset.join('・') : ''].filter(Boolean).join('／');
+  const auto = [
+    {id: 'job', label: '工事情報（件名・施主・工期）がそろっている', ok: !jobMiss.length && !jobBad, detail: jobDetail || '—'},
+    {id: 'photos', label: '写真を読み込んである', ok: !rv.noPhotos, detail: rv.noPhotos ? '写真がまだ読み込まれていません' : '—'},
+    {id: 'miss', label: '未入力がない', ok: rv.byCat.miss === 0, detail: rv.byCat.miss + '件'},
+    {id: 'swap', label: '写真の差し替え漏れがない（差し替え・使い回し・ファイルの有無）', ok: rv.byCat.swap === 0, detail: rv.byCat.swap + '件'},
+    {id: 'range', label: '測定値がすべて基準の内（否・未判定がない）', ok: rv.byCat.range === 0 && t.fail === 0 && t.hold === 0, detail: `測定 ${tallyText(t)}${t.hold ? `（保留 ${t.hold} 件は未判定）` : ''}`},
+    {id: 'date', label: '日付の矛盾がない（工期・着工前／施工中／完成の順）', ok: rv.byCat.date === 0 && P.ok, detail: rv.byCat.date + '件' + (P.ok ? '' : '・' + (P.aS === 'empty' || P.bS === 'empty' ? '工期が未入力なので工期の外の点検はしていません' : '工期が読めないので日付の点検ができていません'))},
+    {id: 'place', label: '場所ごとに必要な写真がそろっている', ok: rv.missing.length === 0 && rv.unset.length === 0, detail: placeDetail || '—'},
+    {id: 'hold', label: '保留にした行がない', ok: rv.holds.length === 0, detail: rv.holds.length ? rv.holds.map(x => 'No.' + x.e.no).join('・') : '—'},
+  ];
+  const man = (cfg.manualChecks || []).map(m => ({id: m.id, label: m.label, ok: !!(manual && manual.checks && manual.checks[m.id])}));
+  const who = manual ? str(manual.who) : '';
+  const autoOk = auto.every(a => a.ok), manOk = man.every(m => m.ok);
+  return {auto, manual: man, who, ready: autoOk && manOk && !!who, autoOk, manOk, review: rv, photoCount: rows.length, tally: t};
+}
+
+/* ---------- CSV ---------- */
+const csvCell = v => { const s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+// 先頭が = + - @ の値は Excel で式として動かないよう ' を付ける（ただの数字はそのまま）
+const safeCell = v => { const s = v == null ? '' : String(v); return /^[=+\-@\t\r]/.test(s) && !/^[+-]?\d+(\.\d+)?$/.test(s) ? "'" + s : s; };
+function toCSV(header, rows) { return [header].concat(rows).map(r => r.map(v => csvCell(safeCell(v))).join(',')).join('\r\n') + '\r\n'; }
+function toTSV(header, rows) { return [header].concat(rows).map(r => r.map(v => safeCell(v).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\r\n'); }
+
+function ledgerTable(rows, cfg, photos, marks) {
+  const header = ['写真帳の番号', '写真帳での名前', '一覧No.', 'ファイル名（使う写真）', '差し替え', '場所', '工種', '区分', '撮影日', '内容', '測定値', '単位', '判定', '故障箇所の印', '備考', '点検'];
+  const L = ledger(rows, cfg, photos);
+  const body = L.map(x => {
+    const j = x.judge, sw = str(x.e.newFile) ? `差し替え済み（${x.e.file} → ${x.e.newFile}）` : (needsSashikae(x.e) ? '要（未）' : '');
+    return [x.seq, x.newName, x.e.no, useFile(x.e), sw, x.e.basho, x.e.kosyu, x.kubun || '区分が未設定', slash(x.d) || x.e.date, x.e.naiyo,
+      j && j.vShow !== '' ? j.vShow : (str(x.e.value) || ''), j ? j.kj.unit : '', judgeText(x), marksText(marks && marks[x.e.id]), x.e.biko,
+      [x.hold ? `保留（${x.holdWhy}）` : ''].concat(x.flags.map(f => f.msg)).filter(Boolean).join('／') || 'OK'];
+  });
+  return {header, rows: body};
+}
+function measureTable(rows, cfg) {
+  const header = ['測定項目', '場所', '内容', '測定日', '測定値', '単位', '定格値', '差（％）', '基準（仮の値）', '判定', '一覧No.', '写真帳の番号', '保留の理由'];
+  const body = [];
+  for (const g of measurements(rows, cfg)) for (const x of g.rows) {
+    const j = x.judge;
+    body.push([g.kj.name, x.e.basho, x.e.naiyo, slash(x.d) || x.e.date, j && j.vShow !== '' ? j.vShow : str(x.e.value), g.kj.unit,
+      g.kj.type === 'rated' ? numShow(x.e.teikaku) : '', j && j.pct != null ? j.pctCsv : '', j ? j.rule : kijunText(g.kj), judgeText(x) || '—', x.e.no, x.seq, x.hold ? x.holdWhy : '']);
+  }
+  return {header, rows: body};
+}
+// 結果の語は Shift_JIS にある文字だけにする（✓ は Shift_JIS に無く「?」になる）
+function checkTable(cl, cfg) {
+  const header = ['区分', '確かめること', '結果', '中身'];
+  const body = cl.auto.map(a => ['自動', a.label, a.ok ? 'OK' : 'NG', a.detail])
+    .concat(cl.manual.map(m => ['人が確かめる', m.label, m.ok ? '済' : '未', '']))
+    .concat([['確認した人', '', cl.who ? '済' : '未', cl.who], ['結論', '提出できるか', cl.ready ? '提出できる' : 'まだ', `工事件名：${cfg.job.kenmei || '（未入力）'}`]]);
+  return {header, rows: body};
+}
+function issueTable(rows, cfg, photos) {
+  const rv = review(rows, cfg, photos);
+  const header = ['一覧No.', '場所', '工種', '撮影日', '状態', '種類', '中身'];
+  const body = [];
+  for (const x of rv.items) {
+    if (x.e.hold) body.push([x.e.no, x.e.basho, x.e.kosyu, x.e.date, '保留', '保留', x.e.holdWhy]);
+    for (const f of x.flags) body.push([x.e.no, x.e.basho, x.e.kosyu, x.e.date, '赤', CATS.find(c => c.id === f.cat).label, f.msg]);
+  }
+  for (const m of rv.missing) body.push(['', m.basho, m.kosyu, '', '赤', '写真の欠け', `${m.basho}の「${m.kosyu}」の写真がない`]);
+  for (const p of rv.unset) body.push(['', p, '', '', '赤', '写真の欠け', `${p}の必要な写真が未設定`]);
+  for (const n of rv.notes) body.push(['', '', '', '', '赤', '一覧の全体', n.msg]);
+  return {header, rows: body};
+}
+const TEMPLATE_HEADER = ['一覧No.', 'ファイル名', '撮影日', '場所', '工種', '内容', '測定値', '定格値', '差し替え', '差し替え後', '備考'];
+/** 直した写真の一覧（①と同じ列＋保留の印）。差し替えは画面と同じ言葉（要／済） */
+function rowsToTable(rows) {
+  return [TEMPLATE_HEADER.concat(['保留'])].concat(rows.map(r => { const e = eff(r); const sw = sashikaeState(e); return [e.no, e.file, e.date, e.basho, e.kosyu, e.naiyo, e.value, e.teikaku, sw === 'なし' ? '' : sw, e.newFile, e.biko, e.hold ? `保留：${e.holdWhy}` : '']; }));
+}
+
+/* ---------- Shift_JIS（Excel で文字化けしにくい形） ---------- */
+let SJIS = null;
+function sjisMap() {
+  if (SJIS) return SJIS;
+  const m = new Map();
+  for (let b = 0; b < 0x80; b++) m.set(String.fromCharCode(b), [b]);
+  for (let b = 0xa1; b <= 0xdf; b++) m.set(String.fromCharCode(0xff61 + b - 0xa1), [b]);
+  const dec = new TextDecoder('shift_jis');
+  for (let a = 0x81; a <= 0xfc; a++) {
+    if (a >= 0xa0 && a <= 0xdf) continue;
+    for (let b = 0x40; b <= 0xfc; b++) {
+      if (b === 0x7f) continue;
+      const s = dec.decode(new Uint8Array([a, b]));
+      if (s.length === 1 && s !== '�' && !m.has(s)) m.set(s, [a, b]);
+    }
+  }
+  SJIS = m;
+  return m;
+}
+const SJIS_FIX = {'〜': '～', '−': '－', '—': '―', 'Ω': 'Ω'};
+const sjisBytes = ch => { const m = sjisMap(); return m.get(ch) || (SJIS_FIX[ch] && m.get(SJIS_FIX[ch])) || null; };
+function encodeSJIS(s) {
+  const out = [];
+  for (const ch of String(s)) { const b = sjisBytes(ch); if (b) out.push(...b); else out.push(0x3f); }
+  return new Uint8Array(out);
+}
+/** Shift_JIS に無い文字（そのまま書き出すと「?」になる文字）の一覧 */
+function sjisMissing(s) {
+  const out = [];
+  for (const ch of String(s)) if (!sjisBytes(ch) && !out.includes(ch)) out.push(ch);
+  return out;
+}
+function encodeCSV(text, enc) {
+  if (enc === 'sjis') return encodeSJIS(text);
+  const u = new TextEncoder().encode(text), out = new Uint8Array(u.length + 3);
+  out.set([0xef, 0xbb, 0xbf]); out.set(u, 3);
+  return out;
+}
+
+return {
+  FIELDS, FIELD_KEYS, KUBUN, CATS, TEMPLATE_HEADER, HOLD_DEFAULT,
+  nfkc, str, clone, key, slash, md,
+  parseCSV, decodeBytes, guessMapping, tableToRows, mappingText, unusedColumns, headerLooksLikeData, parseValue, numShow, valueText, parseDate, parseDateInfo, dateWhy, toSerial, parseNum, period,
+  kosyuOf, kijunOf, kijunText, kosyuLabel, eff, useFile, needsSashikae, sashikaeState, judge, judgeText, marksText, fmtPct, pctFmt, inPeriod,
+  context, flagsOf, places, requiredOf, missingByPlace, unsetPlaces, unusedPhotos, retakeFor, review, ledger, measurements, tally, tallyText, measureTally, banners, checklist,
+  toCSV, toTSV, ledgerTable, measureTable, checkTable, issueTable, rowsToTable, sjisMap, encodeSJIS, sjisMissing, encodeCSV,
+};
+});
+
+// xlsx.js — Excel（.xlsx）を外部の道具なしで作る：表紙・写真を貼った工事写真帳・測定記録（判定は式）・提出前チェック表
+// 中身は Office Open XML（zip の中に XML と画像）。圧縮はしない（store）。画面に依存しない
+(function (root, factory) {
+  const m = factory();
+  if (typeof module === 'object' && module.exports) module.exports = m; else root.Xlsx = m;
+})(typeof self !== 'undefined' ? self : this, function () {
+'use strict';
+
+/* ---------- zip（無圧縮） ---------- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+const enc = s => new TextEncoder().encode(s);
+function zip(files) {
+  const parts = [], central = [];
+  let offset = 0;
+  const u16 = v => [v & 0xff, (v >>> 8) & 0xff], u32 = v => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff];
+  for (const f of files) {
+    const name = enc(f.name), data = typeof f.data === 'string' ? enc(f.data) : f.data, crc = crc32(data);
+    const local = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0)]);
+    parts.push(local, name, data);
+    central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), name);
+    offset += local.length + name.length + data.length;
+  }
+  const csize = central.reduce((a, p) => a + p.length, 0);
+  const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(csize), ...u32(offset), ...u16(0)]);
+  const all = parts.concat(central, [end]), out = new Uint8Array(all.reduce((a, p) => a + p.length, 0));
+  let p = 0; for (const a of all) { out.set(a, p); p += a.length; }
+  return out;
+}
+
+/* ---------- XML ---------- */
+const x = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+const colName = i => { let s = ''; i += 1; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+const FONT = 'BIZ UDPゴシック';
+// スタイル番号：0 ふつう／1 項目（網掛け・太字・罫）／2 値（罫・折り返し）／3 表題（大・中央）／4 赤（罫・太字・朱）／5 見出し（太字）／6 小さい補足／7 数値（罫・右寄せ）
+// 8 日付（罫・yyyy/mm/dd）／9 差％（罫・右寄せ・符号つき小数2桁）／10 写真帳の番号（罫・000）／11 帯（朱・太字・折り返し）／12 判定（罫・中央）／13 中央（表紙の小見出し）
+// 14・15・16 数値（小数1桁・2桁・3桁。一覧に書かれたとおりの桁で出す）
+const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="5"><numFmt numFmtId="164" formatCode="yyyy/mm/dd"/><numFmt numFmtId="165" formatCode="+0.00;-0.00;0.00"/><numFmt numFmtId="166" formatCode="000"/><numFmt numFmtId="167" formatCode="0.0"/><numFmt numFmtId="168" formatCode="0.000"/></numFmts>
+<fonts count="5"><font><sz val="10.5"/><name val="${FONT}"/><family val="3"/><charset val="128"/></font><font><b/><sz val="10.5"/><name val="${FONT}"/><family val="3"/><charset val="128"/></font><font><b/><sz val="18"/><name val="BIZ UDP明朝 Medium"/><family val="1"/><charset val="128"/></font><font><b/><sz val="10.5"/><color rgb="FFC4261D"/><name val="${FONT}"/><family val="3"/><charset val="128"/></font><font><sz val="9"/><color rgb="FF5A5A57"/><name val="${FONT}"/><family val="3"/><charset val="128"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEFEFEA"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDF0EE"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF1C1C1C"/></left><right style="thin"><color rgb="FF1C1C1C"/></right><top style="thin"><color rgb="FF1C1C1C"/></top><bottom style="thin"><color rgb="FF1C1C1C"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="17">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="167" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+<xf numFmtId="2" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+<xf numFmtId="168" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="標準" xfId="0" builtinId="0"/></cellStyles>
+<dxfs count="1"><dxf><font><b/><color rgb="FFC4261D"/></font><fill><patternFill><bgColor rgb="FFFDF0EE"/></patternFill></fill></dxf></dxfs>
+</styleSheet>`;
+
+/** sheet = {name, cols:[幅], rows:[{h, cells:[{v, s}|null]}], merges:['A1:C1'], images:[{row, col, cx, cy, data, ext, dx, dy}], breaks:[行番号], landscape} */
+function sheetXML(sh, hasDrawing) {
+  let h = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" view="pageBreakPreview" zoomScaleNormal="100" zoomScaleSheetLayoutView="85"/></sheetViews><sheetFormatPr defaultRowHeight="18"/>`;
+  if (sh.cols && sh.cols.length) h += '<cols>' + sh.cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>';
+  h += '<sheetData>';
+  sh.rows.forEach((r, ri) => {
+    if (!r) return;
+    h += `<row r="${ri + 1}"${r.h ? ` ht="${r.h}" customHeight="1"` : ''}>`;
+    (r.cells || []).forEach((c, ci) => {
+      if (!c) return;
+      const ref = colName(ci) + (ri + 1), s = c.s ? ` s="${c.s}"` : '';
+      if (c.f != null) {
+        // 式：計算済みの値も入れておく（開いた直後から表示される）。Excel は開いたときに計算し直す
+        if (typeof c.v === 'number' && Number.isFinite(c.v)) h += `<c r="${ref}"${s}><f>${x(c.f)}</f><v>${c.v}</v></c>`;
+        else h += `<c r="${ref}"${s} t="str"><f>${x(c.f)}</f><v>${x(c.v)}</v></c>`;
+      }
+      else if (c.v === '' || c.v == null) h += `<c r="${ref}"${s}/>`;
+      else if (typeof c.v === 'number' && Number.isFinite(c.v)) h += `<c r="${ref}"${s}><v>${c.v}</v></c>`;
+      else h += `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${x(c.v)}</t></is></c>`;
+    });
+    h += '</row>';
+  });
+  h += '</sheetData>';
+  if (sh.merges && sh.merges.length) h += `<mergeCells count="${sh.merges.length}">` + sh.merges.map(m => `<mergeCell ref="${m}"/>`).join('') + '</mergeCells>';
+  // 判定が「否」のマスは朱にする（Excel側で値を直して判定が変わっても色が付いてくる）
+  if (sh.cf && sh.cf.length) h += sh.cf.map((c, i) => (c.formula
+    ? `<conditionalFormatting sqref="${c.sqref}"><cfRule type="expression" dxfId="0" priority="${i + 1}"><formula>${x(c.formula)}</formula></cfRule></conditionalFormatting>`
+    : `<conditionalFormatting sqref="${c.sqref}"><cfRule type="cellIs" dxfId="0" priority="${i + 1}" operator="equal"><formula>"${x(c.equal)}"</formula></cfRule></conditionalFormatting>`)).join('');
+  h += `<pageMargins left="0.5" right="0.4" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="${sh.landscape ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>`;
+  if (sh.footer) h += `<headerFooter><oddFooter>${x(sh.footer)}</oddFooter></headerFooter>`;
+  if (sh.breaks && sh.breaks.length) h += `<rowBreaks count="${sh.breaks.length}" manualBreakCount="${sh.breaks.length}">` + sh.breaks.map(b => `<brk id="${b}" max="16383" man="1"/>`).join('') + '</rowBreaks>';
+  if (hasDrawing) h += '<drawing r:id="rId1"/>';
+  return h + '</worksheet>';
+}
+function drawingXML(images, startIdx) {
+  let h = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`;
+  images.forEach((im, i) => {
+    const id = i + 1;
+    // 2つのセルで位置を決める（Excel が自分で書く形）。行の高さ（EMU）から「終わりのセル」を計算する
+    const rowEmu = im.rowEmu || 18 * 12700, endY = (im.dy || 0) + im.cy, endX = (im.dx || 0) + im.cx;
+    const toRow = im.row + Math.floor(endY / rowEmu), toRowOff = endY % rowEmu;
+    h += `<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>${im.col}</xdr:col><xdr:colOff>${im.dx || 0}</xdr:colOff><xdr:row>${im.row}</xdr:row><xdr:rowOff>${im.dy || 0}</xdr:rowOff></xdr:from><xdr:to><xdr:col>${im.col}</xdr:col><xdr:colOff>${endX}</xdr:colOff><xdr:row>${toRow}</xdr:row><xdr:rowOff>${toRowOff}</xdr:rowOff></xdr:to><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${id + 1}" name="写真 ${id}" descr="${x(im.name || '')}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${id}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${im.cx}" cy="${im.cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln w="6350"><a:solidFill><a:srgbClr val="1C1C1C"/></a:solidFill></a:ln></xdr:spPr></xdr:pic><xdr:clientData/></xdr:twoCellAnchor>`;
+  });
+  return h + '</xdr:wsDr>';
+}
+function build(sheets) {
+  const files = [], ct = [], wbRels = [], wbSheets = [];
+  let media = 0, drawing = 0;
+  sheets.forEach((sh, i) => {
+    const n = i + 1, imgs = sh.images || [];
+    files.push({name: `xl/worksheets/sheet${n}.xml`, data: sheetXML(sh, imgs.length > 0)});
+    ct.push(`<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
+    wbRels.push(`<Relationship Id="rId${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${n}.xml"/>`);
+    wbSheets.push(`<sheet name="${x(sh.name).slice(0, 31)}" sheetId="${n}" r:id="rId${n}"/>`);
+    if (imgs.length) {
+      drawing += 1;
+      files.push({name: `xl/worksheets/_rels/sheet${n}.xml.rels`, data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${drawing}.xml"/></Relationships>`});
+      files.push({name: `xl/drawings/drawing${drawing}.xml`, data: drawingXML(imgs)});
+      ct.push(`<Override PartName="/xl/drawings/drawing${drawing}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`);
+      const rels = imgs.map((im, j) => { media += 1; const name = `image${media}.${im.ext === 'png' ? 'png' : 'jpeg'}`; files.push({name: `xl/media/${name}`, data: im.data}); return `<Relationship Id="rId${j + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${name}"/>`; });
+      files.push({name: `xl/drawings/_rels/drawing${drawing}.xml.rels`, data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join('')}</Relationships>`});
+    }
+  });
+  const defined = sheets.map((sh, i) => sh.printTitle ? `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${x(sh.name)}'!${sh.printTitle}</definedName>` : '').join('');
+  files.unshift(
+    {name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${ct.join('')}</Types>`},
+    {name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${wbSheets.join('')}</sheets>${defined ? `<definedNames>${defined}</definedNames>` : ''}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`},
+    {name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${wbRels.join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {name: 'xl/styles.xml', data: STYLES},
+  );
+  return zip(files);
+}
+
+/* ---------- 竣功書類の4枚（表紙・工事写真帳・測定記録・提出前チェック表）を組み立てる ----------
+   d = {job, periodText, sample, today, L（Core.ledger）, imgs {行のid: {data, ext, w, h}}, marks {行のid: [{x, y, note}]},
+        groups（Core.measurements）, tally, kijun（cfg.kijun）, chk（Core.checkTable）, banners（Core.banners）, parseNum, kosyuLabel, marksText}
+   測定記録は、基準値をシートの上に置き、差（％）と判定を式にする（Excel側で測定値・基準値を直すと判定が変わる）。
+   工事写真帳の測定値・判定は、測定記録のセルを見る式にする（測定記録を直すと写真帳も変わり、2枚が食い違わない） */
+const EMU_PER_PX = 9525;
+const serial = d => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86400000) + 25569;
+const MS = "'測定記録'!"; // 写真帳から測定記録のセルを見るときの頭
+function koji(d) {
+  const S1 = 1, S2 = 2, TITLE = 3, RED = 4, SMALL = 6, NUM = 7, DATE = 8, PCT = 9, SEQ = 10, BANNER = 11, JUDGE = 12, CENTER = 13, NUMD = [7, 14, 15, 16];
+  const job = d.job, L = d.L, imgs = d.imgs || {}, banners = d.banners || [];
+  const sampleNote = d.sample ? '見本（架空の工事・架空の写真）。' : '';
+  const sheetOf = (lastCol) => {
+    const rows = [], merges = [];
+    const push = (h, cells, mergeAll) => { rows.push({h, cells}); if (mergeAll) merges.push(`A${rows.length}:${lastCol}${rows.length}`); return rows.length; };
+    const addBanners = () => { for (const b of banners) push(b.length > 70 ? 32 : 18, [{v: b, s: BANNER}], true); };
+    return {rows, merges, push, addBanners};
+  };
+  const numOrText = v => (/^\d+$/.test(String(v)) ? Number(v) : String(v == null ? '' : v));
+  // 一覧に書かれたとおりの桁で出す（24.0 は 24.0）。数値でなければ文字のまま朱で出す
+  const decimals = raw => { const m = String(raw == null ? '' : raw).normalize('NFKC').replace(/[,\s]/g, '').match(/^-?\d+\.(\d+)/); return m ? Math.min(3, m[1].length) : 0; };
+  const numCell = (n, raw) => (typeof n === 'number' ? {v: n, s: NUMD[decimals(raw)]} : {v: raw || '', s: raw ? RED : NUM});
+  const fix2 = p => (Number(Math.abs(p).toFixed(2)) === 0 ? '' : p > 0 ? '+' : '-') + Math.abs(p).toFixed(2);
+
+  /* 表紙 */
+  const cv = sheetOf('C');
+  cv.push(40, []);
+  cv.push(20, [{v: '竣功書類', s: CENTER}], true);
+  cv.push(44, [{v: '工 事 写 真 帳', s: TITLE}], true);
+  cv.push(16, []);
+  cv.addBanners();
+  const nHold = L.filter(it => it.hold).length;
+  for (const [lab, val] of [['工事件名', job.kenmei], ['施工場所', job.basho], ['施主', job.sesyu], ['工期', d.periodText], ['施工者', job.sekosha], ['写真の枚数', `${L.length}枚${nHold ? `（うち保留 ${nHold}）` : ''}`], ['作成日', d.today]]) cv.push(26, [null, {v: lab, s: S1}, {v: val || '（未入力）', s: val ? S2 : RED}]);
+  cv.push(10, []);
+  cv.push(18, [{v: `${sampleNote}様式は仮です（御社の様式に合わせて作り直します）。`, s: SMALL}], true);
+  const sheet0 = {name: '表紙', cols: [8, 18, 58], rows: cv.rows, merges: cv.merges};
+
+  /* 測定記録（先に組み立てて、行の番号を写真帳から見られるようにする） */
+  const m = sheetOf('M'), mrow = {};
+  m.push(30, [{v: '測 定 記 録 表', s: TITLE}], true);
+  m.push(18, [{v: `工事件名：${job.kenmei || '（未入力）'}　施主：${job.sesyu || '（未入力）'}　${sampleNote}様式は仮です`, s: SMALL}], true);
+  m.push(18, [{v: `測定器：${job.sokuteiki || '　　　　　　'}　　測定者：${job.sokuteisha || '　　　　　　'}　　天候：${job.tenko || '　　　　'}　　気温：${job.kion || '　　　　'}`, s: 0}], true);
+  m.addBanners();
+  m.push(6, []);
+  m.push(18, [{v: '基準値（御社の様式に合わせる前の仮の値・根拠は未確認）。下の「基準値」を書き換えると、測定の表と工事写真帳の判定（式）が変わります。', s: SMALL}], true);
+  m.push(22, ['測定項目', '基準の種類', '基準値', '単位'].map(v => ({v, s: S1})));
+  const kRow = {};
+  for (const kj of d.kijun) kRow[kj.id] = m.push(20, [{v: kj.name, s: S2}, {v: kj.type === 'min' ? '以上' : kj.type === 'max' ? '以下' : '定格の±（％）以内', s: S2}, {v: kj.value, s: NUM}, {v: kj.type === 'rated' ? '%' : kj.unit, s: S2}]);
+  m.push(8, []);
+  const HEADER = ['測定項目', '場所', '内容', '測定日', '測定値', '単位', '定格値', '差（％）', '基準（仮の値）', '判定', '一覧No.', '写真帳の番号', '備考'];
+  m.push(22, HEADER.map(v => ({v, s: S1})));
+  const first = m.rows.length + 1;
+  const cf = [];
+  for (const g of d.groups) for (const it of g.rows) {
+    const r = m.rows.length + 1, e = it.e, j = it.judge, kj = g.kj, K = `$C$${kRow[kj.id]}`;
+    const bound = !!(j && j.bound); // 下限つきの値（∞・100以上 など）。数値でないので式にせず、書かれたまま出す
+    const v = d.parseNum(e.value), t = kj.type === 'rated' ? d.parseNum(e.teikaku) : '';
+    const rule = kj.type === 'min' ? {f: `${K}&" ${kj.unit} 以上"`} : kj.type === 'max' ? {f: `${K}&" ${kj.unit} 以下"`} : {f: `"定格の ±"&${K}&"% 以内"`};
+    const diff = kj.type === 'rated' ? {f: `IF(AND(ISNUMBER(E${r}),ISNUMBER(G${r})),IF(G${r}=0,"",(E${r}-G${r})/G${r}*100),"")`, v: j && j.pct != null ? j.pct : '', s: PCT} : {v: '', s: PCT};
+    const jf = kj.type === 'min' ? `IF(NOT(ISNUMBER(E${r})),"—",IF(E${r}>=${K},"合","否"))`
+      : kj.type === 'max' ? `IF(NOT(ISNUMBER(E${r})),"—",IF(E${r}<=${K},"合","否"))`
+      : `IF(NOT(ISNUMBER(H${r})),"—",IF(ABS(H${r})<=${K}+0.000000001,"合","否"))`;
+    // 保留の行は判定の式を入れず「保留」と書く（黙って合・否にしない）。下限つきの値は式にできないので文字「合」と備考
+    const jd = it.hold ? {v: '保留', s: JUDGE} : bound ? {v: '合', s: JUDGE} : {f: jf, v: j ? j.text : '—', s: JUDGE};
+    const biko = [it.hold ? `保留：${it.holdWhy}` : '', bound ? `「${e.value}」は下限つきの値のため式なし（「以上」の基準に対して合。数値に直すと式にできます）` : ''].filter(Boolean).join('　');
+    mrow[e.id] = {r, bound, hold: it.hold};
+    m.push(20, [{v: kj.name, s: S2}, {v: e.basho, s: S2}, {v: e.naiyo, s: S2}, it.d ? {v: serial(it.d), s: DATE} : {v: e.date, s: e.date ? RED : S2},
+      bound ? {v: e.value, s: NUM} : numCell(v, e.value), {v: kj.unit, s: S2}, kj.type === 'rated' ? numCell(t, e.teikaku) : {v: '', s: NUM}, diff,
+      Object.assign({v: ruleText(kj), s: S2}, rule), jd, {v: numOrText(e.no), s: NUM}, {v: it.seq, s: SEQ}, {v: biko, s: it.hold ? RED : S2}]);
+  }
+  const last = m.rows.length;
+  if (last >= first) {
+    cf.push({sqref: `J${first}:J${last}`, equal: '否'}, {sqref: `J${first}:J${last}`, equal: '保留'});
+    const T = d.tally;
+    m.push(6, []);
+    m.push(22, [{v: '集計', s: S1}, {v: '件数', s: S1}, {f: `COUNTA(A${first}:A${last})`, v: T.n, s: NUM}, {v: '合', s: S1}, {f: `COUNTIF(J${first}:J${last},"合")`, v: T.pass, s: NUM}, {v: '否', s: S1}, {f: `COUNTIF(J${first}:J${last},"否")`, v: T.fail, s: NUM},
+      {v: '保留', s: S1}, {f: `COUNTIF(J${first}:J${last},"保留")`, v: T.hold, s: NUM}, {v: '判定なし', s: S1}, {f: `COUNTIF(J${first}:J${last},"—")`, v: T.none, s: NUM}]);
+  } else m.push(20, [{v: '測定の行がありません（工種が「測定」の行を一覧に入れると、ここに並びます）', s: SMALL}], true);
+  m.push(6, []);
+  m.push(18, [{v: '「一覧No.」は写真の一覧の番号、「写真帳の番号」は工事写真帳の並び順の番号です（両者はずれることがあります）。', s: SMALL}], true);
+  const sheet2 = {name: '測定記録', cols: [13, 14, 22, 12, 10, 6, 9, 9, 18, 7, 8, 10, 24], rows: m.rows, merges: m.merges, landscape: true, footer: '&C&P / &N', cf};
+
+  /* 工事写真帳（1枚の写真に9行×21pt＝約6.7cm・1ページ3枚） */
+  const PER = 3, ROWS = 9, RH = 21;
+  const p1 = sheetOf('C'), images = [], breaks = [], cf1 = [];
+  p1.push(30, [{v: '工 事 写 真 帳', s: TITLE}], true);
+  p1.push(18, [{v: `工事件名：${job.kenmei || '（未入力）'}　施主：${job.sesyu || '（未入力）'}　工期：${d.periodText}　施工者：${job.sekosha || '（未入力）'}`, s: SMALL}], true);
+  p1.addBanners();
+  p1.push(6, []);
+  L.forEach((it, i) => {
+    if (i > 0 && i % PER === 0) breaks.push(p1.rows.length);
+    const top = p1.rows.length, e = it.e, j = it.judge, mk = d.marksText((d.marks || {})[e.id]);
+    const mr = mrow[e.id], unit = j ? j.kj.unit : '';
+    const unsolved = it.flags.length ? `未解決：${it.flags.map(f => f.msg).join('／')}` : '';
+    let measCell, judgeCell;
+    if (mr && !mr.bound) {
+      // 測定値・判定は測定記録のセルを見る式（保存値つき）。測定記録を直すと、ここも変わる
+      const R = c => `${MS}${c}${mr.r}`, v = d.parseNum(e.value);
+      const shown = typeof v === 'number' ? String(v) : String(e.value || '');
+      const ratedOn = j && j.kj.type === 'rated';
+      const mf = `IF(${R('E')}="","（空）",${R('E')}&" "&${R('F')})` + (ratedOn ? `&IF(ISNUMBER(${R('H')}),"（定格 "&${R('G')}&" "&${R('F')}&"・差 "&TEXT(${R('H')},"+0.00;-0.00;0.00")&"%）","")` : '');
+      const mv = (shown === '' ? '（空）' : `${shown} ${unit}`) + (ratedOn && j.pct != null ? `（定格 ${j.r} ${unit}・差 ${fix2(j.pct)}%）` : '');
+      measCell = {f: mf, v: mv, s: S2};
+      judgeCell = {f: `${R('J')}&"（基準 "&${R('I')}&"・仮の値）"`, v: `${it.hold ? '保留' : j ? j.text : '—'}（基準 ${j ? j.rule : ''}・仮の値）`, s: S2};
+    } else {
+      const meas1 = j ? (j.vShow !== '' ? j.vShow + (j.unitShow ? ' ' + j.unitShow : '') : '（空）') : (e.value ? `${e.value}（測定の工種ではないので判定なし）` : '');
+      measCell = {v: meas1, s: S2};
+      judgeCell = it.hold ? {v: '保留（確認待ち）', s: RED} : {v: j ? `${j.text}（基準 ${j.rule}・仮の値）` : '', s: j && j.ok === false ? RED : S2};
+    }
+    const lines = [
+      ['写真番号', {v: `${String(it.seq).padStart(3, '0')}（一覧 No.${e.no}）`, s: S2}],
+      ['工種', {v: d.kosyuLabel(e.kosyu, it.kubun) || '（空）', s: e.kosyu ? S2 : RED}],
+      ['場所', {v: e.basho || '（空）', s: e.basho ? S2 : RED}],
+      ['撮影日', it.d ? {v: serial(it.d), s: DATE} : {v: e.date || '（空）', s: RED}],
+      ['内容', {v: e.naiyo, s: S2}],
+      ['故障箇所', {v: mk, s: mk ? RED : S2}],
+      ['測定値', measCell],
+      ['判定', judgeCell],
+      ['備考', {v: [e.newFile ? `差し替え済み（${e.file} → ${e.newFile}）` : '', e.biko, it.hold ? `保留：${it.holdWhy}` : '', unsolved].filter(Boolean).join('　'), s: it.hold || unsolved ? RED : S2}],
+    ];
+    for (let k = 0; k < ROWS; k++) p1.push(RH, [{v: '', s: S2}, {v: lines[k][0], s: S1}, lines[k][1]]);
+    if (judgeCell.f) { const c = `C${top + 8}`; cf1.push({sqref: c, formula: `OR(LEFT(${c},1)="否",LEFT(${c},2)="保留")`}); }
+    p1.merges.push(`A${top + 1}:A${top + ROWS}`);
+    const im = imgs[e.id];
+    if (im) {
+      const boxW = 56 * 7 + 5, boxH = ROWS * RH * 96 / 72; // 列Aの幅（文字56）と9行の高さを画素に
+      const sc = Math.min((boxW - 12) / im.w, (boxH - 12) / im.h);
+      images.push({row: top, col: 0, dx: 6 * EMU_PER_PX, dy: 6 * EMU_PER_PX, cx: Math.round(im.w * sc * EMU_PER_PX), cy: Math.round(im.h * sc * EMU_PER_PX), data: im.data, ext: im.ext, name: it.newName || '', rowEmu: RH * 12700});
+    } else p1.rows[top].cells[0] = {v: e.file ? `写真なし（${e.file}）` : '写真なし（ファイル名が空）', s: RED};
+    p1.push(6, []);
+  });
+  const sheet1 = {name: '工事写真帳', cols: [56, 10, 40], rows: p1.rows, merges: p1.merges, images, breaks, printTitle: '$1:$2', footer: '&C&P / &N', cf: cf1};
+
+  /* 提出前チェック表 */
+  const c = sheetOf('D'), chk = d.chk;
+  c.push(30, [{v: '提 出 前 チ ェ ッ ク 表', s: TITLE}], true);
+  c.push(18, [{v: `工事件名：${job.kenmei || '（未入力）'}`, s: SMALL}], true);
+  c.addBanners();
+  c.push(6, []);
+  c.push(22, chk.header.map(v => ({v, s: S1})));
+  for (const r of chk.rows) c.push(22, r.map((v, i) => ({v, s: i === 2 && (v === 'NG' || v === '未' || v === 'まだ') ? RED : S2})));
+  const sheet3 = {name: '提出前チェック表', cols: [14, 56, 10, 40], rows: c.rows, merges: c.merges, footer: '&C&P / &N'};
+  return build([sheet0, sheet1, sheet2, sheet3]);
+}
+const ruleText = kj => (kj.type === 'min' ? `${kj.value} ${kj.unit} 以上` : kj.type === 'max' ? `${kj.value} ${kj.unit} 以下` : `定格の ±${kj.value}% 以内`);
+
+return {crc32, zip, build, koji, colName};
+});
+
+// sample.js — 見本（すべて架空）：工事情報・工種・測定の基準（仮）・写真の一覧・写真の絵
+(function (root, factory) {
+  const m = factory();
+  if (typeof module === 'object' && module.exports) module.exports = m; else root.Sample = m;
+})(typeof self !== 'undefined' ? self : this, function () {
+'use strict';
+
+/* ---------- 設定の初期値（工種・基準・必要な写真は仮。御社と施主の様式に合わせて変える） ---------- */
+const CONFIG = {
+  job: {
+    kenmei: '架空駅構内 分岐器融雪設備 更新工事（見本）',
+    sesyu: '見本鉄道株式会社（架空）',
+    basho: '架空駅 構内',
+    chakko: '2026-10-05',
+    shunko: '2026-11-20',
+    sekosha: '見本施工（架空）',
+    // 測定の条件（任意。測定記録の上に出す。見本では空のまま）
+    sokuteiki: '', sokuteisha: '', tenko: '', kion: '',
+  },
+  kosyu: [
+    {name: '着工前', kubun: '着工前'},
+    {name: '既設撤去', kubun: '施工中'},
+    {name: 'ヒーター取付', kubun: '施工中'},
+    {name: '配線・接続', kubun: '施工中'},
+    {name: '制御盤据付', kubun: '施工中'},
+    {name: '絶縁抵抗測定', kubun: '測定', item: 'zetsuen', after: ['ヒーター取付', '配線・接続', '制御盤据付']},
+    {name: 'ヒーター抵抗測定', kubun: '測定', item: 'heater', after: ['ヒーター取付']},
+    {name: '接地抵抗測定', kubun: '測定', item: 'settchi', after: ['制御盤据付']},
+    {name: '完成', kubun: '完成'},
+  ],
+  kijun: [
+    {id: 'zetsuen', name: '絶縁抵抗', unit: 'MΩ', type: 'min', value: 0.4, note: '御社の様式に合わせる前の仮の値（根拠は未確認）。施主の仕様書・回路の電圧に合わせて変える'},
+    {id: 'heater', name: 'ヒーター抵抗', unit: 'Ω', type: 'rated', value: 10, note: '御社の様式に合わせる前の仮の値（根拠は未確認）。製品の仕様書の許容差に変える'},
+    {id: 'settchi', name: '接地抵抗', unit: 'Ω', type: 'max', value: 100, note: '御社の様式に合わせる前の仮の値（根拠は未確認）。施主の仕様書・接地の種類に合わせて変える'},
+  ],
+  // 場所ごとに必要な写真（工種）。「*」はほかの場所すべて
+  required: {
+    '*': ['着工前', 'ヒーター取付', '絶縁抵抗測定', '完成'],
+    '融雪制御盤': ['着工前', '制御盤据付', '絶縁抵抗測定', '接地抵抗測定', '完成'],
+  },
+  placeOrder: ['21号分岐器', '22号分岐器', '23号分岐器', '融雪制御盤'],
+  manualChecks: [
+    {id: 'yoshiki', label: '施主の様式（表紙・様式番号・記入欄）に合っている'},
+    {id: 'kokuban', label: '写真の黒板の文字が読める・写真の向きがそろっている'},
+    {id: 'mark', label: '故障箇所の印（位置と一言）を工事担当者が確かめた'},
+    {id: 'meas', label: '測定記録の値を、測定器の記録（メモ・写真）と見比べた'},
+  ],
+};
+
+/* ---------- 写真の一覧（現場の担当者が書いた、という想定の見本。わざと間違いを入れてある） ----------
+   列：写真番号, ファイル名, 撮影日, 場所, 工種, 内容, 測定値, 定格値, 差し替え, 差し替え後, 備考 */
+const LIST_CSV = [
+  '写真番号,ファイル名,撮影日,場所,工種,内容,測定値,定格値,差し替え,差し替え後,備考',
+  '1,IMG_0201.JPG,2026/10/06,21号分岐器,着工前,既設融雪器の状況,,,,,',
+  '2,IMG_0205.JPG,2026/10/14,21号分岐器,既設撤去,既設ヒーター撤去,,,,,',
+  '3,IMG_0207.JPG,2026/10/15,21号分岐器,ヒーター取付,基本レール側 左,,,,,',
+  '4,IMG_0208.JPG,2026/10/15,21号分岐器,ヒーター取付,基本レール側 右,,,要,IMG_0208_2.JPG,ピンぼけのため撮り直し',
+  '5,IMG_0211.JPG,2026/10/16,21号分岐器,配線・接続,端子箱 接続,,,,,',
+  '6,IMG_0212.JPG,2026/10/16,21号分岐器,絶縁抵抗測定,ヒーター回路（DC500V）,120,,,,',
+  '7,IMG_0213.JPG,2026/10/16,21号分岐器,ヒーター抵抗測定,左ヒーター,23.8,24.0,,,',
+  '8,IMG_0214.JPG,2026/10/16,21号分岐器,ヒーター抵抗測定,右ヒーター,24.3,24.0,,,',
+  '9,IMG_0207.JPG,2026/10/17,21号分岐器,完成,完成,,,,,',
+  '10,IMG_0221.JPG,2026/10/06,22号分岐器,着工前,既設融雪器の状況,,,,,',
+  '11,IMG_0233.JPG,2026/10/21,22号分岐器,既設撤去,既設ヒーター撤去,,,,,',
+  '12,IMG_0225.JPG,2026/10/22,22号分岐器,ヒーター取付,基本レール側 左,,,,,',
+  '13,IMG_0226.JPG,2026/10/23,,配線・接続,端子箱 接続,,,,,',
+  '14,IMG_0227.JPG,2026/10/23,22号分岐器,絶縁抵抗測定,ヒーター回路（DC500V）,0.15,,,,',
+  '15,IMG_0228.JPG,2026/10/23,22号分岐器,ヒーター抵抗測定,左ヒーター,24.1,24.0,,,',
+  '16,IMG_0230.JPG,2026/10/20,22号分岐器,完成,完成,,,,,',
+  '17,IMG_0241.JPG,2026/10/07,23号分岐器,着工前,既設融雪器の状況,,,,,',
+  '18,IMG_0245.JPG,2026/10/27,23号分岐器,既設撤去,既設ヒーター撤去,,,,,',
+  '19,IMG_0247.JPG,2026/10/28,23号分岐器,ヒーター取付,基本レール側 左,,,要,,黒板の字が読めない',
+  '20,IMG_0249.JPG,2026/10/29,23号分岐器,配線・接続,端子箱 接続,,,,,',
+  '21,IMG_0250.JPG,2026/10/29,23号分岐器,絶縁抵抗測定,ヒーター回路（DC500V）,,,,,',
+  '22,IMG_0251.JPG,2026/10/29,23号分岐器,ヒーター抵抗測定,左ヒーター,27.1,24.0,,,',
+  '23,IMG_0301.JPG,2026/10/07,融雪制御盤,着工前,設置予定位置,,,,,',
+  '24,IMG_0305.JPG,2025/11/04,融雪制御盤,制御盤据付,盤 据付・固定,,,,,',
+  '25,IMG_0306.JPG,2026/11/04,融雪制御盤,接地抵抗測定,D種接地,42,,,,',
+  '26,IMG_0307.JPG,2026/11/04,融雪制御盤,絶縁抵抗測定,主回路（DC500V）,250,,,,',
+  '27,IMG_0310.JPG,2026/11/06,融雪制御盤,完成,完成,,,,,',
+].join('\r\n');
+
+/* ---------- 写真フォルダの中身（見本の絵）。黒板には本当の値を書いてある＝一覧の間違いを写真で確かめられる ---------- */
+const PHOTOS = [
+  {f: 'IMG_0201.JPG', d: '2026/10/06', p: '21号分岐器', k: '着工前', n: '既設融雪器の状況'},
+  {f: 'IMG_0205.JPG', d: '2026/10/14', p: '21号分岐器', k: '既設撤去', n: '既設ヒーター撤去'},
+  {f: 'IMG_0207.JPG', d: '2026/10/15', p: '21号分岐器', k: 'ヒーター取付', n: '基本レール側 左'},
+  {f: 'IMG_0208.JPG', d: '2026/10/15', p: '21号分岐器', k: 'ヒーター取付', n: '基本レール側 右', blur: 'all'},
+  {f: 'IMG_0208_2.JPG', d: '2026/10/15', p: '21号分岐器', k: 'ヒーター取付', n: '基本レール側 右（撮り直し）'},
+  {f: 'IMG_0211.JPG', d: '2026/10/16', p: '21号分岐器', k: '配線・接続', n: '端子箱 接続'},
+  {f: 'IMG_0212.JPG', d: '2026/10/16', p: '21号分岐器', k: '絶縁抵抗測定', n: 'ヒーター回路 DC500V', v: '120 MΩ'},
+  {f: 'IMG_0213.JPG', d: '2026/10/16', p: '21号分岐器', k: 'ヒーター抵抗測定', n: '左ヒーター', v: '23.8 Ω'},
+  {f: 'IMG_0214.JPG', d: '2026/10/16', p: '21号分岐器', k: 'ヒーター抵抗測定', n: '右ヒーター', v: '24.3 Ω'},
+  {f: 'IMG_0216.JPG', d: '2026/10/17', p: '21号分岐器', k: '完成', n: '完成'},
+  {f: 'IMG_0221.JPG', d: '2026/10/06', p: '22号分岐器', k: '着工前', n: '既設融雪器の状況'},
+  {f: 'IMG_0223.JPG', d: '2026/10/21', p: '22号分岐器', k: '既設撤去', n: '既設ヒーター撤去'},
+  {f: 'IMG_0225.JPG', d: '2026/10/22', p: '22号分岐器', k: 'ヒーター取付', n: '基本レール側 左'},
+  {f: 'IMG_0226.JPG', d: '2026/10/23', p: '22号分岐器', k: '配線・接続', n: '端子箱 接続'},
+  {f: 'IMG_0227.JPG', d: '2026/10/23', p: '22号分岐器', k: '絶縁抵抗測定', n: 'ヒーター回路 DC500V', v: '0.15 MΩ'},
+  {f: 'IMG_0228.JPG', d: '2026/10/23', p: '22号分岐器', k: 'ヒーター抵抗測定', n: '左ヒーター', v: '24.1 Ω'},
+  {f: 'IMG_0230.JPG', d: '2026/10/30', p: '22号分岐器', k: '完成', n: '完成'},
+  {f: 'IMG_0241.JPG', d: '2026/10/07', p: '23号分岐器', k: '着工前', n: '既設融雪器の状況'},
+  {f: 'IMG_0245.JPG', d: '2026/10/27', p: '23号分岐器', k: '既設撤去', n: '既設ヒーター撤去'},
+  {f: 'IMG_0247.JPG', d: '2026/10/28', p: '23号分岐器', k: 'ヒーター取付', n: '基本レール側 左', blur: 'board'},
+  {f: 'IMG_0247_2.JPG', d: '2026/10/28', p: '23号分岐器', k: 'ヒーター取付', n: '基本レール側 左（撮り直し）'},
+  {f: 'IMG_0249.JPG', d: '2026/10/29', p: '23号分岐器', k: '配線・接続', n: '端子箱 接続'},
+  {f: 'IMG_0250.JPG', d: '2026/10/29', p: '23号分岐器', k: '絶縁抵抗測定', n: 'ヒーター回路 DC500V', v: '85 MΩ'},
+  {f: 'IMG_0251.JPG', d: '2026/10/29', p: '23号分岐器', k: 'ヒーター抵抗測定', n: '左ヒーター', v: '27.1 Ω'},
+  {f: 'IMG_0262.JPG', d: '2026/11/05', p: '23号分岐器', k: '完成', n: '完成'},
+  {f: 'IMG_0301.JPG', d: '2026/10/07', p: '融雪制御盤', k: '着工前', n: '設置予定位置'},
+  {f: 'IMG_0305.JPG', d: '2026/11/04', p: '融雪制御盤', k: '制御盤据付', n: '盤 据付・固定'},
+  {f: 'IMG_0306.JPG', d: '2026/11/04', p: '融雪制御盤', k: '接地抵抗測定', n: 'D種接地', v: '42 Ω'},
+  {f: 'IMG_0307.JPG', d: '2026/11/04', p: '融雪制御盤', k: '絶縁抵抗測定', n: '主回路 DC500V', v: '250 MΩ'},
+  {f: 'IMG_0310.JPG', d: '2026/11/06', p: '融雪制御盤', k: '完成', n: '完成'},
+];
+
+const xe = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** 見本の写真（絵）：線路と分岐器・作業の様子・右下に工事黒板。外部の画像は使わない */
+function photoSVG(ph) {
+  const W = 640, H = 480;
+  const isBan = ph.p === '融雪制御盤';
+  const sky = isBan ? '#d9dfe3' : '#e3e8ec';
+  let scene = '';
+  // 地面とバラスト
+  scene += `<rect x="0" y="0" width="${W}" height="${H}" fill="${sky}"/><rect x="0" y="170" width="${W}" height="310" fill="#9a958c"/>`;
+  for (let i = 0; i < 70; i++) { const x = (i * 97) % W, y = 180 + (i * 53) % 290; scene += `<circle cx="${x}" cy="${y}" r="${2 + i % 3}" fill="#857f75"/>`; }
+  if (!isBan) {
+    // まくらぎとレール（遠近）
+    for (let i = 0; i < 9; i++) { const y = 190 + i * i * 4.2 + i * 6, w = 120 + i * 52; scene += `<rect x="${320 - w / 2}" y="${y}" width="${w}" height="${6 + i * 1.6}" fill="#6b5a45"/>`; }
+    scene += '<path d="M300 175 L150 480" stroke="#55585b" stroke-width="9"/><path d="M340 175 L490 480" stroke="#55585b" stroke-width="9"/>';
+    scene += '<path d="M316 190 L250 480" stroke="#686b6e" stroke-width="7"/>'; // 分岐のトングレール
+    if (ph.k === 'ヒーター取付' || ph.k === '完成' || ph.k === 'ヒーター抵抗測定' || ph.k === '絶縁抵抗測定' || ph.k === '配線・接続') scene += '<path d="M297 185 L158 470" stroke="#c9741f" stroke-width="5"/><path d="M343 185 L482 470" stroke="#c9741f" stroke-width="5"/>';
+    if (ph.k === '着工前' || ph.k === '既設撤去') scene += '<path d="M297 185 L158 470" stroke="#7d6a4a" stroke-width="4" stroke-dasharray="14 8"/>';
+    if (ph.k === '配線・接続') scene += '<rect x="520" y="250" width="80" height="60" fill="#8d9499" stroke="#3d4246" stroke-width="2"/><path d="M520 290 L470 400" stroke="#2a2a2a" stroke-width="4"/>';
+  } else {
+    // 制御盤
+    if (ph.k !== '着工前') scene += '<rect x="230" y="70" width="180" height="260" fill="#c4c9c6" stroke="#4a4f4c" stroke-width="3"/><rect x="250" y="95" width="140" height="70" fill="#e9ecea" stroke="#4a4f4c"/><circle cx="280" cy="200" r="9" fill="#3b8f4a"/><circle cx="320" cy="200" r="9" fill="#c4372b"/><rect x="250" y="330" width="140" height="20" fill="#7c7f7d"/>';
+    else scene += '<rect x="220" y="300" width="200" height="40" fill="none" stroke="#e0b323" stroke-width="4" stroke-dasharray="12 8"/>';
+    if (ph.k === '接地抵抗測定') scene += '<path d="M330 330 L330 420" stroke="#2e7d32" stroke-width="5"/><rect x="315" y="420" width="30" height="16" fill="#555"/>';
+  }
+  if (ph.v) scene += `<rect x="40" y="250" width="150" height="110" rx="6" fill="#e8c21c" stroke="#3a3a3a" stroke-width="3"/><rect x="55" y="268" width="120" height="44" fill="#cfd8c4" stroke="#3a3a3a"/><text x="115" y="300" font-size="26" text-anchor="middle" font-family="BIZ UDGothic, monospace" fill="#1d1d1d">${xe(ph.v.split(' ')[0])}</text><text x="115" y="342" font-size="15" text-anchor="middle" fill="#1d1d1d" font-family="BIZ UDGothic, sans-serif">${xe(ph.v.split(' ')[1] || '')}</text>`;
+  // 工事黒板
+  const lines = [['工事名', '融雪設備更新（見本）'], ['工種', ph.k], ['場所', ph.p], ['内容', ph.n]].concat(ph.v ? [['測定値', ph.v]] : []).concat([['撮影日', ph.d]]);
+  const bx = 360, by = 470 - lines.length * 27 - 20, bw = 272, bh = lines.length * 27 + 16;
+  let board = `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="#2e4a3b" stroke="#7a5b3a" stroke-width="6"/>`;
+  lines.forEach(([a, b], i) => {
+    const y = by + 30 + i * 27;
+    board += `<text x="${bx + 12}" y="${y}" font-size="15" fill="#f4f1e8" font-family="BIZ UDGothic, sans-serif">${xe(a)}</text><text x="${bx + 78}" y="${y}" font-size="16" fill="#ffffff" font-family="BIZ UDGothic, sans-serif">${xe(b)}</text>`;
+    if (i < lines.length - 1) board += `<line x1="${bx + 8}" y1="${y + 8}" x2="${bx + bw - 8}" y2="${y + 8}" stroke="#7f9a8a" stroke-width="1"/>`;
+  });
+  const fAll = ph.blur === 'all' ? ' filter="url(#b)"' : '', fBoard = ph.blur === 'board' ? ' filter="url(#b)"' : '';
+  const tag = `<rect x="10" y="10" width="150" height="26" fill="rgba(255,255,255,.85)"/><text x="18" y="29" font-size="15" fill="#333" font-family="BIZ UDGothic, sans-serif">見本の絵（架空）</text><text x="${W - 12}" y="29" font-size="14" text-anchor="end" fill="#333" font-family="BIZ UDGothic, sans-serif">${xe(ph.f)}</text>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs><filter id="b"><feGaussianBlur stdDeviation="5"/></filter></defs><g${fAll}>${scene}<g${fBoard}>${board}</g></g>${tag}</svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+function photos() { const o = {}; for (const ph of PHOTOS) o[ph.f] = photoSVG(ph); return o; }
+
+return {CONFIG, LIST_CSV, PHOTOS, photos, photoSVG};
+});
+
+// app.js — 画面（① 写真の一覧 → ② 点検 → ③ 工事写真帳 → ④ 測定記録 → ⑤ 提出前チェック・書き出し → ⑥ 基準・工事情報）
+(function () {
+'use strict';
+const C = window.Core, SM = window.Sample;
+const STORE = 'bstechno_koji_demo_v1';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const J = JSON.stringify;
+const JOB_KEYS = ['kenmei', 'sesyu', 'basho', 'chakko', 'shunko', 'sekosha', 'sokuteiki', 'sokuteisha', 'tenko', 'kion'];
+
+/* ---------- 状態 ---------- */
+// 自分の一覧を入れたときの設定：工事情報は空・場所ごとの必要な写真は未設定から始める（見本の施主名や決まりを持ち込まない）
+function blankCfg() {
+  const c = C.clone(SM.CONFIG);
+  for (const k of JOB_KEYS) c.job[k] = '';
+  c.required = {}; c.placeOrder = [];
+  return c;
+}
+function blank() {
+  return {cfg: blankCfg(), rows: [], marks: {}, manual: {checks: {}, who: '', redo: []}, enc: 'sjis', tab: 'list', open: null, filter: 'all',
+    sample: false, srcInfo: '', src: null, photoSrc: '', userPhotoNames: [], markMode: null, nDeleted: 0};
+}
+let S = blank();
+let PH = {};     // 写真：ファイル名 → 表示用URL（保存しない）
+let UNDO = null; // 消した直後の1行（元に戻す用。保存しない）
+let saveOk = true;
+function save() {
+  try { localStorage.setItem(STORE, J(S)); saveOk = true; } catch (e) { saveOk = false; }
+}
+/** 保存してあった記録（ブラウザの中・ファイル）を確かめて、状態にする。形が合わなければ null */
+function parseState(o) {
+  if (!o || typeof o !== 'object' || !Array.isArray(o.rows) || !o.cfg || typeof o.cfg !== 'object' || !o.cfg.job || typeof o.cfg.job !== 'object' || !Array.isArray(o.cfg.kosyu) || !Array.isArray(o.cfg.kijun)) return null;
+  const okKijun = o.cfg.kijun.every(k => k && typeof k.id === 'string' && typeof k.name === 'string' && typeof k.unit === 'string' && ['min', 'max', 'rated'].includes(k.type) && typeof k.value === 'number' && Number.isFinite(k.value));
+  const okKosyu = o.cfg.kosyu.every(k => k && typeof k.name === 'string' && (k.kubun === undefined || typeof k.kubun === 'string') && (k.item === undefined || typeof k.item === 'string'));
+  if (!okKijun || !okKosyu) return null;
+  const T = Object.assign(blank(), o);
+  for (const k of JOB_KEYS) if (typeof T.cfg.job[k] !== 'string') T.cfg.job[k] = '';
+  if (!T.cfg.required || typeof T.cfg.required !== 'object') T.cfg.required = {};
+  if (!Array.isArray(T.cfg.manualChecks)) T.cfg.manualChecks = C.clone(SM.CONFIG.manualChecks);
+  T.rows = o.rows.filter(r => r && typeof r === 'object' && Number.isInteger(r.id)).map(r => {
+    const x = {id: r.id, ov: {}, hold: !!r.hold, holdWhy: typeof r.holdWhy === 'string' ? r.holdWhy : '', added: !!r.added};
+    for (const k of C.FIELD_KEYS) x[k] = typeof r[k] === 'string' ? r[k] : '';
+    if (r.ov && typeof r.ov === 'object') for (const k of C.FIELD_KEYS) if (typeof r.ov[k] === 'string') x.ov[k] = r.ov[k];
+    return x;
+  });
+  const mk = {}, clamp = v => Math.min(100, Math.max(0, Number(v) || 0));
+  if (o.marks && typeof o.marks === 'object') for (const k of Object.keys(o.marks)) if (Array.isArray(o.marks[k])) mk[Number(k)] = o.marks[k].map(m => ({x: clamp(m && m.x), y: clamp(m && m.y), note: m && typeof m.note === 'string' ? m.note : ''}));
+  T.marks = mk;
+  const man = o.manual || {};
+  T.manual = {checks: (typeof man.checks === 'object' && man.checks) || {}, who: typeof man.who === 'string' ? man.who : '', redo: Array.isArray(man.redo) ? man.redo.filter(v => typeof v === 'string') : []};
+  T.src = o.src && Array.isArray(o.src.table) && o.src.table.every(r => Array.isArray(r)) ? {table: o.src.table.map(r => r.map(v => String(v == null ? '' : v))), map: (o.src.map && typeof o.src.map === 'object') ? o.src.map : {}} : null;
+  T.enc = o.enc === 'utf8' ? 'utf8' : 'sjis';
+  T.tab = TABS.some(t => t.id === o.tab) ? o.tab : 'list';
+  T.filter = FILTERS.includes(o.filter) ? o.filter : 'all';
+  T.open = Number.isInteger(o.open) ? o.open : null;
+  T.nDeleted = Number.isInteger(o.nDeleted) ? o.nDeleted : 0;
+  T.sample = !!o.sample; T.srcInfo = typeof o.srcInfo === 'string' ? o.srcInfo : '';
+  T.photoSrc = typeof o.photoSrc === 'string' ? o.photoSrc : '';
+  T.markMode = null;
+  return T;
+}
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(STORE); } catch (e) { raw = null; saveOk = false; }
+  if (!raw) return;
+  try {
+    const T = parseState(JSON.parse(raw));
+    if (!T) return;
+    S = T;
+    if (S.photoSrc === 'sample') PH = SM.photos();
+  } catch (e) { S = blank(); }
+}
+/* 作業の記録をファイルに保存／読み込む（別の人・別のパソコンへの受け渡し用。写真は入れない） */
+const REC_KIND = 'bstechno_koji_demo_record';
+function saveRecord() {
+  const body = J({kind: REC_KIND, version: 1, saved: new Date().toISOString(), note: '写真は入っていません（読み込んだあとに写真を選び直す）', state: S}, null, 1);
+  const name = `作業の記録_${today().replace(/\//g, '')}.json`;
+  download(name, new TextEncoder().encode(body), 'application/json');
+  toast(`${name} を保存しました（一覧・直した所・保留・印・工事情報・基準。写真は入りません）`);
+}
+function readRecord(file) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    let T = null;
+    try { const o = JSON.parse(String(fr.result)); if (o && o.kind === REC_KIND) T = parseState(o.state); } catch (e) { T = null; }
+    if (!T) { toast('作業の記録として読めませんでした（このデモで保存した .json を選んでください）'); return; }
+    const run = () => {
+      S = T; UNDO = null; PH = {};
+      if (S.photoSrc === 'sample') PH = SM.photos(); else if (S.photoSrc) S.photoSrc = 'user-lost';
+      S.tab = 'list'; S.open = null;
+      render(); window.scrollTo(0, 0);
+      toast(`作業の記録を読み込みました（${S.rows.length}行）${S.photoSrc === 'user-lost' ? '。写真は入っていないので、① で選び直してください' : ''}`);
+    };
+    if (S.rows.length) ask(`いまの一覧（${S.rows.length}行）と直した内容を、読み込む記録（${T.rows.length}行）で上書きします。よろしいですか？`, '上書きして読み込む', run); else run();
+  };
+  fr.readAsText(file);
+}
+
+/* ---------- 計算のまとめ ---------- */
+const photosOrNull = () => (Object.keys(PH).length ? PH : null);
+const rv = () => C.review(S.rows, S.cfg, photosOrNull());
+// 数え方をそろえる：赤の行（一覧の行）と、写真の欠け（場所ごと・一覧に行がない／必要な写真が未設定）は別に数える
+const kakeCount = r => r.missing.length + r.unset.length;
+function redCount(r) { return r.flagged.length + kakeCount(r); }
+const redLabel = r => `赤の行 ${r.flagged.length}${kakeCount(r) ? `・写真の欠け ${kakeCount(r)}` : ''}`;
+const today = () => { const d = new Date(); return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`; };
+const hasEdits = () => S.rows.some(r => Object.keys(r.ov || {}).length || r.hold || r.added) || Object.keys(S.marks).length > 0 || S.nDeleted > 0 || Object.values(S.manual.checks).some(Boolean);
+/** 人の確認のあとに値を変えたら、確認を外してやり直してもらう */
+function touched(label) {
+  const m = S.manual;
+  if (Object.values(m.checks).some(Boolean)) { m.checks = {}; m.redo = [label]; }
+  else if (m.redo.length && !m.redo.includes(label)) m.redo.push(label);
+}
+
+/* ---------- 表題欄 ---------- */
+function titleBlock() {
+  const j = S.cfg.job, on = S.rows.length > 0;
+  const miss = v => (v ? esc(v) : '<span class="blankcell">（未入力）</span>');
+  $('#tbKenmei').innerHTML = on ? miss(j.kenmei) : '—';
+  $('#tbSesyu').innerHTML = on ? miss(j.sesyu) : '—';
+  const P = C.period(j);
+  $('#tbKouki').innerHTML = on ? `<span class="${P.ok ? '' : 'blankcell'}">${esc(P.text)}</span>` : '—';
+  // 見本を入れているときだけ「デモ用サンプル」。自分の一覧のときは「試作版」
+  $('#tbDemo').textContent = S.sample ? 'デモ用サンプル（架空のデータ）' : '試作版（様式・基準は仮）';
+  $('#footNote').textContent = S.sample ? 'デモ用サンプル（架空の工事・架空の写真）。工種・様式・測定の基準は仮です' : '試作版。工種・様式・測定の基準は仮です';
+}
+
+/* ---------- 左のメニュー ---------- */
+const TABS = [
+  {id: 'list', no: '1', label: '写真の一覧'},
+  {id: 'check', no: '2', label: '点検（赤）'},
+  {id: 'ledger', no: '3', label: '工事写真帳'},
+  {id: 'measure', no: '4', label: '測定記録'},
+  {id: 'submit', no: '5', label: '提出前チェック・Excel'},
+  {id: 'settings', no: '6', label: '基準・工事情報'},
+];
+const FILTERS = ['all', 'every', 'hold'].concat(C.CATS.map(c => c.id));
+function renderNav() {
+  const r = S.rows.length ? rv() : null;
+  let h = '';
+  for (const t of TABS) {
+    let cnt = '';
+    if (r && t.id === 'check') { const n = redCount(r), k = kakeCount(r); cnt = `<span class="cnt${n ? '' : ' ok'}">${n ? `赤 ${r.flagged.length}${k ? `＋欠け ${k}` : ''}` : '✓'}</span>`; }
+    if (r && t.id === 'list') cnt = `<span class="cnt ok">${S.rows.length}行</span>`;
+    if (r && t.id === 'submit') { const cl = C.checklist(S.rows, S.cfg, photosOrNull(), S.manual); cnt = `<span class="cnt${cl.ready ? ' ok' : ''}">${cl.ready ? '✓' : 'まだ'}</span>`; }
+    h += `<button type="button" class="tab" data-tab="${t.id}"${S.tab === t.id ? ' aria-current="page"' : ''}><span class="no">${t.no}</span><span>${esc(t.label)}</span>${cnt}</button>`;
+  }
+  h += `<button type="button" class="reset" data-act="reset">最初の状態に戻す</button>`;
+  h += `<div class="rec"><button type="button" class="reclink" data-act="recsave"${S.rows.length ? '' : ' disabled'}>作業の記録を保存</button><label class="reclink">作業の記録を読み込む<input type="file" id="recFile" accept=".json,application/json"></label><small>写真は入りません（読み込んだあとに選び直す）</small></div>`;
+  h += `<p class="savestate">${saveOk ? '記録はこのブラウザの中に保存' : '保存できない環境です（閉じると消えます）'}</p>`;
+  $('#nav').innerHTML = h;
+}
+
+/* ---------- 共通の部品 ---------- */
+const chip = (cls, t) => `<span class="chip ${cls}">${esc(t)}</span>`;
+const catLabel = id => (C.CATS.find(c => c.id === id) || {label: id}).label;
+const photoUrl = file => (file ? PH[file] || PH[Object.keys(PH).find(k => k.toLowerCase() === String(file).toLowerCase())] : null);
+function photoBox(file, opt = {}) {
+  const url = photoUrl(file);
+  if (url) return `<img src="${esc(url)}" alt="${esc(file)}" class="phimg"${opt.zoom ? ` data-zoom="${esc(file)}"` : ''} draggable="false">`;
+  return `<div class="nophoto"><span>写真なし</span><small>${file ? esc(file) : 'ファイル名が空'}</small></div>`;
+}
+function emptyState() {
+  return `<div class="card empty"><p>まだ写真の一覧が入っていません。</p><div class="actions"><button type="button" class="btn primary" data-act="sample">見本を入れる（架空の工事・27行・写真30枚）</button><button type="button" class="btn" data-tab="list">① 写真の一覧へ</button></div></div>`;
+}
+const head = (title, hint = '') => `<div class="phead"><h2>${esc(title)}</h2>${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+/** 点検ができていない理由（写真0枚・工期が空／読めない・見つからない列）。黙って止めない */
+function notesHTML(r) {
+  const list = r.notes.map(n => ({msg: n.msg, to: n.code === 'no_photos' ? 'list' : 'settings', go: n.code === 'no_photos' ? '① で写真を選ぶ' : '⑥ で入れる'}));
+  const miss = srcMissing();
+  if (miss.length) list.unshift({msg: `${miss.join('・')}の列が見つかりません（空のまま点検しています）`, to: 'list', go: '① で列を選ぶ'});
+  if (S.src && S.src.table.length && C.headerLooksLikeData(S.src.table[0])) list.unshift({msg: '1行目を見出しとして読みましたが、写真の行のようです（1行目の写真が一覧から抜けています）', to: 'list', go: '① で確かめる'});
+  if (!list.length) return '';
+  return `<ul class="gnotes">${list.map(n => `<li><span>${esc(n.msg)}</span>${S.tab === n.to ? '' : `<button type="button" class="link" data-tab="${n.to}">${esc(n.go)}</button>`}</li>`).join('')}</ul>`;
+}
+const bannersHTML = () => { const b = C.banners(S.rows, S.cfg, photosOrNull()); return b.length ? `<ul class="banner">${b.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''; };
+function srcMissing() { return S.src ? C.FIELDS.filter(f => f.req && !Number.isInteger(S.src.map[f.key])).map(f => f.label) : []; }
+
+/* ---------- ① 写真の一覧 ---------- */
+function mappingCard() {
+  if (!S.src || !S.src.table.length) return '';
+  const headers = S.src.table[0], map = S.src.map, miss = srcMissing();
+  let h = `<div class="card" id="mapCard"><h3>読んだ列 <span class="hint">御社の見出し → このデモの欄</span></h3>`;
+  if (miss.length) h += `<p class="why-off">${esc(miss.join('・'))}の列が見つかりません。下で、どの列を当てるかを選んでください（選ぶまで空のまま点検します）。</p>`;
+  const unusedCols = C.unusedColumns(map, headers), suspect = C.headerLooksLikeData(headers);
+  h += `<p class="maptext">読んだ列：${esc(C.mappingText(map, headers).join('、'))}</p>`;
+  h += `<p class="maptext" id="unusedCols">使わなかった列：${unusedCols.length ? `<b class="ng">${esc(unusedCols.join('、'))}</b>（どの欄にも当てていません。要るなら下で当ててください）` : 'なし'}</p>`;
+  h += `<p class="${suspect ? 'why-off' : 'maptext'}" id="headNote">1行目を見出しとして読みました（2行目からの ${S.src.table.length - 1} 行が一覧）。${suspect ? '1行目に日付やファイル名らしい値があります。見出しがない一覧のときは、1行目に見出しを足してから貼り直してください（今のままだと1行目の写真が抜けます）。' : '見出しがない一覧のときは、1行目に見出しを足してから貼り直してください。'}</p>`;
+  h += `<details class="more"${miss.length ? ' open' : ''}><summary>列の当て方を変える</summary><div class="grid4">`;
+  for (const f of C.FIELDS) {
+    const cur = Number.isInteger(map[f.key]) ? map[f.key] : -1;
+    h += `<label class="fld${f.req && cur < 0 ? ' is-bad' : ''}"><span>${esc(f.label)}${f.req ? '<small>必須</small>' : ''}</span><select data-map="${f.key}"><option value="-1">（なし）</option>${headers.map((t, i) => `<option value="${i}"${i === cur ? ' selected' : ''}>${esc(t || `${i + 1}列目`)}</option>`).join('')}</select></label>`;
+  }
+  h += `</div></details></div>`;
+  return h;
+}
+function renderList() {
+  let h = head('① 写真の一覧を入れる', S.rows.length ? esc(S.srcInfo) : '');
+  h += `<p class="notice">現場の担当者が書いた<b>写真の一覧（Excel）</b>と<b>写真のフォルダ</b>を入れます。<b>拾う</b> → <b>流し込む</b> → <b>点検する</b>の順で進みます。</p>`;
+  h += `<div class="flowline" aria-hidden="true"><span>写真の一覧<small>Excel・CSV</small></span><i>→</i><span>流し込む<small>写真帳・測定記録</small></span><i>→</i><span class="red">点検<small>赤だけ直す</small></span><i>→</i><span>提出前チェック<small>Excel・印刷</small></span></div>`;
+  h += `<div class="card"><h3><span class="step">1</span>一覧と写真を入れる</h3>
+    <div class="actions" style="margin-top:0"><button type="button" class="btn${S.rows.length ? '' : ' primary'}" data-act="sample">見本を入れる（架空の工事・27行・写真30枚）</button></div>
+    <details class="more"${S.rows.length && !S.sample ? ' open' : ''}><summary>御社の一覧を使う（Excelから貼る・CSV・写真のフォルダ）</summary>
+      <div class="grid2">
+        <label class="fld"><span>Excelの表を貼る<small>見出しの行ごとコピーして貼る</small></span><textarea id="pasteBox" rows="5" placeholder="写真番号	ファイル名	撮影日	場所	工種	内容	測定値 …"></textarea></label>
+        <div>
+          <div class="actions" style="margin-top:22px"><button type="button" class="btn" data-act="paste">貼った表を読む</button></div>
+          <label class="fld" style="margin-top:12px"><span>CSVファイルを選ぶ<small>UTF-8・Shift_JIS</small></span><input type="file" id="csvFile" accept=".csv,.txt,text/csv"></label>
+          <label class="fld" style="margin-top:12px"><span>写真を選ぶ（複数）<small>このパソコンの中だけで読みます。送信しません</small></span><input type="file" id="photoFiles" accept="image/*" multiple></label>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:8px">見出しの名前が違っても近い名前なら自動で当て、読んだ結果を下に出します（違っていたら画面で選び直せます）。 <button type="button" class="link" data-act="template">見出しだけの一覧（CSV）を保存</button></p>
+    </details>
+  </div>`;
+  if (!S.rows.length) { $('#main').innerHTML = h; return; }
+  const r = rv();
+  const pls = C.places(S.rows, S.cfg);
+  h += mappingCard();
+  h += notesHTML(r);
+  h += `<div class="card"><h3><span class="step">2</span>読み込んだ一覧 <span class="hint">${S.rows.length}行・場所 ${pls.length}・写真 ${Object.keys(PH).length}枚${S.photoSrc === 'sample' ? '（見本の絵）' : ''}・行を押すと開いて直せます</span></h3>`;
+  if (S.photoSrc === 'user-lost') h += `<p class="why-off">写真はブラウザに保存されません。もう一度「写真を選ぶ」で読み込んでください。</p>`;
+  h += `<div class="tw"><table class="t list"><thead><tr><th class="r">No</th><th>ファイル名</th><th>撮影日</th><th>場所</th><th>工種</th><th>内容</th><th class="r">測定値</th><th>差し替え</th><th>点検</th></tr></thead><tbody>`;
+  for (const x of r.items) {
+    const e = x.e, red = x.flags.length, sw = C.sashikaeState(e);
+    const blankTd = (v, cls = '') => `<td class="${cls}${!v ? ' blankcell' : ''}">${esc(v) || '空'}</td>`;
+    h += `<tr class="${red ? 'bad' : ''}${e.hold ? ' held' : ''}" data-act="openrow" data-row="${e.id}"><td class="r num"><button type="button" class="rowbtn" data-act="openrow" data-row="${e.id}" aria-label="No.${esc(e.no)} を開いて直す">${esc(e.no)}</button></td>${blankTd(e.file, 'num')}${blankTd(e.date, 'num')}${blankTd(e.basho)}${blankTd(e.kosyu)}${blankTd(e.naiyo)}<td class="r num">${esc(e.value)}</td><td>${sw === 'なし' ? '' : esc(sw)}</td><td>${e.hold ? chip('warn', '保留') : ''}${red ? chip('danger', '赤 ' + red) : e.hold ? '' : chip(r.noPhotos ? '' : 'ok', '赤なし')}</td></tr>`;
+  }
+  h += `</tbody></table></div></div>`;
+  h += `<div class="actions"><button type="button" class="btn primary" data-act="go" data-to="check">流し込んで点検する（${redLabel(r)}）</button></div>`;
+  $('#main').innerHTML = h;
+}
+
+/* ---------- ② 点検 ---------- */
+function rowEditor(x) {
+  const e = x.e, cfg = S.cfg, id = e.id;
+  const ks = C.kosyuOf(cfg, e.kosyu), kj = ks && ks.item ? C.kijunOf(cfg, ks.item) : null;
+  const files = Object.keys(PH).sort();
+  const opts = (cur) => {
+    let o = `<option value="">（選ぶ）</option>`;
+    const list = files.slice(); if (cur && !list.some(f => f.toLowerCase() === cur.toLowerCase())) list.unshift(cur);
+    for (const f of list) o += `<option value="${esc(f)}"${f === cur ? ' selected' : ''}>${esc(f)}${photoUrl(f) ? '' : '（写真がない）'}</option>`;
+    return o;
+  };
+  const pls = C.places(S.rows, cfg);
+  let h = `<div class="redit" id="edit-${id}"><div class="redit-ph">${photoBox(C.useFile(e), {zoom: true})}<p class="hint">写真を押すと大きく見られます。黒板の字と見比べて直します。</p></div><div class="redit-f">`;
+  if (e.hold) h += `<p class="holdline">保留中（確認待ち）。工事写真帳・測定記録には「保留」と明示して載り、提出前チェックで止まります。</p>`;
+  else if (!x.flags.length) h += `<p class="okline">✓ この行の赤はありません。</p>`;
+  if (x.flags.length) h += `<ul class="flags">${x.flags.map(f => `<li><b>${esc(catLabel(f.cat))}</b>　${esc(f.msg)}</li>`).join('')}</ul>`;
+  const BADF = {dup_no: 'no', swap_done_empty: 'newFile', swap_same: 'newFile', miss_file: 'file', miss_date: 'date', miss_basho: 'basho', miss_kosyu: 'kosyu', kosyu_unknown: 'kosyu', miss_naiyo: 'naiyo', miss_value: 'value', bad_value: 'value', miss_teikaku: 'teikaku', bad_teikaku: 'teikaku', swap_pending: 'newFile', dup_file: 'file', no_photo: 'file', range: 'value', bad_date: 'date', out_period: 'date', order: 'date'};
+  const fld = (k, label, input) => `<label class="fld${x.flags.some(f => BADF[f.code] === k) ? ' is-bad' : ''}"><span>${label}</span>${input}</label>`;
+  const retake = rv().retake, rtFile = Object.keys(retake).find(f => retake[f].id === id);
+  const txt = (k, ph = '') => `<input type="text" data-fid="${id}-${k}" data-row="${id}" data-k="${k}" value="${esc(e[k])}" placeholder="${esc(ph)}"${k === 'basho' ? ` list="placeList"` : ''}>`;
+  const sw = C.sashikaeState(e);
+  const dupNo = x.flags.some(f => f.code === 'dup_no') || Object.prototype.hasOwnProperty.call(x.row.ov || {}, 'no');
+  // 工種が測定でないのに測定値・定格値が入っている：黙って消さず、欄と知らせを出す
+  const stray = !kj && (C.str(e.value) || C.str(e.teikaku));
+  h += `<div class="grid2">`;
+  if (dupNo) h += fld('no', '一覧No.', txt('no'));
+  h += fld('date', '撮影日', txt('date', '年/月/日'));
+  h += fld('basho', '場所', txt('basho', '一覧から選ぶか入れる'));
+  h += fld('kosyu', '工種', `<select data-fid="${id}-kosyu" data-row="${id}" data-k="kosyu"><option value="">（選ぶ）</option>${cfg.kosyu.map(k => `<option${k.name === e.kosyu ? ' selected' : ''}>${esc(k.name)}</option>`).join('')}${e.kosyu && !ks ? `<option selected>${esc(e.kosyu)}</option>` : ''}</select>`);
+  h += fld('naiyo', '内容', txt('naiyo'));
+  if (kj) {
+    h += fld('value', `測定値（${esc(kj.unit)}）`, txt('value', kj.unit));
+    if (kj.type === 'rated') h += fld('teikaku', `定格値（${esc(kj.unit)}）`, txt('teikaku'));
+  } else if (stray) {
+    h += fld('value', '測定値（使われません）', txt('value'));
+    if (C.str(e.teikaku)) h += fld('teikaku', '定格値（使われません）', txt('teikaku'));
+  }
+  h += fld('file', '使う写真', `<select data-fid="${id}-file" data-row="${id}" data-k="file">${opts(e.file)}</select>`);
+  h += fld('sashikae', '差し替え', `<select data-fid="${id}-sashikae" data-row="${id}" data-k="sashikae">${[['なし', 'なし'], ['要', '要（撮り直し・差し替え後がまだ）'], ['済', '済（差し替えた）']].map(([v, l]) => `<option value="${v}"${sw === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`);
+  if (sw !== 'なし') h += fld('newFile', '差し替え後の写真', `<select data-fid="${id}-newFile" data-row="${id}" data-k="newFile">${opts(e.newFile)}</select>${rtFile ? `<span class="rt-hint">撮り直しらしい写真：<b class="num">${esc(rtFile)}</b> <button type="button" class="btn sm primary" data-act="setnew" data-row="${id}" data-file="${esc(rtFile)}">これにする</button></span>` : ''}`);
+  h += fld('biko', '備考', txt('biko'));
+  if (e.hold) h += `<label class="fld"><span>保留の理由</span><input type="text" data-fid="${id}-holdwhy" data-holdwhy="${id}" value="${esc(e.holdWhy)}" placeholder="${esc(C.HOLD_DEFAULT)}"></label>`;
+  h += `</div><datalist id="placeList">${pls.map(p => `<option value="${esc(p)}">`).join('')}</datalist>`;
+  h += `<div class="actions">`;
+  h += e.hold ? `<button type="button" class="btn" data-act="unhold" data-row="${id}">保留を外す</button>` : `<button type="button" class="btn" data-act="hold" data-row="${id}">保留にする（再測定・確認待ち）</button>`;
+  if (Object.keys(x.row.ov || {}).length) h += `<button type="button" class="link" data-act="revert" data-row="${id}">手で直した所を元に戻す</button>`;
+  h += `<button type="button" class="link" data-act="delrow" data-row="${id}">この行を消す</button>`;
+  h += `<button type="button" class="link" data-act="close">閉じる</button></div>`;
+  if (stray) h += `<p class="why-off" id="stray-${id}">測定値「${esc(e.value)}」${C.str(e.teikaku) ? `・定格値「${esc(e.teikaku)}」` : ''}は、工種が測定でないので使われません（測定記録に載りません）。測定の工種に戻すか、欄を空にしてください。</p>`;
+  if (x.flags.some(f => f.cat === 'range')) h += `<p class="hint">範囲外の値は書き換えて消さず、再測定の結果が届くまで「保留」にして、提出前チェックで止めます。</p>`;
+  h += `</div></div>`;
+  return h;
+}
+const isFixed = x => !x.flags.length && !x.e.hold && !!(Object.keys(x.row.ov || {}).length || x.row.added);
+function rowSummary(x) {
+  const e = x.e;
+  const chips = (e.hold ? chip('warn', '保留') : '') + (x.flags.length ? [...new Set(x.flags.map(f => f.cat))].map(c => chip('danger', catLabel(c))).join('') : e.hold ? '' : isFixed(x) ? chip('ok', '直した') : chip('', '赤なし'));
+  const first = x.flags[0] ? x.flags[0].msg : e.hold ? e.holdWhy : (e.naiyo || '赤はありません');
+  return `<button type="button" class="rsum" data-act="toggle" data-row="${e.id}" aria-expanded="${S.open === e.id}"><span class="no num">No.${esc(e.no)}</span><span class="what">${esc(e.basho || '（場所が空）')}　${esc(e.kosyu)}<small>${esc(first)}</small></span><span class="date num">${esc(C.slash(C.parseDate(e.date) || '') || e.date)}</span><span class="chips">${chips}</span></button>`;
+}
+function renderCheck() {
+  if (!S.rows.length) { $('#main').innerHTML = head('② 点検（赤）') + emptyState(); return; }
+  const r = rv(), kake = kakeCount(r);
+  let h = head('② 点検（赤）', `一覧 ${r.items.length}行 ＝ 赤の行 ${r.flagged.length}・保留 ${r.holds.length}${r.both ? `（うち ${r.both} 行は赤にも数える）` : ''}・赤なし ${r.clean}　／　写真の欠け ${kake}（場所ごと）`);
+  h += `<p class="notice">赤い行を開き、写真の黒板と見比べて直します（赤のない行も「すべての行」から開いて直せます）。</p>`;
+  if (UNDO) h += `<p class="undo" id="undoBar">No.${esc(C.eff(UNDO.row).no)} を消しました。<button type="button" class="btn sm" data-act="undodel">元に戻す</button></p>`;
+  h += notesHTML(r);
+  const sb = (f, label, n, red) => `<button type="button" class="sb${S.filter === f ? ' on' : ''}${red && n ? ' red' : ''}" data-act="filter" data-f="${f}"><span>${esc(label)}</span><b class="num">${n}</b></button>`;
+  h += `<div class="sumbar">`;
+  h += sb('every', 'すべての行', r.items.length, false);
+  h += sb('all', '赤の行', r.flagged.length, false);
+  for (const c of C.CATS) h += sb(c.id, c.label, r.byCat[c.id], true);
+  h += sb('hold', '保留', r.holds.length, false);
+  h += `<button type="button" class="sb${kake ? ' red' : ''}" data-act="tomissing"><span>写真の欠け（場所ごと）</span><b class="num">${kake}</b></button>`;
+  h += `</div>`;
+  // 見える行：絞り込みに合う行＋いま開いている行（直した直後に消えないように）。見出しの数は「見えている行」から数える
+  const f = S.filter;
+  const match = x => (f === 'every' ? true : f === 'hold' ? x.e.hold : f === 'all' ? (x.flags.length > 0 || x.e.hold || isFixed(x)) : x.flags.some(g => g.cat === f));
+  const list = r.items.filter(x => match(x) || x.e.id === S.open);
+  const nHold = list.filter(x => x.e.hold).length, nRed = list.filter(x => x.flags.length).length, nFixed = list.filter(isFixed).length, nClean = list.filter(x => !x.flags.length && !x.e.hold && !isFixed(x)).length; // 保留で赤もある行は両方に数える
+  const fname = f === 'all' ? '直す行' : f === 'every' ? 'すべての行' : `「${f === 'hold' ? '保留' : catLabel(f)}」で絞り込み中`;
+  const parts = [f === 'all' || f === 'every' || nRed ? `赤 ${nRed}行` : '', nHold ? `保留 ${nHold}行` : '', nFixed ? `直した ${nFixed}行` : '', nClean ? `赤なし ${nClean}行` : ''].filter(Boolean);
+  h += `<div class="card rows"><h3>${esc(fname)} <span class="hint">${parts.join('・') || '0行'}</span>${f !== 'all' ? ` <button type="button" class="link" data-act="filter" data-f="all">絞り込みをやめる</button>` : ''}</h3>`;
+  h += `<p class="rows-note">1つの行に理由が2つ以上あるときは、上の種類ごとの数にそれぞれ数えます。</p>`;
+  if (!list.length) h += `<p class="okline">${f === 'hold' ? '保留の行はありません。' : '✓ この種類の赤はありません。'}</p>`;
+  for (const x of list) h += `<div class="row${x.e.hold ? ' held' : ''}${x.flags.length ? ' bad' : x.e.hold ? '' : isFixed(x) ? ' fixed' : ' clean'}" id="row-${x.e.id}">${rowSummary(x)}${S.open === x.e.id ? rowEditor(x) : ''}</div>`;
+  h += `</div>`;
+  // 場所ごとの写真の欠け
+  h += `<div class="card" id="missingCard"><h3>場所ごとの写真の欠け <span class="hint">${kake}件・一覧に行そのものがない／必要な写真が未設定（⑥ で決める）</span></h3>`;
+  if (!kake) h += C.places(S.rows, S.cfg).length ? `<p class="okline">✓ どの場所も、必要な写真がそろっています。</p>` : `<p class="hint">場所の入った行がまだありません。</p>`;
+  else {
+    h += `<ul class="miss">${r.missing.map(m => `<li><span class="chip danger">写真の欠け</span> <b>${esc(m.basho)}</b> の「${esc(m.kosyu)}」の写真がない <button type="button" class="btn sm" data-act="addrow" data-basho="${esc(m.basho)}" data-kosyu="${esc(m.kosyu)}">この行を足す</button></li>`).join('')}`;
+    h += r.unset.map(p => `<li class="unset"><span class="chip danger">未設定</span> <b>${esc(p)}</b> の必要な写真が未設定（そろっているか確かめられません）</li>`).join('');
+    h += `</ul>`;
+    if (r.unset.length) h += `<div class="actions"><button type="button" class="btn sm" data-tab="settings">⑥ で必要な写真を決める</button></div>`;
+  }
+  h += `</div>`;
+  // 一覧にない写真
+  if (r.unused.length) {
+    h += `<div class="card"><h3>一覧にない写真 <span class="hint">${r.unused.length}枚・フォルダにあるが一覧で使っていない</span></h3><div class="thumbs">`;
+    for (const f2 of r.unused) {
+      const rt = r.retake[f2];
+      h += `<figure class="thumb${rt ? ' retake' : ''}">${photoBox(f2, {zoom: true})}<figcaption><span class="num">${esc(f2)}</span>${rt ? `<b class="rt-note">No.${esc(rt.no)}（差し替え：要）の撮り直しらしい</b><button type="button" class="btn sm primary" data-act="setnew" data-row="${rt.id}" data-file="${esc(f2)}">No.${esc(rt.no)} の差し替え後にする</button><button type="button" class="link" data-act="addfile" data-file="${esc(f2)}">別の行として足す</button>` : `<button type="button" class="btn sm" data-act="addfile" data-file="${esc(f2)}">一覧に足す</button>`}</figcaption></figure>`;
+    }
+    h += `</div><p class="hint">撮り直しの写真は、差し替え待ちの行の「差し替え後」に入れます（ファイル名の頭が同じものを見当にしています）。それ以外は、行を開いて「使う写真」で選ぶか、一覧に足します。</p></div>`;
+  }
+  h += `<div class="actions"><button type="button" class="btn primary" data-act="go" data-to="ledger">工事写真帳に流し込む${r.flagged.length ? `（赤の行 ${r.flagged.length}は赤のまま載ります）` : ''}</button></div>`;
+  $('#main').innerHTML = h;
+}
+
+/* ---------- ③ 工事写真帳 ---------- */
+function coverRows(L) {
+  const j = S.cfg.job, P = C.period(j), nHold = L.filter(x => x.hold).length;
+  return [['工事件名', j.kenmei], ['施工場所', j.basho], ['施主', j.sesyu], ['工期', P.text, !P.ok], ['施工者', j.sekosha], ['写真の枚数', `${L.length}枚（${Math.max(1, Math.ceil(L.length / 3))}ページ）${nHold ? `・うち保留 ${nHold}` : ''}`], ['作成日', today()]];
+}
+function ledgerHTML(forPrint) {
+  const L = C.ledger(S.rows, S.cfg, photosOrNull()), j = S.cfg.job;
+  const per = 3, pages = Math.max(1, Math.ceil(L.length / per));
+  const nHold = L.filter(x => x.hold).length, nRed = L.filter(x => x.flags.length).length;
+  const warn = [nHold ? `保留 ${nHold} 行を含む` : '', nRed ? `赤 ${nRed} 行を含む` : ''].filter(Boolean).join('・');
+  let h = `<section class="sheet cover"><p class="doc-kind">竣功書類</p><h2 class="doc-title">工 事 写 真 帳</h2>${bannersHTML()}
+    <table class="cover-t">${coverRows(L).map(([l, v, bad]) => `<tr><th>${esc(l)}</th><td class="${l === '工期' || l === '作成日' || l === '写真の枚数' ? 'num' : ''}">${v ? `<span class="${bad ? 'blankcell' : ''}">${esc(v)}</span>` : '<span class="blankcell">（未入力）</span>'}</td></tr>`).join('')}</table>
+    <p class="cover-note">${S.sample ? '見本（架空の工事・架空の写真）。' : ''}様式は仮です。</p></section>`;
+  for (let p = 0; p < pages; p++) {
+    h += `<section class="sheet page"><div class="sheet-h"><span>${esc(j.kenmei) || '（工事件名が未入力）'}</span>${warn ? `<b class="ng">${esc(warn)}</b>` : ''}<span class="num">${p + 1} / ${pages}</span></div>`;
+    for (const x of L.slice(p * per, p * per + per)) {
+      const e = x.e, jd = x.judge, marks = S.marks[e.id] || [], marking = S.markMode === e.id && !forPrint;
+      const judgeHTML = x.hold ? `<b class="ng">判定 保留</b>` : jd ? `<b class="${jd.ok === false ? 'ng' : ''}">判定 ${esc(jd.text)}</b>` : '';
+      const meas = jd ? `${jd.vShow !== '' ? esc(C.valueText(jd)) : (e.value ? `<span class="blankcell">${esc(e.value)}</span>` : '<span class="blankcell">空</span>')}${jd.kj.type === 'rated' && e.teikaku ? `<small>（定格 ${esc(jd.rShow)} ${esc(jd.kj.unit)}${jd.pct != null ? '・差 ' + esc(jd.pctText) : ''}）</small>` : ''}　${judgeHTML}<small>基準（仮の値） ${esc(jd.rule)}</small>` : (e.value ? `${esc(e.value)}<small>測定の工種ではないので判定なし</small>` : '');
+      const sw = e.newFile ? `差し替え済み（${esc(e.file)} → ${esc(e.newFile)}）` : '';
+      const hasPh = !!photoUrl(C.useFile(e));
+      const tools = forPrint ? '' : `<div class="ent-tools">${hasPh ? `<button type="button" class="btn sm${marking ? ' primary' : ''}" data-act="markmode" data-row="${e.id}">${marking ? '印を付け終わる' : '故障箇所に印を付ける'}</button>${marking ? '<span class="hint">写真の故障箇所を押してください</span>' : ''}` : '<span class="hint">写真を読み込むと、故障箇所の印を付けられます</span>'}</div>${marks.length ? `<ul class="mklist">${marks.map((m, i) => `<li><b class="num">印${i + 1}</b><input type="text" data-fid="mk-${e.id}-${i}" data-mark="${e.id}" data-mi="${i}" value="${esc(m.note)}" placeholder="何の故障か（任意）" aria-label="印${i + 1}の説明"><button type="button" class="link" data-act="delmark" data-row="${e.id}" data-mi="${i}">消す</button></li>`).join('')}</ul>` : ''}`;
+      h += `<article class="ent${x.hold ? ' held' : x.flags.length ? ' bad' : ''}"${forPrint ? '' : ` id="ent-${e.id}"`}>
+        <div class="ent-ph"><div class="ph${marking ? ' marking' : ''}"${forPrint ? '' : ` data-ph="${e.id}"`}>${photoBox(C.useFile(e))}${marks.map((m, i) => `<span class="mk" style="left:${m.x}%;top:${m.y}%"><i>${i + 1}</i></span>`).join('')}</div>${tools}</div>
+        <table class="kiji"><tr><th>写真番号</th><td class="num">${String(x.seq).padStart(3, '0')}<small>（一覧 No.${esc(e.no)}）</small></td></tr><tr><th>工種</th><td>${esc(e.kosyu) || '<span class="blankcell">空</span>'}${x.kubun ? (C.key(x.kubun) !== C.key(e.kosyu) ? `<small>${esc(x.kubun)}</small>` : '') : (e.kosyu ? '<small class="ng">区分が未設定</small>' : '')}</td></tr><tr><th>場所</th><td>${esc(e.basho) || '<span class="blankcell">空</span>'}</td></tr><tr><th>撮影日</th><td class="num">${esc(C.slash(x.d) || e.date) || '<span class="blankcell">空</span>'}</td></tr><tr><th>内容</th><td>${esc(e.naiyo) || '<span class="blankcell">空</span>'}</td></tr>${marks.length ? `<tr class="markrow"><th>故障箇所</th><td>${marks.map((m, i) => `印${i + 1}${m.note ? '：' + esc(m.note) : ''}`).join('<br>')}</td></tr>` : ''}${meas ? `<tr><th>測定値</th><td class="num">${meas}</td></tr>` : ''}${sw || e.biko ? `<tr><th>備考</th><td>${sw}${sw && e.biko ? '<br>' : ''}${esc(e.biko)}</td></tr>` : ''}
+        ${x.hold ? `<tr class="holdrow"><th>保留</th><td>保留（確認待ち）：${esc(x.holdWhy)}</td></tr>` : ''}${x.flags.length ? `<tr class="flagrow"><th>点検</th><td>${x.flags.map(f => esc(f.msg)).join('<br>')}</td></tr>` : ''}</table></article>`;
+    }
+    h += `</section>`;
+  }
+  return {html: h, count: L.length, pages, nHold};
+}
+function renderLedger() {
+  if (!S.rows.length) { $('#main').innerHTML = head('③ 工事写真帳') + emptyState(); return; }
+  const lg = ledgerHTML(false);
+  const nMarks = Object.values(S.marks).reduce((a, m) => a + m.length, 0), nMarked = Object.values(S.marks).filter(m => m.length).length;
+  let h = head('③ 工事写真帳', `${lg.count}枚・表紙＋${lg.pages}ページ（A4・1ページ3枚）${lg.nHold ? `・うち保留 ${lg.nHold}` : ''}`);
+  h += `<p class="notice">並び：場所 → 着工前・施工中・測定・完成 → 撮影日。印（赤丸と一言）はどの写真にも付けられます。<span id="markState">${nMarks ? `いまの印は ${nMarks}か所（写真 ${nMarked}枚）。` : S.sample ? '見本では印は付いていません。' : 'まだ印は付いていません。'}</span></p>`;
+  h += bannersHTML();
+  h += `<div class="actions" style="margin:0 0 14px"><button type="button" class="btn primary" data-act="print" data-doc="ledger">印刷する（A4）</button><button type="button" class="btn" data-act="go" data-to="measure">④ 測定記録へ</button></div>`;
+  h += `<div class="sheets">${lg.html}</div>`;
+  $('#main').innerHTML = h;
+}
+
+/* ---------- ④ 測定記録 ---------- */
+function measureHTML(forPrint) {
+  const j = S.cfg.job, G = C.measurements(S.rows, S.cfg), T = C.measureTally(G);
+  const gap = v => (v ? esc(v) : '<span class="gap"></span>');
+  let h = `<section class="sheet mrec"><p class="doc-kind">竣功書類</p><h2 class="doc-title sm">測 定 記 録 表</h2><p class="mrec-h">工事件名：${esc(j.kenmei) || '（未入力）'}　／　施主：${esc(j.sesyu) || '（未入力）'}</p>`;
+  h += `<p class="mrec-cond">測定器：${gap(j.sokuteiki)}　測定者：${gap(j.sokuteisha)}　天候：${gap(j.tenko)}　気温：${gap(j.kion)}</p>`;
+  h += bannersHTML();
+  if (!G.length) h += `<p class="hint">測定の行がありません（工種が「測定」の行を一覧に入れると、ここに並びます）。</p>`;
+  for (const g of G) {
+    h += `<h3 class="mrec-t">${esc(g.kj.name)}測定記録 <small>基準（仮の値）：${esc(C.kijunText(g.kj))}　${esc(C.tallyText(g.tally))}</small></h3>`;
+    h += `<div class="tw"><table class="t meas"><thead><tr><th>場所</th><th>内容</th><th>測定日</th><th class="r">測定値（${esc(g.kj.unit)}）</th>${g.kj.type === 'rated' ? `<th class="r">定格値</th><th class="r">差</th>` : ''}<th>判定</th><th class="r">一覧No.</th><th class="r">写真帳</th></tr></thead><tbody>`;
+    for (const x of g.rows) {
+      const jd = x.judge, ng = !x.hold && jd && jd.ok === false;
+      h += `<tr class="${x.hold ? 'held' : ng ? 'bad' : ''}"><td>${esc(x.e.basho)}</td><td>${esc(x.e.naiyo)}${x.hold ? `<small class="holdwhy">保留（確認待ち）：${esc(x.holdWhy)}</small>` : ''}</td><td class="num">${esc(C.slash(x.d) || x.e.date)}</td><td class="r num">${jd && jd.vShow !== '' ? esc(jd.vShow) : (x.e.value ? `<span class="blankcell">${esc(x.e.value)}</span>` : '<span class="blankcell">空</span>')}</td>${g.kj.type === 'rated' ? `<td class="r num">${esc(jd ? jd.rShow : x.e.teikaku)}</td><td class="r num">${jd && jd.pct != null ? esc(jd.pctText) : ''}</td>` : ''}<td class="jd ${x.hold || ng ? 'ng' : ''}">${esc(C.judgeText(x) || '—')}</td><td class="r num">${esc(x.e.no)}</td><td class="r num">${String(x.seq).padStart(3, '0')}</td></tr>`;
+    }
+    h += `</tbody></table></div>`;
+  }
+  h += `<p class="mrec-sum"${forPrint ? '' : ' id="measSum"'}>集計：測定 ${esc(C.tallyText(T))}</p>`;
+  h += `<p class="mrec-note">基準は御社の様式に合わせる前の仮の値です（根拠は未確認・⑥で変える）。「一覧No.」は写真の一覧の番号、「写真帳」は工事写真帳の並び順（場所 → 着工前・施工中・測定・完成 → 日付）の番号なので、両者はずれることがあります。</p></section>`;
+  return {html: h, groups: G, tally: T};
+}
+function renderMeasure() {
+  if (!S.rows.length) { $('#main').innerHTML = head('④ 測定記録') + emptyState(); return; }
+  const m = measureHTML(false);
+  let h = head('④ 測定記録', `測定 ${C.tallyText(m.tally)}`);
+  h += `<p class="notice">測定の工種の行を項目ごとの表に流し込み、基準と比べて合・否を付けます（保留の行は「保留」と書いて載せます）。</p>`;
+  h += `<div class="actions" style="margin:0 0 14px"><button type="button" class="btn primary" data-act="print" data-doc="measure">印刷する（A4）</button><button type="button" class="btn" data-act="go" data-to="submit">⑤ 提出前チェックへ</button></div>`;
+  h += `<div class="sheets">${m.html}</div>`;
+  $('#main').innerHTML = h;
+}
+
+/* ---------- ⑤ 提出前チェック・書き出し ---------- */
+function checkHTML(cl, forPrint) {
+  const j = S.cfg.job;
+  let h = `<section class="sheet chk"><p class="doc-kind">竣功書類</p><h2 class="doc-title sm">提 出 前 チ ェ ッ ク 表</h2><p class="mrec-h">工事件名：${esc(j.kenmei) || '（未入力）'}　／　施主：${esc(j.sesyu) || '（未入力）'}</p>`;
+  h += `<table class="t chkt"><thead><tr><th>確かめること</th><th>結果</th><th>中身</th></tr></thead><tbody><tr class="grp"><td colspan="3">自動で確かめる</td></tr>`;
+  for (const a of cl.auto) h += `<tr class="${a.ok ? '' : 'bad'}"${forPrint ? '' : ` data-auto="${a.id}"`}><td>${esc(a.label)}</td><td class="res ${a.ok ? 'ok' : 'ng'}">${a.ok ? '✓' : '×'}</td><td>${esc(a.detail)}</td></tr>`;
+  h += `<tr class="grp"><td colspan="3">人が確かめる</td></tr>`;
+  for (const m of cl.manual) h += `<tr><td>${forPrint ? esc(m.label) : `<label class="check"><input type="checkbox" data-manual="${m.id}"${m.ok ? ' checked' : ''}><span>${esc(m.label)}</span></label>`}</td><td class="res ${m.ok ? 'ok' : ''}">${m.ok ? '✓' : '□'}</td><td></td></tr>`;
+  h += `</tbody></table>`;
+  if (!forPrint && S.manual.redo.length) h += `<p class="why-off" id="redoNote">確認のあとに ${esc(S.manual.redo.join('・'))} を変えたので、確認をやり直してください。</p>`;
+  h += `<div class="chk-foot"><div class="who">${forPrint ? `<span>確認した人</span><b>${esc(cl.who) || '　　　　　　'}</b>` : `<label class="fld"><span>確認した人</span><input type="text" data-fid="who" data-who="1" value="${esc(cl.who)}" placeholder="工事担当者の名前"></label>`}</div>
+    <div class="stamp ${cl.ready ? 'ok' : 'ng'}">${cl.ready ? '提出できる' : 'まだ提出できない'}</div></div>`;
+  h += `</section>`;
+  return h;
+}
+function renderSubmit() {
+  if (!S.rows.length) { $('#main').innerHTML = head('⑤ 提出前チェック・Excel') + emptyState(); return; }
+  const cl = C.checklist(S.rows, S.cfg, photosOrNull(), S.manual);
+  const nx = cl.auto.filter(a => !a.ok).length + cl.manual.filter(m => !m.ok).length + (cl.who ? 0 : 1);
+  let h = head('⑤ 提出前チェック・Excel', cl.ready ? '✓ 提出できる' : `残り ${nx}項目`);
+  h += `<p class="notice">自動の項目は ②〜④ の結果から付きます（×は ② か ⑥ で直す）。人の確認と名前がそろうと「提出できる」になります。</p>`;
+  h += notesHTML(cl.review);
+  h += `<div class="sheets">${checkHTML(cl, false)}</div>`;
+  h += `<div class="card" style="margin-top:18px"><h3>Excel に書き出す</h3>
+    <div class="xprog" id="xlsxProg"${xlsxReady() ? ' hidden' : ''}><span class="bar"><i style="width:0%"></i></span><span class="t">Excel用の写真を準備しています（0 / 0）</span></div>
+    <div class="grid2"><label class="fld"><span>CSVの文字コード</span><select data-k="enc"><option value="sjis"${S.enc === 'sjis' ? ' selected' : ''}>Shift_JIS（Excelでそのまま開ける）</option><option value="utf8"${S.enc === 'utf8' ? ' selected' : ''}>UTF-8（BOM付き）</option></select></label></div>
+    <div class="actions">
+      <button type="button" class="btn primary" data-act="xlsx" id="xlsxBtn"${xlsxReady() ? '' : ' disabled'}>${xlsxReady() ? 'Excel（写真つき工事写真帳）を保存' : 'Excel用の写真を準備しています…'}</button>
+      <button type="button" class="btn" data-act="csv" data-doc="ledger">写真帳の一覧（CSV）</button>
+      <button type="button" class="btn" data-act="csv" data-doc="measure">測定記録（CSV）</button>
+      <button type="button" class="btn" data-act="csv" data-doc="check">提出前チェック表（CSV）</button>
+      <button type="button" class="btn" data-act="csv" data-doc="issues">点検の一覧（CSV）</button>
+      <button type="button" class="btn" data-act="csv" data-doc="list">直した写真の一覧（CSV）</button>
+      <button type="button" class="btn" data-act="copy">写真帳の一覧をコピー（Excelに貼る）</button>
+      <button type="button" class="btn" data-act="print" data-doc="check">チェック表を印刷（A4）</button>
+    </div>
+    <div class="tw"><table class="t howto"><thead><tr><th>書き出し</th><th>御社のExcelでの使い方（様式は初回に確かめる）</th></tr></thead><tbody>
+      <tr><td>Excel（写真つき）</td><td>1つのファイルに4枚：<b>表紙</b>／<b>工事写真帳</b>（写真と記事欄・1ページ3枚・A4縦・故障箇所の印も写真に入る）／<b>測定記録</b>（数値と日付の型。差と判定は式なので、Excelで測定値や基準値を直すと判定が変わる）／<b>提出前チェック表</b>。保留・赤が残っていれば各シートの上に出る</td></tr>
+      <tr><td>写真帳の一覧</td><td>写真帳の順番・<b>写真帳での名前</b>（例 001_21号分岐器_着工前.jpg）・記事欄の中身。写真のファイル名をこの名前に付け直すと、Excelの「挿入 → 画像」で順番どおりに入る</td></tr>
+      <tr><td>測定記録</td><td>測定項目・場所・測定値・差（％・数値）・基準・判定（保留は「保留」）。御社の測定記録の様式の表に貼る</td></tr>
+      <tr><td>直した写真の一覧</td><td>①に入れた一覧と同じ列＋保留の印。直した値で現場の担当者の一覧を上書きできる</td></tr>
+      <tr><td>点検の一覧</td><td>残っている赤と保留の中身（状態・理由つき）。現場の担当者に確認を頼むときに送る</td></tr>
+    </tbody></table></div></div>`;
+  $('#main').innerHTML = h;
+  if (!xlsxReady()) prepareImages();
+}
+
+/* ---------- ⑥ 基準・工事情報 ---------- */
+function renderSettings() {
+  const cfg = S.cfg, j = cfg.job, P = C.period(j);
+  let h = head('⑥ 基準・工事情報', '工種・基準・必要な写真は仮');
+  h += `<p class="notice">御社と施主の様式に合わせて変えます。変えるとすぐ ②〜⑤ に反映されます。</p>`;
+  const bad = {chakko: P.aS === 'bad' || P.reversed, shunko: P.bS === 'bad' || P.reversed};
+  const jf = (k, l, ph = '') => `<label class="fld${bad[k] ? ' is-bad' : ''}"><span>${l}</span><input type="text" data-fid="job-${k}" data-job="${k}" value="${esc(j[k])}" placeholder="${esc(ph)}"></label>`;
+  h += `<div class="card"><h3>工事情報（写真帳の表紙）</h3><div class="grid2">${jf('kenmei', '工事件名')}${jf('sesyu', '施主')}${jf('basho', '施工場所')}${jf('sekosha', '施工者')}${jf('chakko', '着工日', '2026/10/05')}${jf('shunko', '竣功日', '2026/11/20')}</div>${P.notes.length ? `<p class="why-off" id="periodNote">${esc(P.notes.map(n => n.msg).join('／'))}</p>` : ''}</div>`;
+  h += `<div class="card"><h3>測定の条件 <span class="hint">任意・測定記録の上に出る</span></h3><div class="grid4">${jf('sokuteiki', '測定器')}${jf('sokuteisha', '測定者')}${jf('tenko', '天候')}${jf('kion', '気温', '例：3℃')}</div></div>`;
+  h += `<div class="card"><h3>測定の基準 <span class="hint">御社の様式に合わせる前の仮の値（根拠は未確認）</span></h3><div class="tw"><table class="t"><thead><tr><th>測定項目</th><th>基準</th><th class="r">値</th><th>メモ</th></tr></thead><tbody>`;
+  for (const k of cfg.kijun) h += `<tr><td>${esc(k.name)}</td><td>${k.type === 'min' ? '以上' : k.type === 'max' ? '以下' : '定格の±%'}</td><td class="r"><input type="text" class="numin" data-fid="kj-${esc(k.id)}" data-kijun="${esc(k.id)}" value="${esc(k.value)}" aria-label="${esc(k.name)}の基準値"> ${esc(k.type === 'rated' ? '%' : k.unit)}</td><td class="small">${esc(k.note)}</td></tr>`;
+  h += `</tbody></table></div></div>`;
+  h += `<div class="card"><h3>工種の一覧</h3><div class="tw"><table class="t"><thead><tr><th>工種</th><th>区分</th><th>測定項目</th></tr></thead><tbody>`;
+  cfg.kosyu.forEach((k, i) => {
+    h += `<tr><td>${esc(k.name)}</td><td><select data-kosyu="${i}" data-kk="kubun" aria-label="${esc(k.name)}の区分">${C.KUBUN.map(u => `<option${u === k.kubun ? ' selected' : ''}>${u}</option>`).join('')}</select></td><td><select data-kosyu="${i}" data-kk="item" aria-label="${esc(k.name)}の測定項目"><option value="">なし</option>${cfg.kijun.map(q => `<option value="${esc(q.id)}"${q.id === k.item ? ' selected' : ''}>${esc(q.name)}</option>`).join('')}</select></td></tr>`;
+  });
+  h += `</tbody></table></div><div class="actions"><input type="text" id="newKosyu" placeholder="足す工種（例：温度センサー取付）" style="max-width:320px" aria-label="足す工種"><button type="button" class="btn sm" data-act="addkosyu">工種を足す</button></div></div>`;
+  const pls = S.rows.length ? C.places(S.rows, cfg) : [];
+  const unset = S.rows.length ? C.unsetPlaces(S.rows, cfg) : [];
+  h += `<div class="card"><h3>場所ごとに必要な写真${unset.length ? ` <span class="hint ng">未設定 ${unset.length}か所</span>` : ''}</h3>`;
+  if (!pls.length) h += `<p class="hint">一覧を入れると、場所ごとに選べます。</p>`;
+  else {
+    h += `<div class="tw"><table class="t req"><thead><tr><th>場所</th>${cfg.kosyu.map(k => `<th class="c">${esc(k.name)}</th>`).join('')}</tr></thead><tbody>`;
+    for (const p of pls) {
+      const req = C.requiredOf(cfg, p) || [];
+      h += `<tr class="${req.length ? '' : 'bad'}"><td>${esc(p)}${req.length ? '' : '<small class="ng">必要な写真が未設定</small>'}</td>${cfg.kosyu.map(k => `<td class="c"><label class="cb"><input type="checkbox" aria-label="${esc(p)}の${esc(k.name)}" data-req="${esc(p)}" data-rk="${esc(k.name)}"${req.includes(k.name) ? ' checked' : ''}></label></td>`).join('')}</tr>`;
+    }
+    h += `</tbody></table></div>`;
+    if (unset.length) h += `<div class="actions"><button type="button" class="btn sm" data-act="reqdefault">未設定の場所すべてに「着工前・完成」を入れる</button></div>`;
+  }
+  h += `</div>`;
+  $('#main').innerHTML = h;
+}
+
+/* ---------- 描き直し（入力中の欄・スクロールを残す） ---------- */
+let pending = false;
+function render() {
+  const a = document.activeElement, fid = a && a.dataset ? a.dataset.fid : null;
+  const sel = fid && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
+  const main = $('#main'), hgt = main.offsetHeight;
+  main.style.minHeight = hgt + 'px';
+  save();
+  titleBlock(); renderNav();
+  ({list: renderList, check: renderCheck, ledger: renderLedger, measure: renderMeasure, submit: renderSubmit, settings: renderSettings}[S.tab] || renderList)();
+  main.style.minHeight = '';
+  syncPrint();
+  if (fid) { const el = document.querySelector(`[data-fid="${CSS.escape(fid)}"]`); if (el) { el.focus({preventScroll: true}); if (sel && typeof el.setSelectionRange === 'function') try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* 選べない欄 */ } } }
+}
+function later() { if (pending) return; pending = true; setTimeout(() => { pending = false; render(); }, 0); }
+function go(tab) { if (tab !== S.tab) UNDO = null; S.tab = tab; S.markMode = null; render(); window.scrollTo(0, 0); const m = $('#main'); if (m) m.focus({preventScroll: true}); }
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 3200); }
+function showRow(id) { const el = document.getElementById('row-' + id); if (el) el.scrollIntoView({block: 'center'}); }
+
+/* ---------- 画面の中の確認（confirm() は使わない） ---------- */
+let ASK = null;
+function ask(msg, okLabel, fn) {
+  ASK = fn;
+  const d = $('#dlg');
+  d.innerHTML = `<div class="dlg-in ask" role="alertdialog" aria-label="確認"><p id="askMsg">${esc(msg)}</p><div class="actions"><button type="button" class="btn primary" data-act="askok">${esc(okLabel)}</button><button type="button" class="btn" data-act="askno">やめる</button></div></div>`;
+  d.hidden = false; $('[data-act=askno]', d).focus();
+}
+function closeDlg() { ASK = null; $('#dlg').hidden = true; }
+
+/* ---------- 読み込み ---------- */
+function applyTable(t, table, info, map) {
+  if (S.sample || !S.rows.length) { const keep = S.sample ? null : S.cfg; S.cfg = keep || blankCfg(); }
+  S.rows = t.rows.map(r => Object.assign(r, {ov: {}}));
+  S.marks = {}; S.manual = {checks: {}, who: S.manual.who, redo: []}; S.open = null; S.filter = 'all'; S.srcInfo = info; S.nDeleted = 0; UNDO = null;
+  S.src = {table, map: map || t.map};
+  S.sample = false;
+  if (S.photoSrc === 'sample') { PH = {}; S.photoSrc = ''; }
+}
+/** 新しい一覧を読む。直した内容があれば、上書きの確認を画面の中で出す */
+function loadTable(table, info) {
+  const t = C.tableToRows(table);
+  if (!t.rows.length) { toast('行が読めませんでした（1行目が見出し、2行目から写真の行）'); return; }
+  const run = () => { applyTable(t, table, info); render(); toast(t.missing.length ? `${S.rows.length}行を読み込みました。見つからない列：${t.missing.join('・')}（画面で列を選んでください）` : `${S.rows.length}行を読み込みました`); };
+  overwriteGuard(run);
+}
+function overwriteGuard(run) {
+  if (S.rows.length && hasEdits()) {
+    const n = S.rows.filter(r => Object.keys(r.ov || {}).length || r.added).length, hd = S.rows.filter(r => r.hold).length, mk = Object.values(S.marks).reduce((a, m) => a + m.length, 0);
+    ask(`いまの一覧には直した内容があります（直した行 ${n}・保留 ${hd}・印 ${mk}${S.nDeleted ? `・消した行 ${S.nDeleted}` : ''}）。新しい一覧で上書きすると消えます。上書きしますか？`, '上書きする', run);
+  } else run();
+}
+function remap(k, idx) {
+  if (!S.src) return;
+  const map = Object.assign({}, S.src.map);
+  for (const o of Object.keys(map)) if (map[o] === idx) delete map[o]; // 1つの列を2つの欄に当てない
+  if (idx >= 0) map[k] = idx; else delete map[k];
+  const t = C.tableToRows(S.src.table, map), table = S.src.table, info = S.srcInfo;
+  overwriteGuard(() => { applyTable(t, table, info, t.map); render(); toast(`列を当て直しました（${S.rows.length}行を読み直し）`); });
+}
+function loadSample() {
+  S = blank();
+  S.cfg = C.clone(SM.CONFIG);
+  const t = C.tableToRows(C.parseCSV(SM.LIST_CSV));
+  S.rows = t.rows.map(r => Object.assign(r, {ov: {}}));
+  S.srcInfo = '見本（架空）'; S.sample = true; PH = SM.photos(); S.photoSrc = 'sample'; UNDO = null;
+  render(); toast('見本を入れました（27行・写真30枚）');
+}
+function readCSVFile(file) {
+  const fr = new FileReader();
+  fr.onload = () => { const d = C.decodeBytes(new Uint8Array(fr.result)); loadTable(C.parseCSV(d.text), `${file.name}（${d.encoding}）`); };
+  fr.readAsArrayBuffer(file);
+}
+function readPhotos(files) {
+  const imgs = files.filter(f => /^image\//.test(f.type));
+  if (!imgs.length) { toast('写真（画像のファイル）が見つかりませんでした'); return; }
+  if (S.photoSrc === 'sample') PH = {};
+  for (const f of imgs) PH[f.name] = URL.createObjectURL(f);
+  S.photoSrc = 'user'; S.userPhotoNames = Object.keys(PH);
+  render(); toast(`写真を ${imgs.length}枚読み込みました（送信していません）`);
+}
+function download(name, bytes, type) {
+  const blob = new Blob([bytes], {type}), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+function table(doc) {
+  const ph = photosOrNull();
+  if (doc === 'ledger') return C.ledgerTable(S.rows, S.cfg, ph, S.marks);
+  if (doc === 'measure') return C.measureTable(S.rows, S.cfg);
+  if (doc === 'check') return C.checkTable(C.checklist(S.rows, S.cfg, ph, S.manual), S.cfg);
+  if (doc === 'issues') return C.issueTable(S.rows, S.cfg, ph);
+  const t = C.rowsToTable(S.rows); return {header: t[0], rows: t.slice(1)};
+}
+/* Excel（.xlsx）：表紙・写真を貼った工事写真帳・測定記録・提出前チェック表。写真はこのパソコンの中で縮めて入れる（送信しない） */
+function loadImg(url) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('写真を読めない')); im.src = url; }); }
+async function photoJPEG(url, marks) {
+  const im = await loadImg(url);
+  const w0 = im.naturalWidth || 640, h0 = im.naturalHeight || 480, sc = Math.min(1, 1280 / Math.max(w0, h0));
+  const cv = document.createElement('canvas'); cv.width = Math.round(w0 * sc); cv.height = Math.round(h0 * sc);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
+  (marks || []).forEach((m, i) => {
+    const x = m.x / 100 * cv.width, y = m.y / 100 * cv.height, r = cv.width * 0.075;
+    g.strokeStyle = '#c4261d'; g.lineWidth = Math.max(3, cv.width * 0.006); g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#c4261d'; const s = Math.max(16, cv.width * 0.03); g.fillRect(x + r * 0.6, y - r - s * 0.2, s, s);
+    g.fillStyle = '#fff'; g.font = `bold ${Math.round(s * 0.8)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x + r * 0.6 + s / 2, y - r + s * 0.3);
+  });
+  const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.85));
+  return {data: new Uint8Array(await blob.arrayBuffer()), ext: 'jpeg', w: cv.width, h: cv.height};
+}
+// 写真の変換は時間がかかるので、⑤ を開いたときに先に済ませておく（押した瞬間に保存できるように。押してから待つと、ブラウザが保存を止めることがある）
+const IMGC = {};
+const imgKey = (url, marks) => url + '|' + J((marks || []).map(m => [m.x, m.y]));
+let preparing = null;
+function xlsxItems() {
+  const ph = photosOrNull(), L = C.ledger(S.rows, S.cfg, ph);
+  return {ph, L, list: L.map(it => ({it, url: photoUrl(C.useFile(it.e)), marks: S.marks[it.e.id]}))};
+}
+function showProg(done, total) {
+  const p = document.getElementById('xlsxProg'), btn = document.getElementById('xlsxBtn');
+  if (p) { p.hidden = done >= total; $('i', p).style.width = (total ? Math.round(done / total * 100) : 100) + '%'; $('.t', p).textContent = `Excel用の写真を準備しています（${done} / ${total}）`; }
+  if (btn) { const ready = done >= total; btn.disabled = !ready; btn.textContent = ready ? 'Excel（写真つき工事写真帳）を保存' : `写真を準備しています（${done} / ${total}）`; }
+}
+function prepareImages() {
+  if (preparing) return preparing;
+  preparing = (async () => {
+    const todo = xlsxItems().list.filter(x => x.url);
+    let done = todo.filter(x => IMGC[imgKey(x.url, x.marks)]).length;
+    showProg(done, todo.length);
+    for (const x of todo) {
+      const k = imgKey(x.url, x.marks);
+      if (IMGC[k]) continue;
+      try { IMGC[k] = await photoJPEG(x.url, x.marks); } catch (e) { IMGC[k] = 'error'; }
+      done += 1; showProg(done, todo.length);
+    }
+  })().finally(() => { preparing = null; if (!xlsxReady() && S.tab === 'submit') prepareImages(); else showProg(1, 1); });
+  return preparing;
+}
+function xlsxReady() { return xlsxItems().list.every(x => !x.url || IMGC[imgKey(x.url, x.marks)]); }
+function xlsxBytes() {
+  const {ph, L, list} = xlsxItems(), imgs = {};
+  let miss = 0;
+  for (const x of list) { const v = x.url && IMGC[imgKey(x.url, x.marks)]; if (v && v !== 'error') imgs[x.it.e.id] = v; else miss += 1; }
+  const groups = C.measurements(S.rows, S.cfg);
+  const bytes = window.Xlsx.koji({job: S.cfg.job, periodText: C.period(S.cfg.job).text, sample: S.sample, today: today(), L, imgs, marks: S.marks, groups, tally: C.measureTally(groups), kijun: S.cfg.kijun,
+    chk: C.checkTable(C.checklist(S.rows, S.cfg, ph, S.manual), S.cfg), banners: C.banners(S.rows, S.cfg, ph), parseNum: C.parseNum, kosyuLabel: C.kosyuLabel, marksText: C.marksText});
+  return {bytes, n: Object.keys(imgs).length, miss};
+}
+function saveXlsx() {
+  if (!xlsxReady()) {
+    prepareImages().then(() => toast('写真の準備ができました。「Excel（写真つき工事写真帳）を保存」を押してください'));
+    return;
+  }
+  try {
+    const r = xlsxBytes();
+    download('竣功書類_工事写真帳・測定記録.xlsx', r.bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    toast(`Excelを保存しました（写真 ${r.n}枚${r.miss ? `・写真なし ${r.miss}枚` : ''}）`);
+  } catch (e) { toast('Excelを作れませんでした：' + e.message); }
+}
+const NAMES = {ledger: '工事写真帳_一覧', measure: '測定記録', check: '提出前チェック表', issues: '点検の一覧', list: '写真の一覧_直したもの', template: '写真の一覧_見出し'};
+function saveCSV(doc) {
+  const t = doc === 'template' ? {header: C.TEMPLATE_HEADER, rows: []} : table(doc);
+  const text = C.toCSV(t.header, t.rows);
+  // Shift_JIS に無い文字があると「?」になるので、そのときは UTF-8 で保存して知らせる（黙って化けさせない）
+  const lost = S.enc === 'sjis' ? C.sjisMissing(text) : [];
+  const enc = S.enc === 'sjis' && !lost.length ? 'sjis' : 'utf8';
+  const name = `${NAMES[doc]}_${enc === 'sjis' ? 'SJIS' : 'UTF8'}.csv`;
+  download(name, C.encodeCSV(text, enc), 'text/csv');
+  toast(lost.length ? `Shift_JIS に無い文字（${lost.slice(0, 5).join(' ')}）があるので、UTF-8 で保存しました：${name}` : `${name} を保存しました`);
+}
+async function copyTable() {
+  const t = table('ledger'), text = C.toTSV(t.header, t.rows);
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } ta.remove();
+  }
+  toast(ok ? `写真帳の一覧（${t.rows.length}行）をコピーしました。Excelの左上のマスに貼ってください` : 'コピーできませんでした。CSVで保存してください');
+}
+function buildPrint(doc) {
+  const pa = $('#printArea');
+  if (doc === 'ledger') pa.innerHTML = ledgerHTML(true).html;
+  else if (doc === 'measure') pa.innerHTML = measureHTML(true).html;
+  else pa.innerHTML = checkHTML(C.checklist(S.rows, S.cfg, photosOrNull(), S.manual), true);
+  document.body.dataset.print = doc;
+}
+function doPrint(doc) { buildPrint(doc); setTimeout(() => { try { window.print(); } catch (e) { /* 印刷できない環境 */ } }, 50); }
+/** ③④⑤ は帳票、①②⑥ は画面の中身を印刷に出す（ブラウザの印刷でも白紙にならない） */
+function syncPrint() {
+  const doc = {ledger: 'ledger', measure: 'measure', submit: 'check'}[S.tab];
+  if (doc && S.rows.length) buildPrint(doc);
+  else { $('#printArea').innerHTML = ''; document.body.dataset.print = 'screen'; }
+}
+
+function rowById(id) { return S.rows.find(r => r.id === id); }
+const noOf = id => { const r = rowById(id); return r ? 'No.' + C.eff(r).no : '行'; };
+function setField(id, k, v) {
+  const r = rowById(id); if (!r) return;
+  if (v === r[k]) delete r.ov[k]; else r.ov[k] = v;
+  touched(noOf(id));
+}
+/** 差し替え：なし（差し替え後も空に）／要（差し替え後がまだ）／済 */
+function setSashikae(id, v) {
+  if (v === 'なし') { setField(id, 'sashikae', ''); setField(id, 'newFile', ''); }
+  else if (v === '要') { setField(id, 'sashikae', '要'); setField(id, 'newFile', ''); }
+  else setField(id, 'sashikae', '済');
+}
+function addRow(o) {
+  const id = Math.max(0, ...S.rows.map(r => r.id)) + 1;
+  const maxNo = Math.max(0, ...S.rows.map(r => Number(C.eff(r).no) || 0));
+  const r = {id, ov: {}, hold: false, holdWhy: '', added: true};
+  for (const k of C.FIELD_KEYS) r[k] = '';
+  r.no = String(maxNo + 1); Object.assign(r, o);
+  S.rows.push(r); S.open = id; S.filter = 'all'; touched('No.' + r.no);
+  render(); showRow(id);
+  toast(`No.${r.no} を足しました。空の欄を写真の黒板を見て入れてください`);
+}
+function deleteRow(id) {
+  const idx = S.rows.findIndex(r => r.id === id); if (idx < 0) return;
+  const row = S.rows[idx], no = C.eff(row).no;
+  UNDO = {row, idx, marks: S.marks[id] || null};
+  S.rows.splice(idx, 1); delete S.marks[id]; S.nDeleted += 1; if (S.open === id) S.open = null;
+  touched('No.' + no + '（消した）');
+  render(); toast(`No.${no} を消しました。写真帳の番号は詰め直しました（「元に戻す」で戻せます）`);
+}
+function undoDelete() {
+  if (!UNDO) return;
+  const u = UNDO; UNDO = null;
+  S.rows.splice(Math.min(u.idx, S.rows.length), 0, u.row); if (u.marks) S.marks[u.row.id] = u.marks;
+  S.nDeleted = Math.max(0, S.nDeleted - 1); S.open = u.row.id;
+  render(); showRow(u.row.id); toast(`No.${C.eff(u.row).no} を戻しました`);
+}
+function zoom(file) {
+  const d = $('#dlg');
+  d.innerHTML = `<div class="dlg-in" role="dialog" aria-label="写真を大きく見る"><div class="dlg-h"><b class="num">${esc(file)}</b><button type="button" class="btn sm" data-act="dlgclose">閉じる</button></div>${photoBox(file)}</div>`;
+  d.hidden = false; $('.dlg-in button', d).focus();
+}
+
+/* ---------- 操作 ---------- */
+document.addEventListener('click', e => {
+  // 印を付けているコマでは、写真の枠のすぐ外（余白・点線の枠）を押しても、いちばん近い端に印を付ける
+  const cell = e.target.closest('.ent-ph'), ph = cell && !e.target.closest('.ent-tools, .mklist') ? cell.querySelector('.ph.marking') : null;
+  if (ph) {
+    const id = Number(ph.dataset.ph), q = ph.getBoundingClientRect(), slack = 14;
+    if (q.width > 0 && q.height > 0 && e.clientX >= q.left - slack && e.clientX <= q.right + slack && e.clientY >= q.top - slack && e.clientY <= q.bottom + slack) {
+      const pc = (v, a0, len) => Math.min(100, Math.max(0, Math.round((v - a0) / len * 1000) / 10));
+      (S.marks[id] = S.marks[id] || []).push({x: pc(e.clientX, q.left, q.width), y: pc(e.clientY, q.top, q.height), note: ''}); touched(noOf(id) + 'の印'); render();
+    }
+    return;
+  }
+  const z = e.target.closest('[data-zoom]'); if (z) { zoom(z.dataset.zoom); return; }
+  if (e.target.id === 'dlg') { closeDlg(); return; }
+  const t = e.target.closest('[data-tab]'); if (t) { go(t.dataset.tab); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, id = Number(b.dataset.row);
+  if (act === 'sample') overwriteGuard(loadSample);
+  else if (act === 'paste') { const v = $('#pasteBox').value; if (!v.trim()) { toast('表を貼ってください'); return; } loadTable(C.parseCSV(v), 'Excelから貼った表'); }
+  else if (act === 'template') saveCSV('template');
+  else if (act === 'go') go(b.dataset.to);
+  else if (act === 'openrow') { S.tab = 'check'; S.filter = 'every'; S.open = id; S.markMode = null; UNDO = null; render(); showRow(id); }
+  else if (act === 'toggle') { S.open = S.open === id ? null : id; render(); const el = document.getElementById('row-' + id); if (el && S.open) el.scrollIntoView({block: 'nearest'}); }
+  else if (act === 'close') { S.open = null; render(); }
+  else if (act === 'filter') { S.filter = b.dataset.f; render(); }
+  else if (act === 'hold' || act === 'unhold') {
+    const r = rowById(id); r.hold = act === 'hold'; if (r.hold && !r.holdWhy) r.holdWhy = C.HOLD_DEFAULT;
+    // 保留で絞り込んだまま外すと、見える行と数が食い違うので、絞り込みを戻す
+    if (!r.hold && S.filter === 'hold') S.filter = 'all';
+    S.open = id; touched(noOf(id)); render(); showRow(id);
+    toast(r.hold ? `No.${C.eff(r).no} を保留にしました（帳票には「保留」と載り、提出前チェックで止まります）` : '保留を外しました');
+  }
+  else if (act === 'revert') { const r = rowById(id); r.ov = {}; touched(noOf(id)); render(); }
+  else if (act === 'delrow') { const e2 = C.eff(rowById(id)); ask(`No.${e2.no}（${e2.basho || '場所が空'}・${e2.kosyu || '工種が空'}）を一覧から消しますか？　写真帳・測定記録からも消えます。`, '消す', () => deleteRow(id)); }
+  else if (act === 'undodel') undoDelete();
+  else if (act === 'askok') { const fn = ASK; closeDlg(); if (fn) fn(); }
+  else if (act === 'askno') closeDlg();
+  else if (act === 'addrow') addRow({basho: b.dataset.basho, kosyu: b.dataset.kosyu});
+  else if (act === 'addfile') addRow({file: b.dataset.file});
+  else if (act === 'setnew') { setField(id, 'newFile', b.dataset.file); S.open = id; render(); toast(`${noOf(id)} の差し替え後を ${b.dataset.file} にしました`); }
+  else if (act === 'tomissing') { const el = document.getElementById('missingCard'); if (el) el.scrollIntoView({block: 'start', behavior: 'smooth'}); }
+  else if (act === 'markmode') { S.markMode = S.markMode === id ? null : id; render(); }
+  else if (act === 'delmark') { const list = S.marks[id] || []; list.splice(Number(b.dataset.mi), 1); if (!list.length) delete S.marks[id]; touched(noOf(id) + 'の印'); render(); }
+  else if (act === 'print') doPrint(b.dataset.doc);
+  else if (act === 'csv') saveCSV(b.dataset.doc);
+  else if (act === 'copy') copyTable();
+  else if (act === 'xlsx') saveXlsx();
+  else if (act === 'dlgclose') closeDlg();
+  else if (act === 'addkosyu') { const v = C.str($('#newKosyu').value); if (!v) { toast('足す工種の名前を入れてください'); return; } if (C.kosyuOf(S.cfg, v)) { toast(`工種「${v}」は、すでにあります`); return; } S.cfg.kosyu.push({name: v, kubun: '施工中'}); touched('工種'); render(); toast(`工種「${v}」を足しました（区分は「施工中」。下の表で変えられます）`); }
+  else if (act === 'recsave') saveRecord();
+  else if (act === 'reqdefault') { for (const p of C.unsetPlaces(S.rows, S.cfg)) S.cfg.required[p] = ['着工前', '完成'].filter(k => C.kosyuOf(S.cfg, k)); touched('必要な写真'); render(); }
+  else if (act === 'reset') ask('最初の状態に戻しますか？（入れた一覧・直した所・印・工事情報が消えます）', '最初の状態に戻す', () => { S = blank(); PH = {}; UNDO = null; try { localStorage.removeItem(STORE); } catch (err) { /* 保存できない環境 */ } render(); window.scrollTo(0, 0); });
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#dlg').hidden) closeDlg(); });
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'csvFile' && el.files[0]) { readCSVFile(el.files[0]); el.value = ''; return; }
+  if (el.id === 'photoFiles' && el.files.length) { readPhotos([...el.files]); return; }
+  if (el.id === 'recFile' && el.files[0]) { readRecord(el.files[0]); el.value = ''; return; }
+  if (el.dataset.map) { remap(el.dataset.map, Number(el.value)); later(); return; }
+  if (el.dataset.row && el.dataset.k === 'sashikae') { setSashikae(Number(el.dataset.row), el.value); later(); return; }
+  if (el.dataset.row && el.dataset.k) {
+    const rid = Number(el.dataset.row);
+    setField(rid, el.dataset.k, el.value);
+    if (el.dataset.k === 'kosyu') { const e2 = C.eff(rowById(rid)), k2 = C.kosyuOf(S.cfg, e2.kosyu); if (!(k2 && k2.item) && C.str(e2.value)) toast(`${noOf(rid)}：測定値「${e2.value}」は使われなくなります（工種が測定でないため。測定記録に載りません）`); }
+    later(); return;
+  }
+  if (el.dataset.holdwhy) { const r = rowById(Number(el.dataset.holdwhy)); if (r) { r.holdWhy = C.str(el.value) || C.HOLD_DEFAULT; touched(noOf(r.id)); } later(); return; }
+  if (el.dataset.mark) { const m = (S.marks[Number(el.dataset.mark)] || [])[Number(el.dataset.mi)]; if (m) { m.note = C.str(el.value); touched(noOf(Number(el.dataset.mark)) + 'の印'); } later(); return; }
+  if (el.dataset.k === 'enc') { S.enc = el.value === 'utf8' ? 'utf8' : 'sjis'; later(); return; }
+  if (el.dataset.manual) { S.manual.checks[el.dataset.manual] = el.checked; if (S.cfg.manualChecks.every(m => S.manual.checks[m.id])) S.manual.redo = []; later(); return; }
+  if (el.dataset.who) { S.manual.who = C.str(el.value); later(); return; }
+  if (el.dataset.job) { S.cfg.job[el.dataset.job] = C.str(el.value); touched('工事情報'); later(); return; }
+  if (el.dataset.kijun) { const k = C.kijunOf(S.cfg, el.dataset.kijun), v = C.parseNum(el.value); if (k && typeof v === 'number' && v >= 0) { k.value = v; touched('基準'); } else toast('数字で入れてください'); later(); return; }
+  if (el.dataset.kosyu) { const k = S.cfg.kosyu[Number(el.dataset.kosyu)]; if (k) { if (el.dataset.kk === 'item') { if (el.value) k.item = el.value; else delete k.item; } else k.kubun = el.value; touched('工種'); } later(); return; }
+  if (el.dataset.req) {
+    const p = el.dataset.req, req = (C.requiredOf(S.cfg, p) || []).slice();
+    const i = req.indexOf(el.dataset.rk); if (el.checked && i < 0) req.push(el.dataset.rk); if (!el.checked && i >= 0) req.splice(i, 1);
+    S.cfg.required[p] = req; touched('必要な写真'); later();
+  }
+});
+window.addEventListener('afterprint', () => { syncPrint(); });
+
+/* ---------- はじめ ---------- */
+load();
+if (S.photoSrc === 'user') { S.photoSrc = 'user-lost'; }
+render();
+window.__app = {get state() { return S; }, get photos() { return PH; }, render, go, buildPrint, loadSample, xlsxBytes, prepareImages, xlsxReady};
+})();
+</script>
+</body>
+</html>
