@@ -1,0 +1,2152 @@
+<!doctype html>
+<html lang="ja">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>業務の棚卸しと自動化の作業台（見本）</title>
+<style>
+/* 見た目：申請書類・受付簿・チェックリストの「罫と表」。墨1色＋藍（操作）＋朱（直す所）。影・角丸・グラデは使わない */
+:root {
+  --paper: #f3f2ee;
+  --sheet: #ffffff;
+  --ink: #1c2024;
+  --sub: #5b6168;
+  --rule: #c3c1b9;
+  --rule2: #e2e0da;
+  --head: #edece7;
+  --ai: #20406a;      /* 操作・選択（藍） */
+  --ai-bg: #e8edf4;
+  --red: #b3261e;     /* 不足・期限切れ・確認が必要（朱） */
+  --red-bg: #fbeae8;
+  --ok: #2b5c3c;
+  --ok-bg: #e9f1ea;
+  --hold: #7a5a00;
+  --font: "BIZ UDPGothic", "BIZ UDPゴシック", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Meiryo", "Yu Gothic", sans-serif;
+  --mono: "BIZ UDGothic", "BIZ UDゴシック", "Osaka-Mono", "MS Gothic", "Menlo", monospace;
+  --mincho: "BIZ UDPMincho", "BIZ UDP明朝", "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--paper); color: var(--ink); font: 14px/1.6 var(--font); -webkit-text-size-adjust: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.num, td.n, th.n { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+/* 上の表題欄 */
+.hd { background: var(--sheet); border-bottom: 2px solid var(--ink); display: flex; align-items: stretch; justify-content: space-between; gap: 12px; padding: 0 18px; }
+.hd-l { display: flex; align-items: center; gap: 14px; padding: 10px 0; min-width: 0; }
+.form-no { font: 11px/1.2 var(--mono); border: 1px solid var(--ink); padding: 4px 6px; white-space: nowrap; }
+.hd h1 { font: 600 19px/1.3 var(--mincho); margin: 0; letter-spacing: .04em; }
+.hd-r { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--sub); white-space: nowrap; }
+.stamp { color: var(--red); border: 1.5px solid var(--red); padding: 2px 8px; font-weight: 600; letter-spacing: .08em; }
+.flow { background: var(--sheet); border-bottom: 1px solid var(--rule); padding: 6px 18px; font-size: 12.5px; color: var(--sub); display: flex; flex-wrap: wrap; gap: 4px 0; align-items: center; }
+.flow b { color: var(--ink); font-weight: 600; margin-right: 8px; }
+.flow button { background: none; border: 0; padding: 0 4px; color: var(--ai); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 12.5px; }
+.flow span.ar { color: var(--rule); margin: 0 2px; }
+
+.wrap { display: grid; grid-template-columns: 228px minmax(0, 1fr); max-width: 1320px; margin: 0 auto; }
+/* 左のインデックス */
+.tabs { border-right: 1px solid var(--rule); background: var(--paper); padding: 16px 0; position: sticky; top: 0; align-self: start; min-height: calc(100vh - 90px); }
+.tabs > button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-left: 3px solid transparent; padding: 10px 14px; cursor: pointer; font-size: 14px; }
+.tabs > button i { font: normal 12px/1 var(--mono); width: 22px; height: 22px; border: 1px solid var(--ink); display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--sheet); }
+.tabs > button:hover { background: #ebe9e3; }
+.tabs > button[aria-current="page"] { background: var(--sheet); border-left-color: var(--ai); font-weight: 600; }
+.tabs > button[aria-current="page"] i { background: var(--ai); color: #fff; border-color: var(--ai); }
+.tabs-foot { margin: 22px 14px 0; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--sub); }
+.tabs-foot p { margin: 6px 0 0; }
+
+main { padding: 18px 22px 60px; min-width: 0; }
+.sheet { background: var(--sheet); border: 1px solid var(--rule); padding: 16px 18px 18px; margin-bottom: 16px; }
+.ttl { display: flex; align-items: baseline; gap: 10px; border-bottom: 2px solid var(--ink); padding-bottom: 6px; margin: 0 0 10px; flex-wrap: wrap; }
+.ttl h2 { font: 600 17px/1.3 var(--mincho); margin: 0; letter-spacing: .03em; }
+.ttl .tag { font: 11px/1 var(--mono); border: 1px solid var(--ink); padding: 3px 5px; }
+.ttl .right { margin-left: auto; font-size: 12px; color: var(--sub); }
+h3 { font-size: 14.5px; margin: 16px 0 6px; padding-left: 8px; border-left: 3px solid var(--ink); }
+.lead { margin: 0 0 10px; color: var(--sub); font-size: 13px; }
+.note { font-size: 12px; color: var(--sub); margin: 6px 0 0; }
+
+/* 表 */
+.tw { overflow-x: auto; max-width: 100%; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13.5px; background: var(--sheet); }
+table.t th, table.t td { border: 1px solid var(--rule); padding: 5px 8px; vertical-align: top; text-align: left; }
+table.t th { background: var(--head); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+table.t tbody tr.click { cursor: pointer; }
+table.t tbody tr.click:hover td { background: #f7f6f2; }
+table.t tr.open td { background: var(--ai-bg) !important; }
+table.t tr.bad td:first-child { box-shadow: inset 3px 0 0 var(--red); }
+table.t td.red, .red { color: var(--red); }
+table.t tr.edit td { background: #fafaf8; padding: 10px; }
+table.t tfoot td { background: var(--head); font-weight: 600; }
+.sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border: 1px solid var(--ink); margin: 0 0 12px; background: var(--sheet); }
+.sum > div { padding: 6px 10px; border-right: 1px solid var(--rule); }
+.sum > div:last-child { border-right: 0; }
+.sum small { display: block; font-size: 11.5px; color: var(--sub); }
+.sum b { font: 600 18px/1.3 var(--font); font-variant-numeric: tabular-nums; }
+.sum .red b { color: var(--red); }
+
+/* 状態の印（判子のような枠） */
+.st { display: inline-block; font-size: 12px; line-height: 1.3; padding: 1px 6px; border: 1px solid currentColor; white-space: nowrap; }
+.st.ok { color: var(--ok); background: var(--ok-bg); }
+.st.missing, .st.expired, .st.confirm, .st.red { color: var(--red); background: var(--red-bg); }
+.st.optional, .st.grey { color: var(--sub); }
+.st.ai { color: var(--ai); background: var(--ai-bg); }
+.st.auto { color: #4b3b00; background: #f4efdc; }
+.st.human { color: var(--sub); background: #f1f1ef; }
+.st.none { color: var(--red); background: var(--red-bg); }
+
+/* 帯（知らせ） */
+.band { border: 1px solid var(--red); background: var(--red-bg); color: var(--red); padding: 7px 10px; margin: 0 0 10px; font-size: 13px; }
+.band.info { border-color: var(--rule); background: #f7f6f2; color: var(--ink); }
+.band.okb { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
+.band ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* ボタン */
+.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 5px 12px; border: 1px solid var(--ai); background: var(--sheet); color: var(--ai); cursor: pointer; border-radius: 2px; font-size: 13.5px; }
+.btn:hover { background: var(--ai-bg); }
+.btn.pri { background: var(--ai); color: #fff; font-weight: 600; }
+.btn.pri:hover { background: #18324f; }
+.btn.sm { min-height: 28px; padding: 2px 8px; font-size: 12.5px; }
+.btn.danger { color: var(--red); border-color: var(--red); }
+.btn.plain { border-color: var(--rule); color: var(--ink); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; }
+.linkbtn { background: none; border: 0; color: var(--ai); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 0; font-size: inherit; }
+
+/* 入力 */
+input[type=text], input:not([type]), select, textarea { border: 1px solid var(--rule); background: #fff; padding: 5px 7px; border-radius: 0; min-height: 32px; max-width: 100%; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--ai); outline-offset: -1px; }
+textarea { width: 100%; min-height: 120px; font: 13px/1.55 var(--mono); resize: vertical; }
+textarea.code { min-height: 260px; font-size: 12px; white-space: pre; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 12px; }
+.fields label, label.f { display: flex; flex-direction: column; font-size: 12px; color: var(--sub); gap: 2px; }
+.fields label input, .fields label select { color: var(--ink); font-size: 13.5px; }
+.fields label.wide { grid-column: 1 / -1; }
+input.bad, select.bad { border-color: var(--red); background: var(--red-bg); }
+
+/* 段（書類の受付票） */
+.step { border: 1px solid var(--rule); margin: 12px 0 0; }
+.step > header { display: flex; align-items: center; gap: 8px; background: var(--head); border-bottom: 1px solid var(--rule); padding: 6px 10px; font-weight: 600; font-size: 13.5px; }
+.step > header i { font: normal 11px/1 var(--mono); border: 1px solid var(--ink); background: #fff; padding: 3px 5px; }
+.step > header .right { margin-left: auto; font-weight: normal; font-size: 12px; color: var(--sub); }
+.step > .in { padding: 10px; }
+details.more { border: 1px solid var(--rule); margin: 10px 0 0; background: #fff; }
+details.more > summary { cursor: pointer; padding: 7px 10px; font-size: 13px; background: #f7f6f2; }
+details.more[open] > summary { border-bottom: 1px solid var(--rule); }
+details.more > .in { padding: 10px; }
+pre.mail { white-space: pre-wrap; font: 13px/1.6 var(--font); border: 1px solid var(--rule); background: #fff; padding: 10px; margin: 0; max-height: 420px; overflow: auto; }
+.kv { display: grid; grid-template-columns: 9em 1fr; border: 1px solid var(--rule); font-size: 13px; }
+.kv > div { padding: 5px 8px; border-bottom: 1px solid var(--rule2); }
+.kv > div:nth-child(odd) { background: var(--head); font-weight: 600; font-size: 12.5px; }
+.kv > div:nth-last-child(-n+2) { border-bottom: 0; }
+.answer { border: 2px solid var(--ink); padding: 10px 14px; margin: 0 0 12px; }
+.answer p { margin: 4px 0; }
+.answer .q { font: 600 15px/1.4 var(--mincho); }
+ol.steps { margin: 6px 0; padding-left: 22px; }
+ol.steps li { margin: 4px 0; }
+code { font: 12.5px var(--mono); background: #f1f0eb; padding: 0 3px; }
+
+/* 画面の中の確認・知らせ */
+#modal { position: fixed; inset: 0; background: rgba(20, 22, 25, .45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+#modal[hidden] { display: none; }
+#modal .box { background: #fff; border: 2px solid var(--ink); max-width: 460px; width: 100%; padding: 16px 18px; }
+#modal .box p { margin: 0 0 12px; }
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; background: var(--ink); color: #fff; padding: 9px 14px; font-size: 13px; z-index: 60; display: flex; gap: 12px; align-items: center; max-width: calc(100vw - 32px); }
+#toast[hidden] { display: none; }
+#toast button { background: none; border: 1px solid #fff; color: #fff; padding: 2px 8px; cursor: pointer; }
+
+/* スマホ */
+@media (max-width: 760px) {
+  .hd { padding: 0 12px; }
+  .hd h1 { font-size: 15.5px; }
+  .form-no, .hd-r .today { display: none; }
+  .flow { display: none; }
+  .wrap { grid-template-columns: minmax(0, 1fr); }
+  .tabs { position: sticky; top: 0; z-index: 20; min-height: 0; display: flex; overflow-x: auto; padding: 0; border-right: 0; border-bottom: 1px solid var(--ink); background: var(--sheet); }
+  .tabs > button { width: auto; flex: none; border-left: 0; border-bottom: 3px solid transparent; padding: 9px 10px; font-size: 13px; white-space: nowrap; }
+  .tabs > button[aria-current="page"] { border-bottom-color: var(--ai); }
+  .tabs-foot { display: none; }
+  main { padding: 12px 12px 50px; }
+  .sheet { padding: 12px; }
+  table.t { font-size: 12.5px; }
+  .hide-sp { display: none; }
+  .tw > table.t { min-width: 540px; }
+  .tw > table.t.fit { min-width: 0; }
+  .kv { grid-template-columns: 6.5em 1fr; }
+  .wipe-sp, .show-sp { display: block !important; }
+  .show-sp-i { display: inline-flex !important; }
+}
+.wipe-sp, .show-sp, .show-sp-i { display: none; }
+@media print {
+  .tabs, .flow, #toast, .btn, details.more > summary { display: none !important; }
+  .wrap { display: block; }
+  body { background: #fff; }
+  .sheet { border: 0; }
+}
+</style>
+</head>
+<body>
+<header class="hd">
+  <div class="hd-l"><span class="form-no">試作 BO-01</span><h1>業務の棚卸しと自動化の作業台</h1></div>
+  <div class="hd-r"><span class="stamp" id="stamp">見本・架空のデータ</span><span class="today">基準日 <b id="today"></b></span></div>
+</header>
+<div class="flow"><b>依頼の流れ</b>
+  <button data-tab="inv">1 棚卸し</button><span class="ar">→</span>
+  <button data-tab="cls">2 減らせる所を選ぶ</button><span class="ar">→</span>
+  <button data-tab="doc">3 1つを動く形に（書類の不足チェック）</button><span class="ar">→</span>
+  <button data-tab="prm">4 3名のプロンプトで定着</button><span class="ar">→</span>
+  <button data-tab="tool">5 毎日回す道具に移す</button>
+</div>
+<div class="wrap">
+  <nav class="tabs" id="tabs" aria-label="画面の切り替え">
+    <button data-tab="inv"><i>1</i>業務の棚卸し</button>
+    <button data-tab="cls"><i>2</i>AIでの仕分け</button>
+    <button data-tab="doc"><i>3</i>書類の回収・不足チェック</button>
+    <button data-tab="prm"><i>4</i>プロンプト集</button>
+    <button data-tab="tool"><i>5</i>道具の選び方と移し方</button>
+    <div class="tabs-foot">
+      <button class="btn sm plain" data-act="wipe">このブラウザの記録を消す</button>
+      <p>入れたデータはこのブラウザの中だけに置きます（どこにも送りません）。</p>
+    </div>
+  </nav>
+  <main id="main"></main>
+</div>
+<div id="modal" hidden></div>
+<div id="toast" hidden></div>
+<script>
+// 画面に依存しない計算・照合・日付の部品。ブラウザでは window.Core、Node では require で読む
+(function (root) {
+  'use strict';
+  const Core = {};
+
+  // ---------- 文字の正規化 ----------
+  const nfkc = s => String(s == null ? '' : s).normalize('NFKC');
+  const normKey = s => nfkc(s).replace(/[\s　・_\-－ー―（）()［］\[\]「」『』:：、。,.／\/]/g, '').toLowerCase();
+  Core.nfkc = nfkc;
+  Core.normKey = normKey;
+  Core.clone = o => JSON.parse(JSON.stringify(o));
+  Core.esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+  // ---------- 表の読み取り（Excel・スプレッドシートから貼った形／CSV／AIが返すMarkdownの表） ----------
+  // 返り値は行の配列。table.lines[k]＝k行目が「貼った文の何行目」か。table.notes＝読み直した行の知らせ
+  Core.parseTable = function (text) {
+    const src = String(text == null ? '' : text).replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    out.lines = []; out.notes = [];
+    const push = (r, ln) => { const t = r.map(c => String(c).trim()); if (t.some(c => c !== '')) { out.push(t); out.lines.push(ln); } };
+    const isFence = l => /^\s*```/.test(l);
+    const ne = src.map((l, i) => ({l, i: i + 1})).filter(x => x.l.trim() !== '' && !isFence(x.l));
+    if (!ne.length) return out;
+    const splitPipe = l => { let s = l.trim(); if (s.startsWith('|')) s = s.slice(1); if (s.endsWith('|')) s = s.slice(0, -1); return s.split('|').map(c => c.trim()); };
+    const hasTab = ne.some(x => x.l.includes('\t'));
+    if (!hasTab && ne.filter(x => /^\s*\|/.test(x.l)).length >= 2) {
+      ne.forEach(x => {
+        if (/\|/.test(x.l) && /^\s*\|?\s*:?-{2,}/.test(x.l)) return; // 区切りの行
+        if (/^\s*\|/.test(x.l)) push(splitPipe(x.l), x.i); else push([x.l], x.i); // 表の外の文も1マスの行として返す（呼ぶ側が報告する）
+      });
+      return out;
+    }
+    const delim = hasTab ? '\t' : ',';
+    const csvLine = (line, d) => { const r = []; let cell = '', q = false; for (let i = 0; i < line.length; i++) { const c = line[i]; if (q) { if (c === '"') { if (line[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; } else if (c === '"' && cell === '') q = true; else if (c === d) { r.push(cell); cell = ''; } else cell += c; } r.push(cell); return r; };
+    const t = src.map(l => (isFence(l) ? '' : l)).join('\n');
+    let row = [], cell = '', q = false, line = 1, start = 1;
+    const finish = () => {
+      row.push(cell);
+      if (delim === '\t' && row.length === 1) {
+        const one = row[0];
+        if (/^\s*\|.*\|/.test(one)) { row = splitPipe(one); out.notes.push(`${start}行目は | 区切りとして読みました`); }
+        else if (one.includes(',') && csvLine(one, ',').length >= 3) { row = csvLine(one, ','); out.notes.push(`${start}行目はカンマ区切りとして読み直しました`); }
+      }
+      push(row, start); row = []; cell = '';
+    };
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (q) {
+        if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else { cell += c; if (c === '\n') line++; }
+      } else if (c === '"' && cell.trim() === '') { q = true; cell = ''; }
+      else if (c === delim) { row.push(cell); cell = ''; }
+      else if (c === '\n') { finish(); line++; start = line; }
+      else cell += c;
+    }
+    finish();
+    return out;
+  };
+
+  // 見出しのゆれを読む。fields = [{key, aliases, deny?}]。同じ名前 → 含む の順に当てる
+  Core.mapHeaders = function (headers, fields) {
+    const H = headers.map(normKey), map = {}, used = new Set();
+    for (const pass of ['exact', 'contains']) {
+      for (const f of fields) {
+        if (map[f.key] != null) continue;
+        for (const a of f.aliases) {
+          const ak = normKey(a);
+          const idx = H.findIndex((h, i) => !used.has(i) && h !== '' && (pass === 'exact' ? h === ak : h.includes(ak)) && !(f.deny && f.deny.test(headers[i])));
+          if (idx >= 0) { map[f.key] = idx; used.add(idx); break; }
+        }
+      }
+    }
+    const unused = headers.map((h, i) => used.has(i) ? null : (h || `列${i + 1}`)).filter(x => x != null);
+    return {map, unused};
+  };
+  Core.looksLikeHeader = function (row, fields) {
+    return row.some(c => { const k = normKey(c); return k && fields.some(f => f.aliases.some(a => k === normKey(a) || (k.length <= 12 && k.includes(normKey(a))))); }) && !row.some(c => /^\d+(\.\d+)?$/.test(nfkc(c).trim()) && Number(nfkc(c)) > 3);
+  };
+
+  // ---------- 1. 業務の棚卸し ----------
+  Core.INV_FIELDS = [
+    {key: 'name', label: '業務名', required: true, aliases: ['業務名', '業務', '作業名', '作業', 'タスク', '仕事', '業務内容', '項目', '内容']},
+    {key: 'owner', label: '担当', aliases: ['担当', '担当者', '誰が', '主担当', '実施者', '担当者名']},
+    {key: 'freq', label: '頻度', required: true, aliases: ['頻度', '回数', '周期', '発生頻度', '月の回数', '頻度回数']},
+    {key: 'minutes', label: '1回の時間（分）', required: true, deny: /合計|月の|月間|累計/, aliases: ['1回の時間', '1回の時間分', '1回あたりの時間', '所要時間', '作業時間', '時間分', '所要', '時間', '分']},
+    {key: 'people', label: '人数', aliases: ['人数', '参加人数', '何人', '関わる人数']},
+    {key: 'tool', label: '使う道具', aliases: ['使う道具', '道具', 'ツール', '使用ツール', 'システム', 'ソフト', '使うもの']},
+    {key: 'pain', label: '困りごと', aliases: ['困りごと', '困っていること', '課題', '悩み', '問題', '備考', 'メモ']},
+  ];
+  const RANGE_RE = /^(.+?)[〜~～－\-–—](.+)$/;
+  // 1回の時間：30／30分／1時間／1.5h／1時間30分／1h30m／2時間半／0:45／30〜60分（幅は平均）
+  Core.parseMinutes = function (s) {
+    const t = nfkc(s).trim().toLowerCase().replace(/\s+/g, '').replace(/程度|くらい|ぐらい|ほど|約/g, '');
+    if (t === '') return {v: null, err: '1回の時間が空'};
+    const one = (x, unitFromRight) => {
+      let m;
+      if ((m = x.match(/^(\d+(?:\.\d+)?)$/))) return unitFromRight === 'h' ? Number(m[1]) * 60 : Number(m[1]);
+      if ((m = x.match(/^(\d{1,2}):(\d{2})$/))) return Number(m[1]) * 60 + Number(m[2]);
+      m = x.match(/^(?:(\d+(?:\.\d+)?)(?:時間|h|hr|hrs|hours?)(半)?)?(?:(\d+(?:\.\d+)?)(?:分|m|min|mins|minutes?))?$/);
+      if (m && (m[1] || m[3])) return (m[1] ? Number(m[1]) * 60 : 0) + (m[2] ? 30 : 0) + (m[3] ? Number(m[3]) : 0);
+      return null;
+    };
+    const rg = t.match(RANGE_RE);
+    if (rg && rg[1] !== '') {
+      const unit = /時間|h/.test(rg[2]) && !/分|m/.test(rg[2]) ? 'h' : 'm';
+      const a = one(rg[1], unit), b = one(rg[2], 'm');
+      if (a == null || b == null || !(a > 0) || !(b >= a)) return {v: null, err: `1回の時間が読めない（「${s}」）`};
+      const avg = (a + b) / 2;
+      return check(avg, `幅は平均で計算（${a}〜${b}分 → ${Math.round(avg * 10) / 10}分）`);
+    }
+    const v = one(t, 'm');
+    if (v == null) return {v: null, err: `1回の時間が読めない（「${s}」）`};
+    return check(v, '');
+    function check(v, how) {
+      if (!(v > 0)) return {v: null, err: '1回の時間が0分'};
+      if (v > 1440) return {v: null, err: `1回の時間が長すぎる（${v}分）`};
+      return {v: Math.round(v * 10) / 10, err: '', how};
+    }
+  };
+  Core.WORKDAYS = 20; // 毎日＝月20営業日（仮）
+  Core.WEEKS = 52 / 12; // 週n回＝月4.33週（52週÷12か月）
+  const W = '4.33';
+  // 頻度 → 月の回数（幅は平均）
+  Core.parseFreq = function (s) {
+    const t0 = nfkc(s).trim().replace(/\s+/g, '').replace(/程度|くらい|ぐらい|ほど|約/g, '');
+    if (t0 === '') return {perMonth: null, err: '頻度が空'};
+    const ok = (n, how) => ({perMonth: Math.round(n * 1000) / 1000, how, err: ''});
+    const one = t => {
+      let m;
+      if (/^(毎日|毎営業日|日次|平日毎日|平日)$/.test(t)) return [Core.WORKDAYS, `毎日＝月${Core.WORKDAYS}回`];
+      if ((m = t.match(/^(?:1日|日|毎日)に?(\d+(?:\.\d+)?)回$/))) return [Number(m[1]) * Core.WORKDAYS, `1日${m[1]}回×${Core.WORKDAYS}日`];
+      if (/^(毎週|週次|週1)$/.test(t)) return [Core.WEEKS, `週1回×${W}週`];
+      if (/^隔週$/.test(t)) return [Core.WEEKS / 2, `隔週＝月${W}÷2回`];
+      if ((m = t.match(/^(?:週|毎週)に?(\d+(?:\.\d+)?)(?:回|日|件)?$/))) return [Number(m[1]) * Core.WEEKS, `週${m[1]}回×${W}週`];
+      if (/^(毎月|月次|月末|月初|月中|月1|毎月末|毎月初)$/.test(t)) return [1, `${t}＝月1回`];
+      if ((m = t.match(/^(?:月|毎月|ひと月|1か月|1ヶ月)に?(\d+(?:\.\d+)?)(?:回|件|日)?$/))) return [Number(m[1]), `月${m[1]}回`];
+      if (/^四半期(に1回|ごと)?$/.test(t)) return [1 / 3, '3か月に1回'];
+      if ((m = t.match(/^(?:年|毎年)に?(\d+(?:\.\d+)?)(?:回|件)?$/))) return [Number(m[1]) / 12, `年${m[1]}回÷12`];
+      return null;
+    };
+    const direct = one(t0);
+    if (direct) return direct[0] > 0 ? ok(direct[0], direct[1]) : {perMonth: null, err: `頻度が0回（「${s}」）`};
+    // 幅：週2〜3回・月4~8回
+    const m = t0.match(/^(週|月|年|1日|日)に?(\d+(?:\.\d+)?)[〜~～\-－](\d+(?:\.\d+)?)(回|件|日)?$/);
+    if (m) {
+      const a = Number(m[2]), b = Number(m[3]);
+      if (!(b >= a) || !(a > 0)) return {perMonth: null, err: `頻度が読めない（「${s}」）`};
+      const avg = (a + b) / 2, r = one(`${m[1]}${avg}回`);
+      return ok(r[0], `幅は平均で計算（${m[1]}${a}〜${b}回 → ${r[1]}）`);
+    }
+    if (/^\d+(\.\d+)?$/.test(t0)) return {perMonth: null, err: `頻度に単位がない（「${s}」→ 週3回・月4回 のように）`};
+    if (/都度|随時|適宜|不定期/.test(t0)) return {perMonth: null, err: `「${s}」では回数が読めない（月8回 のように）`};
+    return {perMonth: null, err: `頻度が読めない（「${s}」）`};
+  };
+  Core.HEADCOUNT = 3; // 会社の人数（画面の設定で変えられる）。担当が「全員」で人数が空なら、この人数を掛ける
+  Core.parsePeople = function (s, owner) {
+    const t = nfkc(s).trim().replace(/人|名/g, '');
+    if (t === '' && /^(全員|みんな|全社|全員で)$/.test(nfkc(owner || '').trim())) return {v: Core.HEADCOUNT, err: '', how: `担当「全員」＝${Core.HEADCOUNT}人`};
+    if (t === '') return {v: 1, err: ''};
+    if (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 50) return {v: Number(t), err: ''};
+    return {v: null, err: `人数が読めない（「${s}」・1〜50の整数）`};
+  };
+  // 月の時間は「分」の整数で持つ（行の和＝合計 になるように、行ごとに丸めてから足す）
+  Core.invCalc = function (row) {
+    const f = Core.parseFreq(row.freq), mi = Core.parseMinutes(row.minutes), pe = Core.parsePeople(row.people, row.owner);
+    const errs = [];
+    if (!String(row.name || '').trim()) errs.push('業務名が空');
+    if (f.err) errs.push(f.err);
+    if (mi.err) errs.push(mi.err);
+    if (pe.err) errs.push(pe.err);
+    const monthMin = errs.length ? null : Math.round(f.perMonth * mi.v * pe.v);
+    const how = [f.how, mi.how, pe.how || (pe.v > 1 ? `${pe.v}人分` : '')].filter(Boolean).join('／');
+    return {perMonth: f.perMonth, how, minutes: mi.v, people: pe.v, monthMin, errs};
+  };
+  Core.OWNER_LIMIT_MIN = 160 * 60; // 1人の月の時間がこれを超えたら知らせる（仮）
+  Core.hm = min => { if (min == null) return ''; const m = Math.round(min); return `${Math.floor(m / 60)}時間${String(m % 60).padStart(2, '0')}分`; };
+  Core.hours = min => Math.round((min || 0) / 6) / 10;
+  Core.invTotals = function (rows) {
+    let min = 0, counted = 0;
+    const byOwner = {}, excluded = [];
+    rows.forEach((r, i) => {
+      const c = Core.invCalc(r);
+      if (c.monthMin == null) { excluded.push(i + 1); return; }
+      counted += 1; min += c.monthMin;
+      const o = String(r.owner || '').trim() || '担当なし';
+      byOwner[o] = (byOwner[o] || 0) + c.monthMin;
+    });
+    // 同じ業務名の行
+    const seen = {};
+    rows.forEach((r, i) => { const k = normKey(r.name); if (k) (seen[k] = seen[k] || []).push(i + 1); });
+    const dups = Object.values(seen).filter(a => a.length > 1).map(a => ({name: rows[a[0] - 1].name, nos: a}));
+    const over = Object.entries(byOwner).filter(([o, m]) => m > Core.OWNER_LIMIT_MIN && !/^\d+名$|担当なし/.test(o)).map(([o, m]) => ({owner: o, min: m}));
+    return {rows: rows.length, counted, excluded, monthMin: min, hours: Core.hours(min), byOwner, dups, over};
+  };
+
+  // 貼り付けた表 → 棚卸しの行。map を渡せば見出しの自動判定より優先
+  Core.tableToInv = function (table, forcedMap) {
+    if (!table.length) return {rows: [], map: {}, unused: [], missing: ['name', 'freq', 'minutes'], headerRow: false, headers: []};
+    const headerRow = Core.looksLikeHeader(table[0], Core.INV_FIELDS);
+    const width = Math.max.apply(null, table.map(r => r.length));
+    const headers = headerRow ? table[0].concat(Array(Math.max(0, width - table[0].length)).fill('')) : Array.from({length: width}, (_, i) => `列${i + 1}`);
+    const auto = headerRow ? Core.mapHeaders(headers, Core.INV_FIELDS) : {map: {}, unused: headers.slice()};
+    const map = forcedMap ? forcedMap : auto.map;
+    const usedIdx = new Set(Object.values(map).filter(v => v != null && v !== ''));
+    const unused = headers.map((h, i) => usedIdx.has(i) ? null : (h || `列${i + 1}`)).filter(x => x != null);
+    const missing = Core.INV_FIELDS.filter(f => f.required && (map[f.key] == null || map[f.key] === '')).map(f => f.key);
+    const body = headerRow ? table.slice(1) : table;
+    const rows = missing.length ? [] : body.map(r => {
+      const o = {};
+      Core.INV_FIELDS.forEach(f => { o[f.key] = map[f.key] != null && map[f.key] !== '' ? (r[map[f.key]] || '') : ''; });
+      return o;
+    });
+    return {rows, map, unused, missing, headerRow, headers, bodyCount: body.length};
+  };
+
+  // ---------- 2. 仕分け ----------
+  Core.CATS = {ai: 'AIに任せる', auto: '自動で回す', human: '人が残る', none: '未分類'};
+  Core.CAT3 = ['ai', 'auto', 'human'];
+  // 上から順に当てる（先に当たった決まりで決める）
+  Core.RULES = [
+    {cat: 'ai', words: ['議事録', '要約', '翻訳', '文字起こし'], why: '文章をまとめる・訳す作業'},
+    {cat: 'auto', words: ['転記', '集計', 'リマインド', '催促', '期限', '通知', 'アラート', '請求書発行', '請求書の発行', '請求書', '入金', '消し込み', '精算', '記帳', '仕訳', 'バックアップ', '日程調整', '予約', '名刺'], why: '決まった手順の繰り返し'},
+    {cat: 'human', words: ['面談', '面接', '採用', '商談', '打ち合わせ', 'ミーティング', '会議', '窓口', '申請取次', '電話', '判断', '交渉', '契約の締結', '決裁', '承認', '訪問', '研修', '1on1'], why: '人の判断・対面が中心'},
+    {cat: 'ai', words: ['下書き', 'ドラフト', '作成', '調べ', '調査', '情報収集', '返信', '問い合わせ', '問合せ', '一次対応', '案内文', '文面', '資料', '提案書', 'レポート', '報告書', 'レビュー', 'マニュアル', 'FAQ', '質問', 'SNS', '投稿', '記事', 'ブログ'], why: '毎回内容が少し違う文章づくり・調べもの'},
+    {cat: 'auto', words: ['入力', '更新', '共有', '整理', '登録', '送信', '転送', '保存', '台帳', '進捗管理', '発行'], why: '決まった形への入力・受け渡し'},
+  ];
+  Core.ruleClassify = function (row) {
+    const text = nfkc(`${row.name || ''} ${row.pain || ''}`);
+    for (const r of Core.RULES) {
+      const w = r.words.find(x => text.includes(x));
+      if (w) return {cat: r.cat, reason: `${r.why}（「${w}」を含む）`, rule: true};
+    }
+    return {cat: 'none', reason: '当てはまる決まりなし（AIで分けるか、人が決める）', rule: true, unmatched: true};
+  };
+  // やりやすさ 1〜3（決まり）。人が残る・未分類は 0
+  Core.ruleEase = function (row, cat) {
+    const tool = nfkc(row.tool || '');
+    if (cat === 'human') return {ease: 0, why: '自動化の候補にしない'};
+    if (cat === 'none') return {ease: 0, why: '先に区分を決める'};
+    if (/紙|FAX|ファクス|郵送|手書き/.test(tool)) return {ease: 1, why: '紙が入る（先にデータにする手間）'};
+    if (cat === 'auto' && /スプレッドシート|Gmail|Googleフォーム|Googleカレンダー|Excel|エクセル|Googleドキュメント/.test(tool)) return {ease: 3, why: 'データがもう表・メールにある'};
+    if (cat === 'ai' && /Gmail|メール|ドキュメント|Word|チャット|Web/.test(tool)) return {ease: 3, why: '文章でやりとりしている'};
+    return {ease: 2, why: '道具の確認が要る'};
+  };
+  // overrides: {id: {cat, ease, reason, src}}。点＝月の時間（分）×やりやすさ÷60（分から計算する）
+  Core.classifyAll = function (rows, overrides) {
+    const ov = overrides || {};
+    const list = rows.map((r, i) => {
+      const base = Core.ruleClassify(r), o = ov[r.id];
+      const cat = o && o.cat ? o.cat : base.cat;
+      const ez = Core.ruleEase(r, cat);
+      const ease = cat === 'human' || cat === 'none' ? 0 : (o && o.ease ? o.ease : ez.ease);
+      const calc = Core.invCalc(r);
+      const min = calc.monthMin;
+      const score = min == null || !ease ? null : Math.round(min * ease / 6) / 10;
+      return {no: i + 1, id: r.id, row: r, cat, ease, easeWhy: o && o.ease ? '' : ez.why, reason: o && o.reason ? o.reason : base.reason,
+        src: o ? (o.src || '人') : '決まり（仮）', unmatched: cat === 'none', min, hours: min == null ? null : Core.hours(min), score, errs: calc.errs};
+    });
+    const ranked = list.filter(x => x.score != null).sort((a, b) => b.score - a.score || a.no - b.no);
+    ranked.forEach(x => { x.rank = 1 + ranked.filter(y => y.score > x.score).length; }); // 同点は同じ順位
+    const sum = {ai: {n: 0, min: 0}, auto: {n: 0, min: 0}, human: {n: 0, min: 0}, none: {n: 0, min: 0}};
+    list.forEach(x => { sum[x.cat].n += 1; sum[x.cat].min += x.min || 0; });
+    return {list, ranked, sum, noHours: list.filter(x => x.min == null).map(x => x.no)};
+  };
+
+  // 指示文では担当者の名前を「担当1・担当2…」に置き換える（AIに人の名前を渡さない）
+  Core.ownerAlias = rows => { const m = {}; rows.forEach(r => { const o = String(r.owner || '').trim(); if (o && !(o in m)) m[o] = `担当${Object.keys(m).length + 1}`; }); return m; };
+  Core.buildClassifyPrompt = function (rows) {
+    const al = Core.ownerAlias(rows);
+    // 1回の時間は読み取った分の数字で送る。業務名が空の行は送らない（番号は元の表のまま）
+    const lines = rows.map((r, i) => ({r, i})).filter(x => String(x.r.name || '').trim()).map(({r, i}) => { const mi = Core.parseMinutes(r.minutes); return [i + 1, r.name, al[String(r.owner || '').trim()] || '', r.freq, mi.v != null ? mi.v : '（読めない）', r.tool, r.pain].map(c => nfkc(c).replace(/[\t\n]/g, ' ')).join('\t'); });
+    return [
+      'あなたは小さな会社の業務改善の担当です。次の業務の一覧を、1行ずつ3つに分けてください。',
+      '・AIに任せる：文章の下書き・要約・調べもの（人が読んで直す前提）',
+      '・自動で回す：決まった手順の繰り返し（転記・集計・期限のお知らせなど）',
+      '・人が残る：人の判断・対面・責任が中心',
+      'やりやすさは 1〜3（3＝データがもう表やメールにあり、すぐ自動化できる）。人が残る は 0。',
+      '',
+      '【返し方】次の5列のタブ区切りの表だけを返してください。前置き・説明・表の外の文は書かないでください。',
+      '番号\t業務名\t分類\tやりやすさ\t理由（1行）',
+      '・番号と業務名は、下の一覧のまま変えずに写す。全部の行を1行ずつ返す（足さない・減らさない）',
+      '・分類は「AIに任せる」「自動で回す」「人が残る」のどれかの文字だけ',
+      '',
+      '【業務の一覧】（番号・業務名・担当・頻度・1回の時間（分）・道具・困りごと）',
+      ...lines,
+    ].join('\n');
+  };
+  // 見出しの行（「番号」「元の行」など）より前の前置きは読まない
+  // 見出しの行（「番号」「元の行」など）より前の文は「表の前の文」として報告して読まない
+  const afterHeader = (table, re) => {
+    const i = table.findIndex(r => re.test(nfkc(r[0] || '').trim()) && !/^\d+$/.test(nfkc(r[0] || '').trim()));
+    const L = table.lines || table.map((_, k) => k + 1);
+    const rows = table.map((r, k) => ({r, ln: L[k]}));
+    return {body: i >= 0 ? rows.slice(i + 1) : rows, before: i >= 0 ? rows.slice(0, i) : []};
+  };
+  Core.afterHeader = afterHeader;
+  const catFrom = s => {
+    const t = nfkc(s).replace(/\s/g, '').replace(/[*_`「」『』()（）【】"'。.]/g, '');
+    if (t === 'AIに任せる' || t === '自動で回す' || t === '人が残る') return t === 'AIに任せる' ? 'ai' : t === '自動で回す' ? 'auto' : 'human';
+    return catAlias(t);
+  };
+  const catAlias = t => {
+    if (/^(AIに任せる|AI|ai|AIにまかせる|AI任せ)$/i.test(t)) return 'ai';
+    if (/^(自動で回す|自動|自動化|自動でまわす)$/.test(t)) return 'auto';
+    if (/^(人が残る|人|人間|人がやる)$/.test(t)) return 'human';
+    return null;
+  };
+  // AIの返事（貼り戻し）を元の表と照合する。合わない行は反映しない。
+  // 数え方：元の行ごとに「反映した／しなかった（理由1つ）」＋ 元の表にない行（表の外の文・番号違い・重複）
+  Core.parseClassifyReply = function (text, rows) {
+    const table = Core.parseTable(text);
+    const applied = [], issue = {}, extra = [], seen = new Set();
+    const ah = afterHeader(table, /^(番号|no\.?)$/i), body = ah.body.map(x => x.r);
+    const notes = (table.notes || []).slice();
+    const sent = rows.map((r, i) => i + 1).filter(n => String(rows[n - 1].name || '').trim()); // 指示文に入れた行（業務名が空の行は送らない）
+    ah.before.forEach(x => extra.push({line: x.ln, msg: `表の前の文（「${String(x.r.join(' ')).slice(0, 24)}」）`}));
+    body.forEach((r, i) => {
+      const line = ah.body[i].ln; // 貼った文の何行目か
+      const noRaw = nfkc(r[0] || '').trim().replace(/^No\.?/i, '');
+      const no = /^\d+$/.test(noRaw) ? Number(noRaw) : NaN;
+      if (Number.isNaN(no)) { extra.push({line, msg: r.length < 2 ? `表の外の文（「${String(r[0]).slice(0, 24)}」）` : `番号が読めない（「${r[0]}」）`}); return; }
+      if (no < 1 || no > rows.length || !sent.includes(no)) { extra.push({line, msg: `元の表にない番号（${no}）`}); return; }
+      if (seen.has(no)) {
+        extra.push({line, msg: `同じ番号が2回（${no}）`});
+        const k = applied.findIndex(a => a.no === no);
+        if (k >= 0) applied.splice(k, 1);
+        issue[no] = '同じ番号が2回返ってきた（どちらも反映しない）';
+        return;
+      }
+      seen.add(no);
+      const fail = msg => { issue[no] = msg; };
+      const orig = rows[no - 1];
+      const name = r[1] || '', cat = catFrom(r[2] || ''), easeRaw = nfkc(r[3] || '').trim(), reason = (r[4] || '').trim();
+      if (r.length < 4) return fail(`列が足りない（${r.length}列）`);
+      if (normKey(name) !== normKey(orig.name)) return fail(`業務名が元の表と違う（AI：「${name}」）`);
+      if (!cat) return fail(`分類が3つのどれでもない（「${r[2]}」）`);
+      const raw2 = nfkc(r[2] || '').replace(/[\s*_`「」『』()（）【】"'。.]/g, '');
+      if (!['AIに任せる', '自動で回す', '人が残る'].includes(raw2)) notes.push(`No.${no}：分類「${r[2]}」を「${Core.CATS[cat]}」と読み替えました`);
+      const ease = /^[0-3]$/.test(easeRaw) ? Number(easeRaw) : NaN;
+      if (Number.isNaN(ease)) return fail(`やりやすさが 0〜3 でない（「${r[3]}」）`);
+      if (cat !== 'human' && ease === 0) return fail('人が残る 以外で やりやすさが 0');
+      if (cat === 'human' && ease > 0) notes.push(`No.${no}：人が残る なのにやりやすさ ${ease}（0 として読みました）`);
+      applied.push({no, id: orig.id, cat, ease: cat === 'human' ? 0 : ease, reason: reason || '（理由なし）'});
+    });
+    const notApplied = sent.filter(n => !applied.some(a => a.no === n)).map(n => ({no: n, id: rows[n - 1].id, name: rows[n - 1].name, msg: issue[n] || '返ってこなかった'}));
+    // 返ってきた行＝表の行（1マスだけの文は数えない）
+    const returned = body.filter(r => r.length >= 2).length;
+    return {applied, notApplied, extra, notes, returned, expected: sent.length, missingNos: notApplied.filter(x => !issue[x.no]).map(x => x.no), confirm: notApplied.length + extra.length};
+  };
+
+  // ---------- 日付 ----------
+  const pad = n => String(n).padStart(2, '0');
+  Core.daysInMonth = (y, m) => [31, (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+  // 返り値 {iso:'YYYY-MM-DD'} / {iso:'', empty:true} / {iso:null, err}
+  Core.parseDateEx = function (s) {
+    let t = nfkc(s).trim().replace(/\s+/g, ' ');
+    if (t === '') return {iso: '', empty: true};
+    t = t.replace(/\s*\d{1,2}:\d{2}(:\d{2})?$/, '').replace(/\s*[(（][日月火水木金土][)）]/g, '').replace(/発行$/, '').trim();
+    let m, y, mo, d;
+    if ((m = t.match(/^(?:令和|R)\s*(\d{1,2}|元)\s*[年.\/\-]\s*(\d{1,2})\s*[月.\/\-]\s*(\d{1,2})\s*日?$/i))) { y = 2018 + (m[1] === '元' ? 1 : Number(m[1])); mo = +m[2]; d = +m[3]; }
+    else if ((m = t.match(/^(\d{4})\s*[年.\/\-]\s*(\d{1,2})\s*[月.\/\-]\s*(\d{1,2})\s*日?$/))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else if ((m = t.match(/^(\d{4})(\d{2})(\d{2})$/))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else if (/^\d{1,2}\s*[月\/]\s*\d{1,2}\s*日?$/.test(t)) return {iso: null, err: `年がない（「${s}」）`};
+    else return {iso: null, err: `日付として読めない（「${s}」）`};
+    if (y < 2000 || y > 2100) return {iso: null, err: `年が範囲外（「${s}」）`};
+    if (mo < 1 || mo > 12) return {iso: null, err: `暦にない日付（「${s}」・${mo}月はない）`};
+    const dim = Core.daysInMonth(y, mo);
+    if (d < 1 || d > dim) return {iso: null, err: `暦にない日付（「${s}」・${y}年${mo}月は${dim}日まで）`};
+    return {iso: `${y}-${pad(mo)}-${pad(d)}`};
+  };
+  Core.parseDate = s => Core.parseDateEx(s).iso;
+  Core.fmt = iso => iso ? iso.replace(/-/g, '/') : '';
+  Core.addMonths = function (iso, n) {
+    const [y, m, d] = iso.split('-').map(Number);
+    const total = (y * 12 + (m - 1)) + n, ny = Math.floor(total / 12), nm = total % 12 + 1;
+    return `${ny}-${pad(nm)}-${pad(Math.min(d, Core.daysInMonth(ny, nm)))}`;
+  };
+  Core.addDays = function (iso, n) {
+    const [y, m, d] = iso.split('-').map(Number);
+    const t = new Date(Date.UTC(y, m - 1, d + n));
+    return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+  };
+  Core.diffDays = (a, b) => { const p = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 86400000); };
+  Core.todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  // 文の中から日付らしい所を1つ拾う（元の文字のまま返す。読めるかは parseDateEx で確かめる）
+  Core.findDateText = function (s) {
+    const t = nfkc(s);
+    const pats = [/(?:令和|R)\s*(?:\d{1,2}|元)\s*[年.]\s*\d{1,2}\s*[月.]\s*\d{1,2}\s*日?/i, /\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日/, /\d{4}[\/\-.]\d{1,2}[\/\-.]\d{1,2}/, /(?<!\d)(?:19|20)\d{2}(?:0\d|1\d)\d{2}(?!\d)/];
+    for (const p of pats) { const m = t.match(p); if (m) return m[0]; }
+    return '';
+  };
+
+  // ---------- 3. 書類の回収と不足チェック ----------
+  Core.splitLines = text => String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n').map(s => s.trim()).filter(s => s !== '').map((t, i) => ({no: i + 1, text: t}));
+  // ファイル名：拡張子で終わる塊を、かっこ（半角・全角・(1)）と空白を含めて1つとして拾う。
+  // 前へたどって、閉じていない「（」・読点・コロン・かぎかっこ などで止める。行頭の「・」「3. 」は外す
+  const EXT_RE = /\.(pdf|jpe?g|png|heic|gif|docx?|xlsx?|csv|zip|tiff?|txt)(?![a-z0-9])/gi;
+  const STOP = new Set(['\t', '、', '，', ',', '：', ':', '「', '」', '『', '』', '"', "'", '<', '>', '|', '/', '\\', '。', '=', '＝', '→', '\n', '；', ';']);
+  Core.filesIn = function (s) {
+    const orig = String(s == null ? '' : s), nk = orig.normalize('NFKC');
+    const t = nk.length === orig.length ? nk : orig, out = []; // 全角英字・全角スペースも同じ位置で読む（名前は元の文字で返す）
+    let m, lastEnd = 0;
+    const re = new RegExp(EXT_RE.source, 'gi');
+    while ((m = re.exec(t))) {
+      const end = m.index + m[0].length;
+      let i = m.index - 1, depth = 0;
+      while (i >= lastEnd) {
+        const c = t[i];
+        if (c === ')' || c === '）') depth++;
+        else if (c === '(' || c === '（') { if (depth > 0) depth--; else break; }
+        else if (STOP.has(c)) break;
+        i--;
+      }
+      const name = orig.slice(i + 1, end).replace(/^[\s\u3000]+/, '').replace(/^\s+/, '').replace(/^(?:[・\-*●■□◆◇▶]|\d{1,2}[.)．]\s|[①-⑳])\s*/, '').replace(/^(?:[ぁ-ん]{1,4}|and|&)\s+/i, '').trim();
+      if (name) out.push(name);
+      lastEnd = end;
+    }
+    return out;
+  };
+  // 「まだ届いていない」ことを示す語（同じ行にあれば受領にしない）
+  const FUTURE_RE = /作成中|準備中|手配中|取得中|確認中|来週|後日|後ほど|のちほど|追って|あとで|予定|届き次第|まだ/;
+  Core.futureIn = s => { const m = nfkc(s).match(FUTURE_RE); return m ? m[0] : ''; };
+  Core.fileIn = s => Core.filesIn(s)[0] || '';
+  // 年のない月日（11/20・11月20日）
+  Core.findMonthDays = function (s) {
+    const t = nfkc(s), out = [];
+    const re = /(?<![\d\/.\-年])(\d{1,2})\s*(?:[\/]|月)\s*(\d{1,2})\s*日?(?![\d\/])/g;
+    let m;
+    while ((m = re.exec(t))) { const mo = +m[1], d = +m[2]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) out.push({m: mo, d, raw: m[0]}); }
+    return out;
+  };
+  Core.TODAY = Core.TODAY || '';
+  Core.findAllDates = function (s) {
+    const t = nfkc(s), out = [];
+    const pats = [/(?:令和|R)\s*(?:\d{1,2}|元)\s*[年.]\s*\d{1,2}\s*[月.]\s*\d{1,2}\s*日?/gi, /\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日/g, /\d{4}[\/\-.]\d{1,2}[\/\-.]\d{1,2}/g, /(?<!\d)(?:19|20)\d{2}(?:0\d|1\d)\d{2}(?!\d)/g];
+    pats.forEach(p => (t.match(p) || []).forEach(m => out.push(m)));
+    return out;
+  };
+  Core.statusOf = (master, statusId) => (master.statuses || []).find(s => s.id === statusId) || null;
+  Core.docByName = (st, name) => st ? st.docs.find(d => normKey(d.name) === normKey(name)) : null;
+  const stripCopy = k => k.replace(/(の)?(写し|コピー|原本|控え)$/, '');
+  // AIや人が書いた書類名を、必要書類の表の名前に当てる（同じ名前 →「の写し」の有無 → 別名 → 含む）
+  Core.resolveDoc = function (st, name) {
+    if (!st) return {none: true};
+    const k = normKey(name), ks = stripCopy(k);
+    if (!k) return {none: true};
+    let d = st.docs.find(x => normKey(x.name) === k) || st.docs.find(x => stripCopy(normKey(x.name)) === ks);
+    if (d) return {doc: d, how: '名前'};
+    const al = st.docs.filter(x => (x.aliases || []).some(a => normKey(a) === k || normKey(a) === ks));
+    if (al.length === 1) return {doc: al[0], how: '別名'};
+    const cont = st.docs.filter(x => { const dk = stripCopy(normKey(x.name)); return dk.includes(ks) || ks.includes(dk) || (x.aliases || []).some(a => { const ak = normKey(a); return ak.length >= 2 && ks.includes(ak); }); });
+    if (cont.length === 1) return {doc: cont[0], how: '含む'};
+    if (cont.length > 1 || al.length > 1) return {cands: (cont.length ? cont : al).map(x => x.name)};
+    return {none: true};
+  };
+  // 文の中に出てくる書類（名前・別名のいちばん長い一致の順）
+  Core.docHits = function (st, text) {
+    const k = normKey(text), hits = [];
+    (st ? st.docs : []).forEach(d => {
+      let best = '';
+      [d.name].concat(d.aliases || []).forEach(a => { const ak = normKey(a); if (ak && k.includes(ak) && ak.length > best.length) best = ak; });
+      if (best) hits.push({d, len: best.length});
+    });
+    return hits.sort((a, b) => b.len - a.len).map(h => h.d);
+  };
+  // 決まりで拾う（仮）：ファイル名ごとに1件（1行に2つあれば2件）。ファイル名のない行は「未着」（受領にしない）
+  Core.ruleExtract = function (lines, st) {
+    const items = [];
+    lines.forEach(l => {
+      const files = Core.filesIn(l.text), lineHits = Core.docHits(st, l.text);
+      if (files.length) {
+        const future = Core.futureIn(l.text.split(files[0])[0] + l.text.split(files[files.length - 1]).pop());
+        files.forEach(f => {
+          const fh = Core.docHits(st, f);
+          let doc = '不明', note = '', guess = '';
+          if (fh.length) doc = fh[0].name;
+          else if (lineHits.length === 1) doc = lineHits[0].name;
+          else if (lineHits.length > 1) note = `行に書類名が${lineHits.length}つ（${lineHits.map(x => x.name).join('・')}）`;
+          if (future && doc !== '不明') { guess = doc; doc = '不明'; note = `同じ行に「${future}」とある（まだ届いていない可能性）`; }
+          // ファイル名の日付は発行日とは限らないので、日付にせず「メモ（参考）」に置く（Gmail取り込みと同じ）
+          const ref = Core.findDateText(f) || (files.length === 1 ? Core.findDateText(l.text) : '');
+          items.push({line: l.no, src: f, doc, guess, date: '', state: '添付あり', note: [note, ref ? `ファイル名の日付（参考）：${ref}` : ''].filter(Boolean).join('／'), origin: '決まり（仮）'});
+        });
+      } else {
+        lineHits.forEach(d => items.push({line: l.no, src: l.text, doc: d.name, date: '', state: '未着', note: '', origin: '決まり（仮）'}));
+      }
+    });
+    return items;
+  };
+  Core.buildDocPrompt = function (cs, st, lines) {
+    return [
+      'あなたはビザ申請の書類を受け付ける担当です。お客様のメールや受け取ったファイル名の一覧から、受け取った書類を拾ってください。',
+      `在留資格：${st ? st.name : ''}`,
+      `必要書類の名前（この名前で書く）：${st ? st.docs.map(d => d.name).join('／') : ''}`,
+      '',
+      '【返し方】次の6列のタブ区切りの表だけを返してください。前置き・説明・表の外の文は書かないでください。',
+      '元の行\t元の記載\t書類\t日付\t受領\tメモ',
+      '・元の行：下の文の行番号。元の記載：その行の中の文字をそのまま写す（ファイルがあればファイル名。言い換えない）',
+      '・1つのファイルにつき1行。1行に2つのファイルがあれば2行に分ける',
+      '・書類：必要書類の名前のどれか。当てはまらない・分からないときは「不明」',
+      '・日付：その行に発行日・撮影日・受診日が書いてあるときだけ YYYY/MM/DD。書いていなければ空（推測しない）',
+      '・受領：その行にファイル名があれば「添付あり」。ファイル名がない（後で送る・確認中・本文だけ）なら「未着」',
+      '・ファイル名が書いてある行は、何の書類か分からなくても必ず返す（書類は「不明」）',
+      '',
+      '【お客様の文】（行番号：文）',
+      ...lines.map(l => `${l.no}：${l.text}`),
+    ].join('\n');
+  };
+  // AIの返事を元の文と決まりで照合する。
+  // 通さない：元の記載がその行にない／「添付あり」なのにその行にファイル名がない／日付がその行にない／ファイル名と書類名が合わない
+  // 反映しなかった行やAIが触れなかった行にファイル名があれば、そのファイルは「何か読めない添付」として必ず残す
+  Core.parseDocReply = function (text, lines, st) {
+    const table = Core.parseTable(text);
+    const ah = afterHeader(table, /^(元の行|行|行番号)$/);
+    const items = [], problems = [], notes = [], rejectedLines = new Set(), pendingLines = new Set();
+    const byNo = new Map(lines.map(l => [l.no, l]));
+    ah.before.forEach(x => problems.push({line: x.ln, raw: x.r.join(' ｜ '), msg: '表の前の文（読んでいません）', srcLine: null}));
+    ah.body.forEach(({r, ln}) => {
+      let lineNo = null;
+      const p = msg => { problems.push({line: ln, raw: r.join(' ｜ '), msg, srcLine: lineNo}); if (lineNo) rejectedLines.add(lineNo); };
+      if (r.length < 5) return p(r.length < 2 ? `表の外の文（読んでいません）` : `列が足りない（${r.length}列）`);
+      const no = Number(nfkc(r[0]).trim());
+      if (!Number.isInteger(no) || !byNo.has(no)) return p(`元の行の番号がない（「${r[0]}」）`);
+      lineNo = no;
+      const line = byNo.get(no).text;
+      const srcK = normKey(r[1]);
+      if (!srcK || !normKey(line).includes(srcK)) return p(`元の記載が${no}行目に見当たらない（AIの書き足し・言い換えの可能性）`);
+      const state = nfkc(r[4] || '').replace(/\s/g, '');
+      if (state !== '添付あり' && state !== '未着') return p(`受領が「添付あり」「未着」のどちらでもない（「${r[4]}」）`);
+      const lineFiles = Core.filesIn(line), future = Core.futureIn(line);
+      let files = [];
+      if (state === '添付あり') {
+        if (!lineFiles.length) return p(`${no}行目にファイル名がないので「添付あり」にしない（後で送る・本文だけの行）`);
+        files = lineFiles.filter(f => normKey(r[1]).includes(normKey(f)));
+        if (!files.length) { if (lineFiles.length === 1) files = lineFiles; else return p(`${no}行目のどのファイルか分からない（ファイル名を元の記載に書いていない）`); }
+      }
+      let dateRaw = (r[3] || '').trim(), note = (r[5] || '').trim();
+      if (dateRaw) {
+        const pd = Core.parseDateEx(dateRaw);
+        const inLine = Core.findAllDates(line).map(x => Core.parseDateEx(x).iso).filter(Boolean);
+        const md = pd.iso ? Core.findMonthDays(line).find(x => x.m === Number(pd.iso.slice(5, 7)) && x.d === Number(pd.iso.slice(8, 10))) : null;
+        if (pd.iso && !inLine.includes(pd.iso) && md && !inLine.length) {
+          // 元の文に年がない（11/20 など）。月日が合えば、今日より後にならない年で推定して使う
+          const TD = Core.TODAY || Core.todayIso(), y = Number(TD.slice(0, 4)), cand = `${y}-${String(md.m).padStart(2, '0')}-${String(md.d).padStart(2, '0')}`;
+          const iso = cand > TD ? `${y - 1}${cand.slice(4)}` : cand;
+          if (Core.parseDateEx(iso.replace(/-/g, '/')).iso) {
+            const why = `年を推定した（元の文は「${md.raw}」→ ${Core.fmt(iso)}）`;
+            notes.push({srcLine: no, msg: why, kind: 'year'});
+            note = [note, why].filter(Boolean).join('／');
+            dateRaw = Core.fmt(iso);
+          }
+        } else if (pd.iso === null || !inLine.includes(pd.iso)) {
+          // 日付だけ捨てて、書類は採る
+          const why = pd.iso === null ? `AIの日付（${dateRaw}）は読めないので使わなかった` : `AIの日付（${dateRaw}）は元の文にないので使わなかった`;
+          notes.push({srcLine: no, msg: why});
+          note = [note, why].filter(Boolean).join('／');
+          dateRaw = '';
+        }
+      }
+      const docRaw = (r[2] || '').trim();
+      let doc = '不明', guess = '';
+      if (docRaw && docRaw !== '不明') {
+        const res = Core.resolveDoc(st, docRaw);
+        if (res.doc) { doc = res.doc.name; if (res.how !== '名前') note = [note, `AIの書類名「${docRaw}」→「${doc}」（${res.how}で当てた）`].filter(Boolean).join('／'); }
+        else note = [note, res.cands ? `AIの書類名「${docRaw}」は「${res.cands.join('」「')}」のどれか決められない` : `AIの書類名「${docRaw}」は必要書類の表にない`].filter(Boolean).join('／');
+      }
+      if (state === '添付あり' && doc !== '不明') {
+        for (const f of files) {
+          const fh = Core.docHits(st, f);
+          if (fh.length && !fh.some(d => d.name === doc)) return p(`ファイル名「${f}」は「${fh[0].name}」に見える（AIは「${doc}」）`);
+        }
+        // 元の行（ファイル名を含む）に、その書類の名前・別名がひとつもない＝AIの推定 → 確認が必要（選ぶ欄の初期値に入れる）
+        if (!Core.docHits(st, line).some(d => d.name === doc)) { guess = doc; doc = '不明'; note = [note, `AIの推定「${guess}」（元の文・ファイル名に手がかりがない）`].filter(Boolean).join('／'); }
+        // 同じ行に「作成中」「来週」などがある → 受領にしない（確認が必要）
+        else if (future) { guess = doc; doc = '不明'; note = [note, `同じ行に「${future}」とある（まだ届いていない可能性）`].filter(Boolean).join('／'); }
+      }
+      if (state === '添付あり') {
+        for (const f of files) {
+          if (items.some(x => x.line === no && normKey(x.src) === normKey(f))) return p(`同じファイルが2回（${f}）`);
+        }
+        files.forEach(f => items.push({line: no, src: f, doc, guess, date: dateRaw, state, note, origin: 'AI（貼り戻し）'}));
+      } else {
+        if (items.some(x => x.line === no && x.doc === doc && x.state === '未着')) return p(`同じ行・同じ書類が2回（${no}行目）`);
+        // AIが「未着」と返し、元の行に「作成中」などがある → その行のファイルは未着のまま（確認が必要に上げない）
+        if (lineFiles.length && future) pendingLines.add(no);
+        items.push({line: no, src: r[1].trim(), doc, date: dateRaw, state, note, origin: 'AI（貼り戻し）'});
+      }
+    });
+    const covered = new Set(items.filter(x => x.state === '添付あり').map(x => x.line + '|' + normKey(x.src)));
+    const unreferenced = [];
+    lines.forEach(l => Core.filesIn(l.text).forEach(f => {
+      if (covered.has(l.no + '|' + normKey(f)) || pendingLines.has(l.no)) return;
+      unreferenced.push({line: l.no, src: f, why: rejectedLines.has(l.no) ? 'AIの返事を反映しなかった行の添付' : 'AIが拾っていない添付'});
+    }));
+    return {items, problems, notes, unreferenced, returned: ah.body.filter(x => x.r.length >= 2).length};
+  };
+
+  // 案件1件の突き合わせ
+  Core.caseDates = function (cs, today) {
+    const flags = [];
+    const dl = Core.parseDateEx(cs.deadline);
+    if (dl.empty) flags.push({lv: 'red', kind: 'deadline', msg: '提出予定日が空'});
+    else if (dl.iso === null) flags.push({lv: 'red', kind: 'deadline', msg: `提出予定日：${dl.err}`});
+    else if (dl.iso < today) flags.push({lv: 'red', kind: 'past', msg: `提出予定日（${Core.fmt(dl.iso)}）を過ぎている`});
+    let ex = {iso: ''};
+    if (cs.expiry != null && String(cs.expiry).trim() !== '') {
+      ex = Core.parseDateEx(cs.expiry);
+      if (ex.iso === null) flags.push({lv: 'red', kind: 'expiry', msg: `在留期限：${ex.err}`});
+      else {
+        if (ex.iso < today) flags.push({lv: 'red', kind: 'expiry', msg: `在留期限（${Core.fmt(ex.iso)}）を過ぎている`});
+        if (dl.iso && dl.iso > ex.iso) flags.push({lv: 'red', kind: 'expiry', msg: `提出予定日が在留期限（${Core.fmt(ex.iso)}）より後`});
+      }
+    } else if (cs.needExpiry) flags.push({lv: 'red', kind: 'expiry', msg: '在留期限が空（更新の案件）'});
+    return {deadline: dl.iso, expiry: ex.iso || '', flags};
+  };
+  Core.termText = d => (d.days ? `${d.days}日` : `${d.months}か月`);
+  Core.checkCase = function (cs, master, today) {
+    const st = Core.statusOf(master, cs.status);
+    const dates = Core.caseDates(Object.assign({needExpiry: st && st.renewal}, cs), today);
+    if (!st) dates.flags.unshift({lv: 'red', kind: 'status', msg: '在留資格が必要書類の表にない'});
+    const items = cs.items || [];
+    const badState = items.filter(it => !it.ignored && it.state !== '添付あり' && it.state !== '未着');
+    const attached = items.filter(it => it.state === '添付あり');
+    const mentioned = items.filter(it => it.state === '未着');
+    const extras = [];
+    let matched = 0, notInTable = 0, unknown = 0, ignored = 0;
+    const got = new Map();
+    attached.forEach(it => {
+      if (it.ignored) { ignored += 1; return; }
+      if (it.doc === '不明' || !it.doc) { unknown += 1; extras.push({it, kind: 'unknown', msg: it.note ? `何の書類か決められない（${it.note}）` : '何の書類か読めない（人が決める）'}); return; }
+      const d = Core.docByName(st, it.doc);
+      if (!d) { notInTable += 1; extras.push({it, kind: 'notInTable', msg: `この在留資格の必要書類の表にない（「${it.doc}」）`}); return; }
+      matched += 1;
+      if (!got.has(d.name)) got.set(d.name, []);
+      got.get(d.name).push(it);
+    });
+    mentioned.forEach(it => { if (!it.ignored && (it.doc === '不明' || !Core.docByName(st, it.doc))) extras.push({it, kind: 'mentioned', msg: 'メールで触れているが、何の書類か読めない'}); });
+    badState.forEach(it => extras.push({it, kind: 'badState', msg: `受領の値が読めない（「${it.state || '空'}」・添付あり／未着／対象外 のどれか）`}));
+    const req = (st ? st.docs : []).map(d => {
+      const list = got.get(d.name) || [];
+      const ment = mentioned.filter(it => !it.ignored && it.doc === d.name);
+      const base = {doc: d.name, required: d.required !== false, months: d.months || 0, days: d.days || 0, basis: d.basis || '発行', items: list};
+      if (!list.length) {
+        const why = ment.length ? `まだ届いていない（メールに「${ment[0].src.slice(0, 30)}」）` : 'まだ届いていない';
+        return Object.assign(base, {status: base.required ? 'missing' : 'optional', reason: base.required ? why : `任意・${why}`});
+      }
+      const two = list.length > 1 ? `${list.length}通あり・新しい日付で判定。` : '';
+      const parsed = list.map(it => ({it, p: Core.parseDateEx(it.date)}));
+      const bad = parsed.find(x => x.p.iso === null);
+      if (d.monthsBad) return Object.assign(base, {status: 'confirm', kind: 'master', reason: `必要書類の表の期限（か月）が読めない（${d.monthsBad}）`});
+      if (!base.months && !base.days) {
+        // 期限なしの書類でも、暦にない日付は赤
+        if (bad && !parsed.some(x => x.p.iso)) return Object.assign(base, {status: 'confirm', kind: 'dateBad', reason: `日付：${bad.p.err}`});
+        return Object.assign(base, {status: 'ok', reason: `${two}受領済み${bad ? `（もう1通の日付は読めない：${bad.p.err}）` : ''}`});
+      }
+      const valid = parsed.filter(x => x.p.iso).sort((a, b) => (a.p.iso < b.p.iso ? 1 : -1));
+      if (!valid.length) {
+        if (bad) return Object.assign(base, {status: 'confirm', kind: 'dateBad', reason: `${base.basis}日：${bad.p.err}`});
+        const ref = list.map(it => (String(it.note || '').match(/ファイル名の日付（参考）：[^／]+/) || [''])[0]).filter(Boolean)[0];
+        return Object.assign(base, {status: 'confirm', kind: 'dateNone', reason: `${base.basis}日が読めない（${base.basis}から${Core.termText(base)}以内か確かめられない）${ref ? `。${ref}` : ''}`});
+      }
+      const iso = valid[0].p.iso, limit = base.days ? Core.addDays(iso, base.days) : Core.addMonths(iso, base.months);
+      Object.assign(base, {issued: iso, limit});
+      if (iso > today) return Object.assign(base, {status: 'confirm', kind: 'future', reason: `${base.basis}日（${Core.fmt(iso)}）が今日より後`});
+      if (!dates.deadline) return Object.assign(base, {status: 'confirm', kind: 'deadline', reason: `提出予定日が読めないので期限を判定できない（${base.basis} ${Core.fmt(iso)}）`});
+      if (limit < dates.deadline) return Object.assign(base, {status: 'expired', reason: `${two}提出予定日には期限切れ（${base.basis} ${Core.fmt(iso)}・${Core.termText(base)} → ${Core.fmt(limit)}まで）`});
+      const note = bad ? `／もう1通の日付は読めない（${bad.p.err}）` : '';
+      return Object.assign(base, {status: 'ok', reason: `${two}${Core.fmt(limit)}まで有効（${base.basis} ${Core.fmt(iso)}）${note}`});
+    });
+    const c = {missing: 0, expired: 0, confirm: 0, ok: 0, optional: 0};
+    req.forEach(r => { c[r.status] += 1; });
+    const counts = {received: attached.length, matched, notInTable, unknown, ignored, mentioned: mentioned.length, badState: badState.length,
+      balanced: attached.length === matched + notInTable + unknown + ignored};
+    // 確認が必要＝書類の確認＋人が決める書類（案件の日付の知らせは「知らせ」に別に出し、ここには数えない。GAS も同じ数え方）
+    const confirmTotal = c.confirm + extras.length;
+    return {st, dates, req, extras, counts, c, confirmTotal, red: c.missing + c.expired + confirmTotal + dates.flags.length};
+  };
+  Core.deadlineList = function (cases, master, today) {
+    const list = cases.map(cs => {
+      const st = Core.statusOf(master, cs.status);
+      const checked = !!cs.checkedAt;
+      const r = Core.checkCase(cs, master, today);
+      const dates = r.dates;
+      const days = dates.deadline ? Core.diffDays(today, dates.deadline) : null;
+      return {cs, st, checked, r: checked ? r : null, rAll: r, dates, days, bad: dates.deadline === '' || dates.deadline == null,
+        level: dates.flags.length || (days != null && days <= 7) || (checked && (r.c.missing || r.c.expired || r.confirmTotal)) ? 'red' : 'ok'};
+    });
+    list.sort((a, b) => (a.bad !== b.bad ? (a.bad ? -1 : 1) : a.bad ? 0 : (a.dates.deadline < b.dates.deadline ? -1 : a.dates.deadline > b.dates.deadline ? 1 : 0)));
+    return list;
+  };
+  // 催促メールの下書き（お客様向けの言い方だけ。社内向けの理由は画面にだけ出す）
+  // 返り値 {text, block, warn}。提出予定日が読めない・過ぎている・空のときは作らない（block に理由）
+  Core.reminderDraft = function (cs, r, today, sender) {
+    const snd = sender || {};
+    const block = r.dates.flags.filter(f => f.kind === 'deadline' || f.kind === 'past' || f.kind === 'status').map(f => f.msg);
+    if (block.length) return {text: '', block: `${block.join('／')}。提出予定日（と在留資格）を決め直すまで、催促文は作りません`, warn: ''};
+    const want = Core.addDays(r.dates.deadline, -7);
+    const reply = want <= today ? Core.addDays(today, 3) : want;
+    const miss = r.req.filter(x => x.status === 'missing');
+    const exp = r.req.filter(x => x.status === 'expired');
+    const conf = [];
+    r.req.filter(x => x.status === 'confirm' && x.kind !== 'master').forEach(x => {
+      if (x.kind === 'future') conf.push(`「${x.doc}」の${x.basis}日（${Core.fmt(x.issued)}）をご確認ください`);
+      else conf.push(`「${x.doc}」の${x.basis}日を読み取れませんでした。${x.basis}日をお知らせください`);
+    });
+    r.extras.filter(e => e.kind !== 'badState').forEach(e => {
+      if (e.kind === 'unknown') conf.push(`ご送付いただいた「${e.it.src}」は、どの書類にあたるかお知らせください`);
+      else if (e.kind === 'notInTable') conf.push(`ご送付いただいた「${e.it.src}」は、今回ご案内した書類の一覧にありませんでした。どの書類としてお送りいただいたかお知らせください`);
+      else conf.push(`メールでお知らせいただいた「${e.it.src.slice(0, 30)}」について、どの書類のことかお知らせください`);
+    });
+    const internalN = r.extras.filter(e => e.kind === 'badState').length + r.req.filter(x => x.kind === 'master').length;
+    if (!miss.length && !exp.length && !conf.length) return {text: '', block: '', warn: '', internal: internalN};
+    const unknownFiles = r.extras.filter(e => e.kind === 'unknown' || e.kind === 'notInTable').length;
+    const co = (snd.company || '').trim() || '（会社名）', nm = (snd.name || '').trim() || '（担当名）';
+    const L = [];
+    L.push(`件名：【${cs.id}】書類のご確認のお願い（${r.st ? r.st.name : ''}）`, '', `${cs.company} ご担当者さま`, '', `いつもお世話になっております。${co}の${nm}です。`,
+      '書類をお送りいただき、ありがとうございます。こちらで確認したところ、次の点をご相談したくご連絡いたしました。', '');
+    if (miss.length) {
+      L.push(unknownFiles ? '■ こちらで確認できていない書類（お送りいただいたファイルの中にあれば、あわせてお知らせください）' : '■ まだ届いていない書類');
+      miss.forEach(x => L.push(`・${x.doc}`)); L.push('');
+    }
+    if (exp.length) { L.push('■ 新しいものをお願いしたい書類（申請の日に期限を過ぎるため）'); exp.forEach(x => L.push(`・${x.doc}（${x.basis}日 ${Core.fmt(x.issued)}。${x.basis}から${Core.termText(x)}以内のものが必要です）`)); L.push(''); }
+    if (conf.length) { L.push('■ 確かめさせていただきたいこと'); conf.forEach(x => L.push(`・${x}`)); L.push(''); }
+    L.push(`差し支えなければ、${Core.fmt(reply)}までにご返信いただけますと助かります。`, `（申請の予定日：${Core.fmt(r.dates.deadline)}）`, '', 'どうぞよろしくお願いいたします。');
+    const internal = r.extras.filter(e => e.kind === 'badState').length + r.req.filter(x => x.kind === 'master').length;
+    const warn = [internal ? `社内の表の直しが要る所が ${internal} 件あります（受領の値・期限（か月））。お客様への文には入れていません` : '', unknownFiles ? `何の書類か決まっていない添付が ${unknownFiles} 件あります。先に決めると「確認できていない書類」が正しくなります` : '', (!snd.company || !snd.name) ? '差出人の会社名・担当名が空です（下の欄で入れる）' : ''].filter(Boolean).join('／');
+    return {text: L.join('\n'), block: '', warn, internal: internalN};
+  };
+
+  // ---------- 4. プロンプト集 ----------
+  Core.PII = [
+    {k: '在留カード番号らしい文字', re: /(?<![A-Z0-9])[A-Z]{2}\d{8}[A-Z]{2}(?![A-Z0-9])/i},
+    {k: '旅券（パスポート）番号らしい文字', re: /(?<![A-Z0-9])[A-Z]{1,2}\d{7}(?![A-Z0-9])/i},
+    {k: 'メールアドレス', re: /[\w.+-]+@[\w-]+\.[\w.-]+/},
+    {k: '電話番号', re: /(?<![\d-])(0\d{1,4}[-\s(（]\s?\d{1,4}[-\s)）]\s?\d{3,4}|0[5789]0\d{8}|0\d{9})(?![\d-])/},
+    {k: '郵便番号', re: /〒\s*\d{3}-?\d{4}|郵便番号\s*[:：]?\s*\d{3}-?\d{4}|(?<![\d-])\d{3}-\d{4}(?![\d-])/},
+    {k: '12桁の番号（マイナンバーの可能性）', re: /(?<!\d)\d{4}\s?\d{4}\s?\d{4}(?!\d)/},
+    {k: '生年月日', re: /生年月日|誕生日|生まれ/},
+  ];
+  // 氏名らしい文字：「〇〇様・さん・氏」（担当者さま・お客様などは除く）と、ファイル名などのローマ字の姓名（Nguyen_Van など）
+  const NOT_NAME = /^(ご?担当(者)?|お?客|皆|各|ご|貴|先|社員|本人|家族|会社|総務|人事|経理|代表|部長|課長)$/;
+  const NOT_LATIN = /^(Passport|Copy|Scan|Photo|Diploma|Resume|Contract|Certificate|Front|Back|Image|Img|Document|File|Page|New|Final|Draft|Card|Residence|Marriage|Birth|Tax|Health|Report|Form|Sheet)$/i;
+  Core.findNames = function (text) {
+    const t = nfkc(text), out = [];
+    (t.match(/[一-龥ァ-ヶー]{1,6}(?:様|さま|さん|氏)(?![名])/g) || []).forEach(m => { const n = m.replace(/(様|さま|さん|氏)$/, ''); if (!NOT_NAME.test(n)) out.push(m); });
+    (t.match(/(?:^|[_\-\s(（])([A-Z][a-z]{1,15})[_\s]([A-Z][a-z]{1,15})(?=[_\-\s.)）]|$)/g) || []).forEach(m => { const w = m.replace(/^[_\-\s(（]/, '').split(/[_\s]/); if (!w.some(x => NOT_LATIN.test(x))) out.push(w.join(' ')); });
+    return out;
+  };
+  Core.findPII = function (text) {
+    const t = nfkc(text);
+    const hit = Core.PII.filter(p => p.re.test(t)).map(p => p.k);
+    if (Core.findNames(text).length) hit.push('氏名らしい文字');
+    return hit;
+  };
+  Core.usageStats = function (prompts, log, today, days) {
+    const from = Core.addDays(today, -(days || 14) + 1);
+    return prompts.map(p => {
+      const mine = log.filter(l => l.pid === p.id);
+      const recent = mine.filter(l => l.date >= from && l.date <= today);
+      const byWho = {};
+      recent.forEach(l => { byWho[l.who] = (byWho[l.who] || 0) + 1; });
+      const last = mine.map(l => l.date).sort().pop() || '';
+      return {p, total: mine.length, recent: recent.length, byWho, last, unused: recent.length === 0};
+    });
+  };
+
+  // ---------- 5. 道具の選び方 ----------
+  Core.suggestTool = function (item) {
+    const tool = nfkc(item.row.tool || '');
+    if (item.cat === 'none') return {tool: '（先に区分を決める）', why: '決まりに当たらない。AIで分けるか、人が区分を決める'};
+    if (item.cat === 'human') return {tool: '人', why: '人の判断が中心。AIは準備（資料・下書き）だけ手伝う'};
+    if (item.cat === 'ai') return {tool: 'チャットのAI＋プロンプト集', why: '毎回内容が違う文章。人が読んで直す前提なので、決まった指示文で使う'};
+    if (/紙|FAX|ファクス|郵送|手書き/.test(tool)) return {tool: 'まず紙をなくす（フォーム）→ GAS', why: `「${item.row.tool}」のままだと回せない。先にGoogleフォームで表に集める`};
+    if (!tool.trim()) return {tool: 'GAS（仮）', why: '道具が未記入のため仮。使っている道具を書くと決め直す'};
+    if (/スプレッドシート|Gmail|Googleフォーム|Googleカレンダー|Googleドキュメント|Excel|エクセル|Googleドライブ/i.test(tool)) return {tool: 'GAS（スプレッドシート）', why: `「${item.row.tool}」は Google の表・メールで扱える。決まった時刻にクラウドで回せる`};
+    if (/Slack|Chatwork|kintone|Notion|会計|freee|Salesforce|HubSpot|銀行|CRM|Intercom|Zoom/i.test(tool)) return {tool: 'Make／Zapier', why: `「${item.row.tool}」は Google の外のサービス。つなぐ部品があるか確かめてから、画面で流れを組む`};
+    return {tool: '（確かめてから）Make／Zapier か手作業のまま', why: `「${item.row.tool}」から書き出し・連携ができるか分からない。できなければ自動化の候補から外す`};
+  };
+
+
+  // ---------- スプレッドシートに移すときの表（GAS 版と同じ列） ----------
+  Core.STATUS_JA = {ok: '受領済み', missing: '不足', expired: '期限切れ', confirm: '確認が必要', optional: '任意（未着）'};
+  Core.resultRows = function (cs, r) {
+    const out = [];
+    const st = r.st ? r.st.name : '';
+    r.dates.flags.forEach(f => out.push([cs.id, cs.company, st, '（案件）', '確認が必要', f.msg, cs.deadline]));
+    r.extras.forEach(e => out.push([cs.id, cs.company, st, e.it.doc === '不明' || !e.it.doc || e.it.state !== '添付あり' ? `（${e.it.src}）` : e.it.doc, '確認が必要', e.msg, cs.deadline]));
+    r.req.forEach(x => out.push([cs.id, cs.company, st, x.doc, Core.STATUS_JA[x.status], x.reason, cs.deadline]));
+    return out;
+  };
+  // 「受領」シートの列（GAS と同じ）。日付は読めたら YYYY/MM/DD にそろえ、元の文字が違えばメモに残す
+  Core.RECEIPT_HEAD = ['案件ID', '書類', '日付', '受領', '元の記載', 'メモ', 'メールID'];
+  Core.receiptRows = cs => (cs.items || []).map(it => {
+    const pd = Core.parseDateEx(it.date), date = pd.iso ? Core.fmt(pd.iso) : (it.date || '');
+    const memo = [pd.iso && Core.fmt(pd.iso) !== String(it.date).trim() ? `日付の元の文字：${it.date}` : '', pd.iso === null ? `日付が読めない：${pd.err}` : '', it.note || ''].filter(Boolean).join('／');
+    return [cs.id, it.doc, date, it.ignored ? '対象外' : it.state, it.src, memo, ''];
+  });
+  Core.sheetTables = function (master, cases, today) {
+    const need = [['在留資格', '書類', '別名', '期限（か月）', '期限の起点', '必須']];
+    master.statuses.forEach(s => s.docs.forEach(d => need.push([s.name, d.name, (d.aliases || []).join('／'), d.monthsBad || (d.days ? `${d.days}日` : '') || d.months || '', d.months || d.days || d.monthsBad ? d.basis : '', d.required === false ? '任意' : '必須'])));
+    const cs = [['案件ID', '受入れ企業', '在留資格', '提出予定日', '在留期限', '担当']];
+    const got = [Core.RECEIPT_HEAD.slice()];
+    const res = [['案件ID', '受入れ企業', '在留資格', '書類', '状態', '理由', '提出予定日']];
+    cases.forEach(c => {
+      const st = Core.statusOf(master, c.status);
+      cs.push([c.id, c.company, st ? st.name : c.status, c.deadline, c.expiry || '', c.owner || '']);
+      Core.receiptRows(c).forEach(x => got.push(x));
+      Core.resultRows(c, Core.checkCase(c, master, today)).forEach(x => res.push(x));
+    });
+    return {need, cases: cs, got, res};
+  };
+  // 御社の案内表（必要書類の表）を貼って置き換える
+  Core.MASTER_FIELDS = [
+    {key: 'status', label: '在留資格', required: true, aliases: ['在留資格', 'ビザ種別', 'ビザの種類', 'ビザ', '資格', '申請の種類', '申請種別', '種別']},
+    {key: 'doc', label: '書類', required: true, aliases: ['書類', '書類名', '必要書類', '提出書類', '書類の名前']},
+    {key: 'alias', label: '別名', aliases: ['別名', '呼び方', '別の呼び方', '通称', 'キーワード']},
+    {key: 'months', label: '期限', deny: /起点/, aliases: ['期限（か月）', '期限か月', '有効期限', '有効期間', '期限', '有効']},
+    {key: 'basis', label: '期限の起点', aliases: ['期限の起点', '起点', '基準日', '期限の基準']},
+    {key: 'req', label: '必須', aliases: ['必須', '必須か', '必須任意', '必須／任意', '必要か', '区分']},
+  ];
+  // 漢数字（一〜九十九）を数字にする：三→3・十二→12・六十→60
+  Core.kanjiNum = function (t) {
+    const D = {'〇': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9};
+    return String(t).replace(/[一二三四五六七八九十〇]+/g, m => {
+      if (!m.includes('十')) return m.split('').map(c => D[c]).join('');
+      const [a, b] = m.split('十');
+      return String((a ? D[a] : 1) * 10 + (b ? D[b] : 0));
+    });
+  };
+  // 期限：3／3か月／三か月／3ヶ月以内／半年＝6か月／1年＝12か月／90日（日数の期限）。空・なし・-・期限なし・無期限 は期限なし。
+  // 0・61か月以上・小数・366日以上・マイナスは理由つきで止める（その書類は「確認が必要」）。GAS も同じ読み方
+  Core.parseMonths = function (raw) {
+    const t = Core.kanjiNum(nfkc(raw).trim().replace(/\s+/g, '').replace(/以内$/, '').replace(/まで$/, ''));
+    if (t === '' || t === '-' || t === 'ー' || t === 'なし' || t === '期限なし') return {v: 0, err: ''};
+    if (t === '無期限') return {v: 0, err: '', note: `「${raw}」は期限なしとして読みました`};
+    if (t === '半年') return {v: 6, err: ''};
+    let m = t.match(/^(\d+)年$/);
+    if (m) return Number(m[1]) >= 1 && Number(m[1]) <= 5 ? {v: Number(m[1]) * 12, err: ''} : {v: null, err: `期限（か月）が範囲外（「${raw}」）`};
+    m = t.match(/^(\d+)日$/);
+    if (m) { const d = Number(m[1]); return d >= 1 && d <= 365 ? {v: 0, days: d, err: ''} : {v: null, err: `期限（日）が範囲外（「${raw}」・1〜365日）`}; }
+    m = t.match(/^(-?\d+(?:\.\d+)?)(?:か月|ヶ月|カ月|ケ月|箇月|月)?$/);
+    if (!m) return {v: null, err: `期限（か月）が読めない（「${raw}」）`};
+    const n = Number(m[1]);
+    if (n === 0) return {v: null, err: `期限が0か月（期限なしなら空欄にする）（「${raw}」）`};
+    if (n < 0) return {v: null, err: `期限がマイナス（「${raw}」）`};
+    if (!Number.isInteger(n)) return {v: null, err: `期限（か月）が整数でない（「${raw}」）`};
+    if (n > 60) return {v: null, err: `期限（か月）が長すぎる（「${raw}」・60か月まで）`};
+    return {v: n, err: ''};
+  };
+  // 必須欄：○・◯・必須・要・必要 は必須／×・－・-・空・不要・任意 は任意／それ以外は読めない（必須として入れ、取り込み前に知らせる）
+  Core.parseReq = function (raw, hasCol) {
+    const t = nfkc(raw).trim();
+    if (!hasCol) return {v: true, err: ''};
+    if (/^(○|◯|〇|必須|要|必要|はい|yes|y)$/i.test(t)) return {v: true, err: ''};
+    if (/^(×|✕|✖|x|-|ー|－|―|不要|任意|いいえ|no|n|)$/i.test(t)) return {v: false, err: ''};
+    return {v: true, err: `必須欄の「${raw}」が読めない（必須として入れます）`};
+  };
+  // forcedMap：画面で当て直した列（{status: 0, doc: 2, ...}）。見出しのゆれは棚卸しと同じ読み方
+  Core.tableToMaster = function (table, forcedMap) {
+    const problems = [], notes = [];
+    if (table.length < 2) return {master: null, problems: ['見出しと1行以上が必要です']};
+    const auto = Core.mapHeaders(table[0], Core.MASTER_FIELDS);
+    const mh = forcedMap ? {map: forcedMap, unused: table[0].filter((h, i) => !Object.values(forcedMap).includes(i))} : auto;
+    if (mh.map.status == null || mh.map.doc == null) return {master: null, problems: ['「在留資格」と「書類」の列が見つかりません（下で列を選んでください）'], unused: mh.unused, map: mh.map, headers: table[0], needMap: true};
+    const statuses = [];
+    table.slice(1).forEach((r, i) => {
+      const g = k => mh.map[k] != null ? (r[mh.map[k]] || '').trim() : '';
+      const name = g('status'), doc = g('doc');
+      if (!name || !doc) { problems.push(`${i + 2}行目：在留資格か書類が空`); return; }
+      const pm = Core.parseMonths(g('months'));
+      const months = pm.v || 0;
+      if (pm.err) problems.push(`${i + 2}行目：${pm.err}（この書類は「確認が必要」になります）`);
+      if (pm.note) notes.push(`${i + 2}行目：${pm.note}`);
+      let s = statuses.find(x => x.name === name);
+      if (!s) { s = {id: 's' + (statuses.length + 1), name, renewal: /更新/.test(name), docs: []}; statuses.push(s); }
+      if (s.docs.some(x => normKey(x.name) === normKey(doc))) { problems.push(`${i + 2}行目：「${name}」に「${doc}」が2行ある（あとの行は入れません）`); return; }
+      const rq = Core.parseReq(g('req'), mh.map.req != null);
+      if (rq.err) problems.push(`${i + 2}行目：${rq.err}`);
+      const d = {name: doc, aliases: g('alias').split(/[／\/、,]/).map(x => x.trim()).filter(Boolean), months, basis: g('basis') || '発行', required: rq.v};
+      if (pm.days) d.days = pm.days;
+      if (pm.err) d.monthsBad = g('months');
+      s.docs.push(d);
+    });
+    return {master: statuses.length ? {statuses} : null, problems, notes, unused: mh.unused, map: mh.map, headers: table[0]};
+  };
+
+  // ---------- 書き出し ----------
+  const csvCell = v => {
+    let s = String(v == null ? '' : v);
+    if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?\d+(\.\d+)?$/.test(s)) s = "'" + s; // 表計算ソフトで式として動かないように（ただの数字は除く）
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  Core.toCSV = rows => '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  Core.toTSV = rows => rows.map(r => r.map(v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = Core; else root.Core = Core;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// 見本のデータ（すべて架空）。会社・人・書類・時間・期限は実在しない。必要書類の表は「御社の案内表に置き換える前提」の見本
+(function (root) {
+  'use strict';
+  const S = {};
+
+  // 1. 業務の棚卸し（架空の会社：ビザ申請の代行＋ビザ業務のクラウドツール・3名）。時間・頻度は仮
+  S.INVENTORY = [
+    ['新規の問い合わせへの返信（代行の相談・ツールの資料請求）', 'メンバーA', '毎日', '20', 'Gmail', '同じ説明を毎回書いている'],
+    ['在留資格ごとの必要書類の案内文を作る', 'メンバーA', '週3回', '30', 'Gmail・Word', '資格ごとに案内文を作り直している'],
+    ['受け取った書類の確認と、不足の催促', 'メンバーA', '毎日', '50', 'Gmail・スプレッドシート', '不足や期限切れに気づくのが遅れる'],
+    ['申請書の会社記入欄への転記', 'メンバーB', '週5回', '45', 'Excel・スプレッドシート', '同じ会社情報を何度も打っている'],
+    ['在留期限・提出予定日の期限管理', 'メンバーB', '週1回', '60', 'スプレッドシート', '見落としが怖く、毎週目で追っている'],
+    ['入管での申請・窓口対応（申請取次）', '代表', '週2回', '180', '紙・電車', '移動と待ち時間が長い'],
+    ['受入れ企業・ツール導入の商談', '代表', '週3回', '60', 'Zoom', '準備の資料作りが重い'],
+    ['商談の議事録とお礼メール', '代表', '週3回', '20', 'Googleドキュメント・Gmail', '後回しになりがち'],
+    ['請求書の発行と入金の消し込み', 'メンバーB', '月8回', '30', '会計ソフト・銀行', '月末に集中する'],
+    ['ツール利用者からの使い方の質問への返信', 'メンバーA', '毎日', '15', 'チャット・メール', '同じ質問が多い'],
+    ['制度変更・審査の動きの調査', '代表', '週1回', '60', 'Web', '公式の情報を探すのに時間がかかる'],
+    ['営業資料・提案書の作成', '代表', '月4回', '90', 'PowerPoint', '毎回ゼロから作っている'],
+    ['経費の精算と領収書の整理', 'メンバーB', '月2回', '60', '紙の領収書', '月末にまとめてやる'],
+    ['案件の進み具合を顧客台帳に更新', 'メンバーA', '毎日', '15', 'スプレッドシート', '更新漏れがある'],
+    ['社内の週次ミーティング', '3名', '週1回', '60', 'Google Meet', '決まったことが残らない', '3'],
+  ].map((r, i) => ({id: 'w' + (i + 1), name: r[0], owner: r[1], freq: r[2], minutes: r[3], people: r[6] || '1', tool: r[4], pain: r[5]}));
+
+  // 3. 在留資格ごとの必要書類（架空の見本。実際の書類・期限は入管の案内と御社の案内表に置き換える）
+  const D = (name, aliases, months, basis, required) => ({name, aliases, months: months || 0, basis: basis || '発行', required: required !== false});
+  S.MASTER = {statuses: [
+    {id: 'gijinkoku', name: '技術・人文知識・国際業務（認定）', docs: [
+      D('申請書（会社記入欄）', ['申請書', '会社記入']),
+      D('証明写真', ['写真', 'photo'], 3, '撮影'),
+      D('パスポートの写し', ['パスポート', '旅券', 'passport']),
+      D('卒業証明書', ['卒業', '学位記', 'diploma']),
+      D('成績証明書', ['成績', 'transcript'], 0, '発行', false),
+      D('雇用契約書の写し', ['雇用契約', '労働条件通知書']),
+      D('会社の登記事項証明書', ['登記事項', '登記簿', '履歴事項'], 3),
+      D('会社の決算書の写し', ['決算書', '損益計算書']),
+      D('履歴書', ['履歴書', 'CV', 'resume']),
+    ]},
+    {id: 'tokutei1', name: '特定技能1号（認定）', docs: [
+      D('申請書（会社記入欄）', ['申請書', '会社記入']),
+      D('証明写真', ['写真', 'photo'], 3, '撮影'),
+      D('パスポートの写し', ['パスポート', '旅券', 'passport']),
+      D('技能試験の合格証', ['技能試験', '技能評価', '技能測定']),
+      D('日本語試験の合格証', ['日本語試験', 'JLPT', 'JFT']),
+      D('健康診断書', ['健康診断', '診断書'], 3, '受診'),
+      D('雇用条件書', ['雇用条件', '雇用契約']),
+      D('支援計画書', ['支援計画']),
+      D('会社の登記事項証明書', ['登記事項', '登記簿', '履歴事項'], 3),
+    ]},
+    {id: 'kazoku', name: '家族滞在（認定）', docs: [
+      D('申請書', ['申請書']),
+      D('証明写真', ['写真', 'photo'], 3, '撮影'),
+      D('パスポートの写し', ['パスポート', '旅券', 'passport']),
+      D('結婚・出生の証明書', ['結婚証明', '婚姻', '出生', 'marriage', 'birth']),
+      D('扶養する人の在職証明書', ['在職証明'], 3),
+      D('扶養する人の課税証明書', ['課税証明', '課税']),
+    ]},
+    {id: 'koushin', name: '在留期間の更新（技術・人文知識・国際業務）', renewal: true, docs: [
+      D('申請書', ['申請書']),
+      D('証明写真', ['写真', 'photo'], 3, '撮影'),
+      D('パスポートの写し', ['パスポート', '旅券', 'passport']),
+      D('在留カードの写し', ['在留カード']),
+      D('住民税の課税・納税証明書', ['課税', '納税'], 3),
+      D('在職証明書', ['在職証明'], 3),
+    ]},
+  ]};
+
+  // 案件（架空）。対象者は名前を入れず「社員X」など。提出予定日の1件はわざと暦にない日付（入力ミスの見本）
+  S.CASES = [
+    {id: 'V-031', company: 'A社（製造・架空）', person: '社員X', status: 'gijinkoku', deadline: '2026/12/18', expiry: '', owner: 'メンバーA'},
+    {id: 'V-032', company: 'B社（介護・架空）', person: '社員Y', status: 'tokutei1', deadline: '2026/12/08', expiry: '', owner: 'メンバーA'},
+    {id: 'V-033', company: 'C社（IT・架空）', person: '社員Zの家族', status: 'kazoku', deadline: '2027/01/15', expiry: '', owner: 'メンバーB'},
+    {id: 'V-034', company: 'D社（物流・架空）', person: '社員W', status: 'koushin', deadline: '2027/01/20', expiry: '2027/01/10', owner: 'メンバーB'},
+    {id: 'V-035', company: 'E社（飲食・架空）', person: '社員V', status: 'gijinkoku', deadline: '2027/02/30', expiry: '', owner: 'メンバーA'},
+    {id: 'V-036', company: 'F社（宿泊・架空）', person: '社員U', status: 'tokutei1', deadline: '2026/11/27', expiry: '', owner: '代表'},
+  ];
+  // お客様から届いた文（架空）。画面の「見本の文を入れる」で入れる
+  S.MAILS = {
+    'V-031': [
+      '件名：Re: 必要書類のご案内（V-031）',
+      'いつもお世話になっております。A社の人事担当です。',
+      'ご案内いただいた書類のうち、以下を添付いたします。',
+      '・パスポートの写し（passport_scan.pdf）',
+      '・卒業証明書（diploma_2024.pdf）',
+      '・雇用契約書（雇用契約書_署名済み.pdf）',
+      '・登記簿（履歴事項全部証明書_2026年8月10日発行.pdf）',
+      '写真は来週撮影予定です。',
+      '決算書は経理に確認中です。',
+      '添付：IMG_4471.jpg',
+    ].join('\n'),
+    'V-032': [
+      'B社_書類一式（受け取ったファイル名）',
+      '申請書_会社記入分.pdf',
+      '写真_20261120.jpg',
+      'パスポート.pdf',
+      '介護技能評価試験_合格証.pdf',
+      '日本語試験_合格証.pdf',
+      '健康診断書_受診日2026年8月25日.pdf',
+      '雇用条件書.pdf',
+      'scan0012.pdf',
+    ].join('\n'),
+    'V-033': [
+      'お世話になります。C社総務です。',
+      '社員の家族の分として、次の3点をお送りします。',
+      '・結婚証明書（marriage_certificate.pdf）',
+      '・在職証明書（在職証明書_2026-02-30発行.pdf）',
+      '・課税証明書（課税証明書_R8.6.1.pdf）',
+      '写真とパスポートは本人から直接お送りすると聞いています。',
+    ].join('\n'),
+  };
+  // AIの返事の見本（V-031）。最後の1行は、わざと元の文にない書類を足してある（照合で止まるかを試す用）
+  S.AI_DOC_REPLY = {
+    'V-031': [
+      '元の行\t元の記載\t書類\t日付\t受領\tメモ',
+      '4\tpassport_scan.pdf\tパスポートの写し\t\t添付あり\t',
+      '5\tdiploma_2024.pdf\t卒業証明書\t\t添付あり\t',
+      '6\t雇用契約書_署名済み.pdf\t雇用契約書の写し\t\t添付あり\t',
+      '7\t履歴事項全部証明書_2026年8月10日発行.pdf\t会社の登記事項証明書\t2026/08/10\t添付あり\t',
+      '8\t写真は来週撮影予定です。\t証明写真\t\t未着\t来週撮影',
+      '9\t決算書は経理に確認中です。\t会社の決算書の写し\t\t未着\t経理に確認中',
+      '10\tIMG_4471.jpg\t不明\t\t添付あり\t内容が分からない',
+      '3\t履歴書.pdf\t履歴書\t\t添付あり\t',
+    ].join('\n'),
+  };
+
+  // Gmail の取り込みのお試し用（架空のメール）。ラベル「書類受付」が付いている想定
+  S.GMAIL = [
+    {labels: ['書類受付'], messages: [{subject: 'Re: 【V-034】更新の書類をお送りします', body: 'D社です。在留カードの表と裏、課税証明書をお送りします。', attachments: ['在留カード_表.jpg', '在留カード_裏.jpg', '課税証明書_20261101.pdf', {name: 'image001.png', size: 4200}]}]},
+    {labels: ['書類受付'], messages: [{subject: '書類を送ります（V-3 の件）', body: 'よろしくお願いします。', attachments: ['scan_001.pdf']}]},
+  ];
+
+  // 4. プロンプト集（見本）。【 】の所に、名前・番号を消した文を貼る
+  S.PROMPTS = [
+    {id: 'p1', title: '問い合わせへの返信の下書き', task: '新規の問い合わせへの返信（代行の相談・ツールの資料請求）', purpose: '代行の相談・資料請求に、最初の返信を5分で出す',
+      input: 'お客様の文（会社名・人名は「お客様」に置き換え）', output: '返信の下書き（300字まで）と、聞き返すこと', check: '料金・日数・できる／できないを約束していないか',
+      body: 'あなたはビザ申請の代行会社の窓口です。次のお問い合わせに、最初の返信の下書きを書いてください。\n・300字まで。丁寧だが短く\n・料金・審査の日数・許可の見込みは書かない（担当が確認してから伝える）\n・こちらから聞き返すことを最後に箇条書きで3つまで\n\n【お問い合わせの文】\n'},
+    {id: 'p2', title: '必要書類の案内文（やさしい日本語・英語）', task: '在留資格ごとの必要書類の案内文を作る', purpose: '資格ごとの案内文を、表から毎回同じ形で作る',
+      input: '在留資格の名前と、必要書類の表（御社の案内表）', output: '受入れ企業向けの案内文と、社員本人向けのやさしい日本語・英語の版', check: '書類の名前・期限が御社の表と同じか（AIが足したり消したりしていないか）',
+      body: '次の必要書類の表をもとに、案内文を3つ作ってください。\n1. 受入れ企業のご担当者向け（です・ます）\n2. 社員本人向けのやさしい日本語（ふりがなは不要・1文を短く）\n3. 社員本人向けの英語\n・表にない書類を足さない。期限（発行から何か月）は表のまま書く\n\n【在留資格】\n【必要書類の表】\n'},
+    {id: 'p3', title: '商談の議事録とお礼メール', task: '商談の議事録とお礼メール', purpose: '商談のメモから、議事録とお礼メールを同時に作る',
+      input: '商談のメモ・文字起こし（相手の名前は「先方」に置き換え）', output: '決まったこと／宿題（誰が・いつまで）／お礼メールの下書き', check: '宿題の期日と担当が合っているか。言っていないことが入っていないか',
+      body: '次の商談のメモを、①決まったこと ②宿題（誰が・いつまで）③次回までに確かめること に分けてください。最後に、先方へのお礼メールの下書き（200字まで）を書いてください。メモにないことは書かないでください。\n\n【商談のメモ】\n'},
+    {id: 'p4', title: '制度変更の調べもの（出典つき）', task: '制度変更・審査の動きの調査', purpose: '調べものを、出典つきの要点にして社内で共有する',
+      input: '調べたいこと（例：〇月からの手続きの変更点）', output: '要点3つと、出典のURL・公表日', check: '出典が入管・法務省などの公式ページか。日付が新しいか。AIの要約だけで判断しない',
+      body: '次のことを調べ、要点を3つにまとめてください。\n・それぞれに出典（公式ページのURLと公表日）を付ける。出典が見つからない点は「出典なし」と書く\n・推測と事実を分けて書く\n\n【調べたいこと】\n'},
+    {id: 'p5', title: 'ツールの使い方の質問への返信', task: 'ツール利用者からの使い方の質問への返信', purpose: 'よくある質問の答えを使って、返信を早く出す',
+      input: '利用者の質問（会社名・人名は消す）と、社内のよくある質問の一覧', output: '返信の下書きと、よくある質問に足すべき項目', check: '画面の名前・手順が今の版のツールと合っているか',
+      body: 'あなたはクラウドツールのサポート担当です。下の「よくある質問」だけを根拠に、利用者の質問への返信を書いてください。答えが一覧にないときは「確認して折り返します」と書き、一覧に足す質問の案を最後に1行で書いてください。\n\n【よくある質問】\n\n【利用者の質問】\n'},
+    {id: 'p6', title: '営業資料の構成案', task: '営業資料・提案書の作成', purpose: '提案書をゼロから作らず、構成案から始める',
+      input: '相手の業種・社員の規模・困りごと（社名は消す）', output: 'スライド8枚分の見出しと、各ページに入れる材料', check: '数字・実績は自社の本当のものに差し替えたか',
+      body: '次の会社向けに、ビザ申請の代行とクラウドツールの提案書の構成を作ってください。スライド8枚、各ページに見出しと入れる材料を箇条書きで。数字や実績は「（自社の数字を入れる）」と書き、作らないでください。\n\n【相手の業種・規模・困りごと】\n'},
+    // 成果が出る型の厚い見本（役割・前提・入れるもの・出す形・確かめる観点・悪い例）
+    {id: 'p7', title: '【型の見本】書類の催促メールを整える', task: '受け取った書類の確認と、不足の催促', purpose: '3 の下書きを、相手との関係に合わせて失礼なく短く整える（毎回同じ品質で）',
+      input: '3 の催促メールの下書き（会社名・人名は「A社」「ご担当者さま」のまま）と、相手との関係（初回・何度目か）', output: '件名と本文（300字まで）／変えた所の箇条書き', check: '書類名・期限・返信の期日を変えていないか。「至急」「必ず」など強い言葉が入っていないか',
+      body: '【役割】あなたはビザ申請の代行会社で、受入れ企業とのやりとりを担当する事務スタッフです。\n【前提】相手は外国人社員を受け入れる会社の総務・人事の方で、ビザの書類には詳しくありません。こちらは書類がそろわないと申請できず、申請が遅れると社員の入社が遅れます。\n【入れるもの】下の「下書き」と「相手との関係」。\n【出す形】\n1. 件名（30字まで）\n2. 本文（300字まで。あいさつ→お礼→お願いしたいこと→期日→結び）\n3. 変えた所（箇条書き3つまで）\n【確かめる観点】\n・書類名・期限（発行から何か月）・返信の期日は、下書きのまま変えない\n・お願いは箇条書きにし、1つの文に1つのお願い\n・「至急」「必ず」「早急に」は使わない。相手のせいにしない\n・下書きにない書類や約束を足さない\n【悪い例】「書類が足りません。至急送ってください。」（理由も期日もなく、責めている）\n\n【相手との関係】\n【下書き】\n'},
+  ];
+  S.USERS = ['代表', 'メンバーA', 'メンバーB'];
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = S; else root.Sample = S;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// お試しのスプレッドシート：GAS のコード（gas_code.js）を、そのまま画面の中（とテスト）で動かすための小さな代役
+// 使うのは SpreadsheetApp・Utilities・MailApp・ScriptApp・GmailApp のうち、gas_code.js が呼ぶ所だけ
+(function (root) {
+  'use strict';
+  function makeSheet(name, book) {
+    const sh = {name, data: [], frozen: 0, formats: ''};
+    const ensure = (r, c) => { while (sh.data.length < r) sh.data.push([]); sh.data.forEach(row => { while (row.length < c) row.push(''); }); };
+    const width = () => Math.max(0, ...sh.data.map(r => r.length));
+    function range(r, c, nr, nc) {
+      return {
+        setValues(vals) { ensure(r + nr - 1, c + nc - 1); vals.forEach((row, i) => row.forEach((v, j) => { sh.data[r - 1 + i][c - 1 + j] = v; })); return this; },
+        clearContent() { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (sh.data[r - 1 + i]) sh.data[r - 1 + i][c - 1 + j] = ''; return this; },
+        getValue() { return (sh.data[r - 1] || [])[c - 1] == null ? '' : sh.data[r - 1][c - 1]; },
+        getValues() { const out = []; for (let i = 0; i < nr; i++) { const row = []; for (let j = 0; j < nc; j++) row.push((sh.data[r - 1 + i] || [])[c - 1 + j] == null ? '' : sh.data[r - 1 + i][c - 1 + j]); out.push(row); } return out; },
+        setFontWeight() { return this; },
+        setNumberFormat(f) { sh.formats = f; return this; },
+      };
+    }
+    function a1(s) {
+      const m = String(s).match(/^([A-Z]+)(\d+)?(?::([A-Z]+)(\d+)?)?$/);
+      const col = t => t.split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+      const c1 = col(m[1]), r1 = m[2] ? +m[2] : 1, c2 = m[3] ? col(m[3]) : c1, r2 = m[4] ? +m[4] : (m[2] ? r1 : 1000);
+      return range(r1, c1, r2 - r1 + 1, c2 - c1 + 1);
+    }
+    return Object.assign(sh, {
+      getName: () => name,
+      getRange(a, b, c, d) { return typeof a === 'string' ? a1(a) : range(a, b, c || 1, d || 1); },
+      getDataRange() { const lr = sh.getLastRow(); return range(1, 1, Math.max(lr, 1), Math.max(width(), 1)); },
+      getLastRow() { for (let i = sh.data.length - 1; i >= 0; i--) if (sh.data[i].some(v => String(v).trim() !== '')) return i + 1; return 0; },
+      setFrozenRows(n) { sh.frozen = n; },
+      book,
+    });
+  }
+  // threads：[{labels:['書類受付'], messages:[{subject, body, attachments:['a.pdf']}]}]
+  function makeGmail(threads, book) {
+    const labels = {};
+    const label = n => (labels[n] = labels[n] || {getName: () => n, getThreads: (start, max) => book.threads.filter(t => t.labels.includes(n)).slice(start || 0, (start || 0) + (max || 500)).map(wrapT)});
+    const wrapT = t => ({getLabels: () => t.labels.map(label), addLabel(l) { if (!t.labels.includes(l.getName())) t.labels.push(l.getName()); }, getMessages: () => t.messages.map((m, k) => ({getId: () => m.id || `m${book.threads.indexOf(t)}_${k}`, getSubject: () => m.subject || '', getPlainBody: () => m.body || '', getAttachments: () => (m.attachments || []).map(a => (typeof a === 'string' ? {getName: () => a, getSize: () => 50000} : {getName: () => a.name, getSize: () => a.size}))}))});
+    book.threads = (threads || []).map(t => ({labels: (t.labels || []).slice(), messages: t.messages || []}));
+    book.threads.forEach(t => t.labels.forEach(label));
+    return {getUserLabelByName: n => (book.threads.some(t => t.labels.includes(n)) || labels[n] ? label(n) : null), createLabel: n => label(n)};
+  }
+  function create(initial, threads) {
+    const book = {sheets: {}, tz: '', mails: [], triggers: []};
+    const ss = {
+      setSpreadsheetTimeZone(t) { book.tz = t; },
+      getSheetByName(n) { return book.sheets[n] || null; },
+      insertSheet(n) { book.sheets[n] = makeSheet(n, book); return book.sheets[n]; },
+    };
+    Object.keys(initial || {}).forEach(n => { ss.insertSheet(n).getRange(1, 1, initial[n].length, Math.max(...initial[n].map(r => r.length))).setValues(initial[n].map(r => { const w = Math.max(...initial[n].map(x => x.length)); return r.concat(Array(w - r.length).fill('')); })); });
+    const pad = n => String(n).padStart(2, '0');
+    const env = {
+      SpreadsheetApp: {getActiveSpreadsheet: () => ss},
+      Utilities: {formatDate(d, tz, f) { // 代役：日本時間として書く
+        const t = new Date(d.getTime() + 9 * 3600000);
+        return f.replace('yyyy', t.getUTCFullYear()).replace('MM', pad(t.getUTCMonth() + 1)).replace('dd', pad(t.getUTCDate()));
+      }},
+      MailApp: {sendEmail(o) { book.mails.push(o); }},
+      GmailApp: makeGmail(threads, book),
+      ScriptApp: {getProjectTriggers: () => book.triggers.slice(), deleteTrigger(t) { book.triggers = book.triggers.filter(x => x !== t); },
+        newTrigger(fn) { const spec = {fn}; const b = {timeBased() { return b; }, atHour(h) { spec.hour = h; return b; }, everyDays(n) { spec.days = n; return b; }, inTimezone(z) { spec.tz = z; return b; }, create() { const t = Object.assign({getHandlerFunction: () => fn}, spec); book.triggers.push(t); return t; }}; return b; }},
+    };
+    return {book, ss, env};
+  }
+  // コードを読み込み、setup・checkAll などを返す
+  // code は gas_code.js（と gas_gmail.js）の決まった中身だけ（人が入れた文字は渡さない）。books の threads は Gmail の代役
+  // 追送：addMessage(threadIndex, message) で同じスレッドにメールを足せる
+  function load(code, initial, threads) {
+    const m = create(initial, threads);
+    const fn = new Function('SpreadsheetApp', 'Utilities', 'MailApp', 'ScriptApp', 'GmailApp', code + "\nreturn {setup: setup, setupTrigger: setupTrigger, checkAll: checkAll, setupGmailTrigger: typeof setupGmailTrigger === 'function' ? setupGmailTrigger : null, importGmail: typeof importGmail === 'function' ? importGmail : null};");
+    const api = fn(m.env.SpreadsheetApp, m.env.Utilities, m.env.MailApp, m.env.ScriptApp, m.env.GmailApp);
+    return Object.assign(api, {book: m.book, sheet: n => (m.book.sheets[n] ? m.book.sheets[n].data : null), addMessage: (ti, msg) => m.book.threads[ti].messages.push(msg)});
+  }
+  const GasMock = {load};
+  if (typeof module !== 'undefined' && module.exports) module.exports = GasMock; else root.GasMock = GasMock;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+window.GAS_CODE = "/** @OnlyCurrentDoc */\n// 書類の不足チェックを毎朝まわす（Googleスプレッドシート＋Apps Script）\n// 権限は「このスプレッドシートだけ」に絞っている（@OnlyCurrentDoc）。ほかに使うのは時刻のトリガーとメール（自分たちへのまとめ）だけ\n// 使い方：拡張機能 → Apps Script に貼る → setup を1回実行 → 表に貼る → setupTrigger を1回実行（毎朝8時に checkAll）\n// 3名で共有する正本はこのスプレッドシート（シート「受領」に届いた書類を足していく）\n// Gmail の取り込みは別のファイル（Gmail取り込み.gs）。使わないなら入れない（入れなければ Gmail の許可は出ない。入れると最初の許可で Gmail の読み取り・ラベルの変更も求められる）\n\nvar TZ = 'Asia/Tokyo';\nvar SH = {need: '必要書類', cases: '案件', got: '受領', out: '結果', list: '期限一覧', conf: '設定'};\nvar HEAD = {\n  '必要書類': ['在留資格', '書類', '別名', '期限（か月）', '期限の起点', '必須'],\n  '案件': ['案件ID', '受入れ企業', '在留資格', '提出予定日', '在留期限', '担当'],\n  '受領': ['案件ID', '書類', '日付', '受領', '元の記載', 'メモ', 'メールID'],\n  '結果': ['案件ID', '受入れ企業', '在留資格', '書類', '状態', '理由', '提出予定日'],\n  '期限一覧': ['提出予定日', '残り日数', '案件ID', '受入れ企業', '在留資格', '不足', '期限切れ', '確認が必要', '知らせ', '受領']\n};\n\nfunction setup() {\n  var ss = SpreadsheetApp.getActiveSpreadsheet();\n  ss.setSpreadsheetTimeZone(TZ); // シートとスクリプトの時刻をそろえる（期限の読み違いを防ぐ）\n  Object.keys(HEAD).forEach(function (name) {\n    var sh = ss.getSheetByName(name) || ss.insertSheet(name);\n    sh.getRange(1, 1, 1, HEAD[name].length).setValues([HEAD[name]]).setFontWeight('bold');\n    sh.getRange('A:Z').setNumberFormat('@'); // 日付は文字のまま持つ（2026/02/30 を勝手に直させない）\n    sh.setFrozenRows(1);\n  });\n  var conf = ss.getSheetByName(SH.conf) || ss.insertSheet(SH.conf);\n  conf.getRange('A1:A3').setValues([['まとめの送り先（社内のアドレス）'], ['今日（空なら実際の今日）'], ['Gmailで取り込むスレッドの上限（空なら50）']]);\n}\n\nfunction setupTrigger() {\n  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'checkAll') ScriptApp.deleteTrigger(t); });\n  ScriptApp.newTrigger('checkAll').timeBased().atHour(8).everyDays(1).inTimezone(TZ).create();\n}\n\n\nfunction rows_(name) {\n  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);\n  if (!sh) throw new Error('シート「' + name + '」がありません。setup を実行してください');\n  var v = sh.getDataRange().getValues();\n  return v.slice(1).filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); });\n}\nfunction txt_(v) {\n  if (Object.prototype.toString.call(v) === '[object Date]') return Utilities.formatDate(v, TZ, 'yyyy/MM/dd');\n  return String(v == null ? '' : v).trim();\n}\nfunction key_(s) { return txt_(s).normalize('NFKC').replace(/[\\s・_\\-（）()]/g, '').toLowerCase(); }\nfunction pad_(n) { return (n < 10 ? '0' : '') + n; }\n// 読めない日付は null（暦にない日付・年がない・形が違う）。空は ''。理由は dateMsg_ で（画面と同じ言い方）\nfunction dateMsg_(v) {\n  var raw = txt_(v), s = raw.normalize('NFKC').replace(/\\s+/g, ''), m;\n  if (/^\\d{1,2}[月\\/]\\d{1,2}日?$/.test(s)) return '年がない（「' + raw + '」）';\n  m = s.match(/^(\\d{4})[\\/\\-.年](\\d{1,2})[\\/\\-.月](\\d{1,2})日?$/) || s.match(/^(\\d{4})(\\d{2})(\\d{2})$/);\n  if (!m) return '日付として読めない（「' + raw + '」）';\n  var y = +m[1], mo = +m[2];\n  if (y < 2000 || y > 2100) return '年が範囲外（「' + raw + '」）';\n  if (mo < 1 || mo > 12) return '暦にない日付（「' + raw + '」・' + mo + '月はない）';\n  var dim = [31, (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];\n  return '暦にない日付（「' + raw + '」・' + y + '年' + mo + '月は' + dim + '日まで）';\n}\nfunction date_(v) {\n  var s = txt_(v).normalize('NFKC');\n  if (s === '') return '';\n  var m = s.match(/^(\\d{4})[\\/\\-.年](\\d{1,2})[\\/\\-.月](\\d{1,2})日?$/) || s.match(/^(\\d{4})(\\d{2})(\\d{2})$/);\n  var y, mo, d;\n  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; } else {\n    m = s.match(/^(?:令和|R)(\\d{1,2}|元)[年.](\\d{1,2})[月.](\\d{1,2})日?$/i);\n    if (!m) return null;\n    y = 2018 + (m[1] === '元' ? 1 : +m[1]); mo = +m[2]; d = +m[3];\n  }\n  if (y < 2000 || y > 2100 || mo < 1 || mo > 12) return null;\n  var dim = [31, (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];\n  if (d < 1 || d > dim) return null;\n  return y + '-' + pad_(mo) + '-' + pad_(d);\n}\n// 期限：3／3か月／三か月／半年／1年／90日。空・無期限は期限なし。読めないものは null（＝確認が必要）。画面と同じ読み方\nfunction kanji_(t) {\n  var D = {'〇': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9};\n  return t.replace(/[一二三四五六七八九十〇]+/g, function (m) {\n    if (m.indexOf('十') < 0) return m.split('').map(function (c) { return D[c]; }).join('');\n    var p = m.split('十'); return String((p[0] ? D[p[0]] : 1) * 10 + (p[1] ? D[p[1]] : 0));\n  });\n}\nfunction months_(v) {\n  var t = kanji_(txt_(v).normalize('NFKC').replace(/\\s+/g, '').replace(/以内$/, '').replace(/まで$/, ''));\n  if (t === '' || t === '-' || t === 'ー' || t === 'なし' || t === '期限なし' || t === '無期限') return {m: 0, d: 0};\n  if (t === '半年') return {m: 6, d: 0};\n  var m = t.match(/^(\\d+)年$/);\n  if (m) return +m[1] >= 1 && +m[1] <= 5 ? {m: +m[1] * 12, d: 0} : null;\n  m = t.match(/^(\\d+)日$/);\n  if (m) return +m[1] >= 1 && +m[1] <= 365 ? {m: 0, d: +m[1]} : null;\n  m = t.match(/^(\\d+)(?:か月|ヶ月|カ月|ケ月|箇月|月)?$/);\n  if (!m || +m[1] === 0 || +m[1] > 60) return null;\n  return {m: +m[1], d: 0};\n}\n// 必須欄：○・必須・要 は必須／×・－・空・不要・任意 は任意。読めない値は必須として扱う（画面は取り込み前に知らせる）\nfunction req_(v) { var t = txt_(v).normalize('NFKC'); return !/^(×|✕|✖|x|-|ー|－|―|不要|任意|いいえ|no|n|)$/i.test(t); }\nfunction addDays_(iso, n) { var p = iso.split('-').map(Number), d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)); return d.getUTCFullYear() + '-' + pad_(d.getUTCMonth() + 1) + '-' + pad_(d.getUTCDate()); }\nfunction addMonths_(iso, n) {\n  var p = iso.split('-').map(Number), t = p[0] * 12 + p[1] - 1 + n, y = Math.floor(t / 12), m = t % 12 + 1;\n  var dim = [31, (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];\n  return y + '-' + pad_(m) + '-' + pad_(Math.min(p[2], dim));\n}\nfunction days_(a, b) { var f = function (s) { var p = s.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); }; return Math.round((f(b) - f(a)) / 86400000); }\nfunction fmt_(iso) { return iso ? iso.replace(/-/g, '/') : ''; }\nfunction today_() {\n  var conf = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.conf);\n  var t = conf ? date_(conf.getRange('B2').getValue()) : '';\n  return t || Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');\n}\n\nfunction checkAll() {\n  var today = today_();\n  var need = {};\n  rows_(SH.need).forEach(function (r) {\n    var st = txt_(r[0]);\n    var mo = months_(r[3]);\n    (need[st] = need[st] || []).push({name: txt_(r[1]), term: mo, monthsRaw: txt_(r[3]), basis: txt_(r[4]) || '発行', required: req_(r[5])});\n  });\n  var got = rows_(SH.got);\n  var out = [], list = [];\n  var dupIds = {};\n  rows_(SH.cases).forEach(function (c) { var k = txt_(c[0]); dupIds[k] = (dupIds[k] || 0) + 1; });\n  rows_(SH.cases).forEach(function (c) {\n    var id = txt_(c[0]), co = txt_(c[1]), st = txt_(c[2]), docs = need[st] || [];\n    var dlRaw = txt_(c[3]), dl = date_(c[3]), exRaw = txt_(c[4]), ex = date_(c[4]);\n    var res = [], flags = [];\n    if (!docs.length) flags.push('在留資格「' + st + '」が必要書類の表にない');\n    if (dl === '') flags.push('提出予定日が空'); else if (dl === null) flags.push('提出予定日：' + dateMsg_(c[3])); else if (dl < today) flags.push('提出予定日（' + fmt_(dl) + '）を過ぎている');\n    if (dupIds[id] > 1) flags.push('案件IDが「案件」に' + dupIds[id] + '行ある');\n    if (exRaw !== '') {\n      if (ex === null) flags.push('在留期限：' + dateMsg_(c[4]));\n      else { if (ex < today) flags.push('在留期限（' + fmt_(ex) + '）を過ぎている'); if (dl && dl > ex) flags.push('提出予定日が在留期限（' + fmt_(ex) + '）より後'); }\n    } else if (st.indexOf('更新') >= 0) flags.push('在留期限が空（更新の案件）');\n    var mine = got.filter(function (g) { return txt_(g[0]) === id; });\n    var attached = mine.filter(function (g) { return txt_(g[3]) === '添付あり'; });\n    // 受領の列が 添付あり／未着／対象外 のどれでもない行も、黙って落とさない\n    mine.forEach(function (g) { var v = txt_(g[3]); if (['添付あり', '未着', '対象外'].indexOf(v) < 0) res.push(['（' + txt_(g[4]) + '）', '確認が必要', '受領の値が読めない（「' + (v || '空') + '」・添付あり／未着／対象外 のどれか）']); });\n    // 表にない書類・何か読めない書類は「確認が必要」に出す（黙って落とさない）\n    attached.forEach(function (g) {\n      var d = txt_(g[1]);\n      if (d === '' || d === '不明') res.push(['（' + txt_(g[4]) + '）', '確認が必要', '何の書類か読めない']);\n      else if (!docs.some(function (x) { return key_(x.name) === key_(d); })) res.push([d, '確認が必要', 'この在留資格の必要書類の表にない']);\n    });\n    mine.filter(function (g) { return txt_(g[3]) === '未着'; }).forEach(function (g) {\n      var d = txt_(g[1]);\n      if (d === '' || d === '不明' || !docs.some(function (x) { return key_(x.name) === key_(d); })) res.push(['（' + txt_(g[4]) + '）', '確認が必要', 'メールで触れているが、何の書類か読めない']);\n    });\n    docs.forEach(function (doc) {\n      var list2 = attached.filter(function (g) { return key_(g[1]) === key_(doc.name); });\n      if (!list2.length) { res.push([doc.name, doc.required ? '不足' : '任意（未着）', 'まだ届いていない']); return; }\n      if (doc.term === null) { res.push([doc.name, '確認が必要', '必要書類の表の期限（か月）が読めない（' + doc.monthsRaw + '）']); return; }\n      var ds = list2.map(function (g) { return date_(g[2]); }).filter(function (x) { return x; }).sort().reverse();\n      var bad = list2.filter(function (g) { return date_(g[2]) === null; })[0];\n      if (!doc.term.m && !doc.term.d) { res.push(bad && !ds.length ? [doc.name, '確認が必要', '日付：' + dateMsg_(bad[2])] : [doc.name, '受領済み', '受領済み']); return; }\n      if (!ds.length) { res.push([doc.name, '確認が必要', bad ? doc.basis + '日：' + dateMsg_(bad[2]) : doc.basis + '日が読めない']); return; }\n      var lim = doc.term.d ? addDays_(ds[0], doc.term.d) : addMonths_(ds[0], doc.term.m);\n      if (ds[0] > today) res.push([doc.name, '確認が必要', doc.basis + '日が今日より後']);\n      else if (!dl) res.push([doc.name, '確認が必要', '提出予定日が読めないので期限を判定できない']);\n      else if (lim < dl) res.push([doc.name, '期限切れ', '提出予定日には期限切れ（' + fmt_(lim) + 'まで）']);\n      else res.push([doc.name, '受領済み', fmt_(lim) + 'まで有効']);\n    });\n    flags.forEach(function (f) { res.unshift(['（案件）', '確認が必要', f]); });\n    res.forEach(function (x) { out.push([id, co, st, x[0], x[1], x[2], dlRaw]); });\n    // 確認が必要は書類の分だけ数える（案件の日付の知らせは「知らせ」の列に出す。画面と同じ数え方）\n    var n = function (s) { return res.filter(function (x) { return x[1] === s && x[0] !== '（案件）'; }).length; };\n    list.push([dlRaw, dl ? days_(today, dl) : '読めない', id, co, st, n('不足'), n('期限切れ'), n('確認が必要'), flags.join('／'), mine.length ? '' : '未確認']);\n  });\n  // どの案件にも当たらない「受領」の行（件名に案件IDがない など）も、黙って落とさない\n  var ids = rows_(SH.cases).map(function (c) { return txt_(c[0]); });\n  got.forEach(function (g) { if (ids.indexOf(txt_(g[0])) < 0) out.push([txt_(g[0]) || '（空）', '', '', '（' + txt_(g[4]) + '）', '確認が必要', 'どの案件の書類か分からない（案件IDが「案件」にない）', '']); });\n  list.sort(function (a, b) { var da = date_(a[0]), db = date_(b[0]); if (!da !== !db) return da ? 1 : -1; return da < db ? -1 : da > db ? 1 : 0; });\n  write_(SH.out, out);\n  write_(SH.list, list);\n  mail_(list, today);\n  return {out: out, list: list};\n}\n\nfunction write_(name, values) {\n  var ss = SpreadsheetApp.getActiveSpreadsheet();\n  var sh = ss.getSheetByName(name) || ss.insertSheet(name);\n  var w = HEAD[name].length;\n  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, w).clearContent();\n  if (values.length) sh.getRange(2, 1, values.length, w).setValues(values);\n}\n\nfunction mail_(list, today) {\n  var conf = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.conf);\n  var to = conf ? txt_(conf.getRange('B1').getValue()) : '';\n  if (!to) return;\n  // 受領が0件の案件は「要対応」でなく「未確認」として別に数える\n  var unchecked = list.filter(function (r) { return r[9] === '未確認'; });\n  var red = list.filter(function (r) { return r[9] !== '未確認' && (r[5] || r[6] || r[7] || r[8] || (typeof r[1] === 'number' && r[1] <= 7) || r[1] === '読めない'); });\n  if (!red.length && !unchecked.length) return;\n  var line = function (r) { return r[2] + ' ' + r[3] + '　提出 ' + r[0] + '（残り ' + r[1] + '）' + (r[9] === '未確認' ? '' : '　不足' + r[5] + '・期限切れ' + r[6] + '・確認' + r[7]) + (r[8] ? '　' + r[8] : ''); };\n  var body = '今日（' + fmt_(today) + '）の書類チェックです。\\n\\n■ 要対応 ' + red.length + '件\\n' + (red.map(line).join('\\n') || 'なし') +\n    '\\n\\n■ 未確認（受領がまだ0件）' + unchecked.length + '件\\n' + (unchecked.map(line).join('\\n') || 'なし') + '\\n\\n詳しくはシート「結果」を見てください。';\n  MailApp.sendEmail({to: to, subject: '【書類チェック】要対応 ' + red.length + '件・未確認 ' + unchecked.length + '件（' + fmt_(today) + '）', body: body,\n    htmlBody: '<p>' + body.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\\n/g, '<br>') + '</p>'});\n}\n";
+window.GAS_GMAIL = "// Gmail取り込み.gs（任意・2つ目のファイル）：Gmail のラベル「書類受付」のメールの添付ファイル名を、シート「受領」に1ファイル1行で足す\n// このファイルを入れると、最初の許可で Gmail の読み取り・ラベルの変更も求められる。使わないなら入れない\n// ・取り込んだメールは「メールID」の列に残し、同じメールは二度足さない（同じスレッドへの追送は新しいメールとして取り込む）\n// ・案件IDは件名・本文から完全一致で探す（V-3 と V-31 を取り違えない）。見つからなければ「（案件IDなし）」\n// ・何の書類かはファイル名と「必要書類」の名前・別名で当てる（当たらなければ「不明」＝確認が必要）\n// ・ファイル名の日付は発行日とは限らないので、日付の列でなく「メモ」に参考として置く（人が確かめて日付の列に写す）\n// ・署名の画像らしいもの（image001.png など・小さい png/gif）は「対象外」として残す\nvar LABEL = '書類受付', DONE = '書類受付/取込済み';\nfunction importGmail() {\n  var label = GmailApp.getUserLabelByName(LABEL);\n  if (!label) return 0;\n  var done = GmailApp.getUserLabelByName(DONE) || GmailApp.createLabel(DONE);\n  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(SH.got);\n  var seen = {};\n  rows_(SH.got).forEach(function (r) { if (txt_(r[6])) seen[txt_(r[6])] = true; });\n  var need = {};\n  rows_(SH.need).forEach(function (r) { var st = txt_(r[0]); (need[st] = need[st] || []).push({name: txt_(r[1]), aliases: txt_(r[2]).split(/[／\\/、,]/)}); });\n  var cases = rows_(SH.cases).map(function (c) { return {id: txt_(c[0]), st: txt_(c[2])}; }).filter(function (c) { return c.id; });\n  var add = [];\n  // 取り込むスレッドの上限：シート「設定」の B3（空なら50）\n  var conf = ss.getSheetByName(SH.conf), lim = conf ? Number(txt_(conf.getRange('B3').getValue())) : 0;\n  label.getThreads(0, lim > 0 && lim <= 500 ? lim : 50).forEach(function (th) {\n    th.getMessages().forEach(function (msg) {\n      var mid = msg.getId();\n      if (seen[mid]) return;\n      seen[mid] = true;\n      var text = (msg.getSubject() || '') + '\\n' + (msg.getPlainBody() || '');\n      // 案件IDは完全一致（記号は正規表現として逃がす）\n      var hits = cases.filter(function (c) { return new RegExp('(^|[^0-9A-Za-z-])' + c.id.replace(/[.*+?^${}()|[\\]\\\\\\-\\/]/g, '\\\\$&') + '(?![0-9A-Za-z])').test(text); });\n      var cs = hits.length === 1 ? hits[0] : null;\n      var idLabel = cs ? cs.id : hits.length > 1 ? '（案件IDが複数）' : '（案件IDなし）';\n      msg.getAttachments().forEach(function (a) {\n        var name = a.getName(), size = a.getSize ? a.getSize() : 99999;\n        if (/^image\\d+\\.(png|gif|jpe?g)$/i.test(name) || (/\\.(png|gif)$/i.test(name) && size < 15000)) {\n          add.push([idLabel, '（署名の画像らしい）', '', '対象外', name, '署名の画像の候補（' + size + 'バイト）', mid]);\n          return;\n        }\n        var d = dateIn_(name);\n        add.push([idLabel, cs ? guessDoc_(name, need[cs.st] || []) : '不明', '', '添付あり', name, d ? 'ファイル名の日付（参考）：' + d : '', mid]);\n      });\n    });\n    th.addLabel(done);\n  });\n  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, 7).setValues(add);\n  return add.length;\n}\nfunction setupGmailTrigger() {\n  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'importGmail') ScriptApp.deleteTrigger(t); });\n  ScriptApp.newTrigger('importGmail').timeBased().atHour(7).everyDays(1).inTimezone(TZ).create();\n}\nfunction guessDoc_(fileName, docs) {\n  var k = key_(fileName), best = '', bestLen = 0;\n  docs.forEach(function (d) {\n    [d.name].concat(d.aliases).forEach(function (a) { var ak = key_(a); if (ak && k.indexOf(ak) >= 0 && ak.length > bestLen) { best = d.name; bestLen = ak.length; } });\n  });\n  return best || '不明';\n}\nfunction dateIn_(s) {\n  var t = txt_(s).normalize('NFKC');\n  var m = t.match(/(?:令和|R)(?:\\d{1,2}|元)[年.]\\d{1,2}[月.]\\d{1,2}日?/i) || t.match(/\\d{4}年\\d{1,2}月\\d{1,2}日/) || t.match(/\\d{4}[\\/\\-.]\\d{1,2}[\\/\\-.]\\d{1,2}/) || t.match(/(?:19|20)\\d{2}(?:0\\d|1\\d)\\d{2}(?!\\d)/);\n  return m ? m[0] : '';\n}\n";
+// 画面：左のタブ 1〜5。状態は S（このブラウザの localStorage にだけ置く）
+(function () {
+  'use strict';
+  const C = window.Core, SM = window.Sample, GAS_CODE = window.GAS_CODE, GAS_GMAIL = window.GAS_GMAIL, GasMock = window.GasMock;
+  const $ = s => document.querySelector(s);
+  const E = C.esc;
+  const KEY = 'via_bo_demo_v1';
+  const CAT_OPTS = Object.keys(C.CATS); // ai・auto・human・none（未分類）
+  const UI = {openInv: null, paste: null, openCls: null, aiOpen: false, aiCls: null, clsReply: '', docReply: {}, docMsg: {}, openPrompt: null, gas: null, masterText: '', masterMsg: null, saveFail: false};
+  let S;
+
+  // ---------- 状態 ----------
+  function fresh() {
+    return {v: 1, tab: 'inv', invSample: true, inv: C.clone(SM.INVENTORY), seq: 100, cls: {},
+      master: C.clone(SM.MASTER), masterSample: true,
+      cases: C.clone(SM.CASES).map(c => Object.assign(c, {input: '', items: [], checkedAt: '', how: '', aiProblems: []})), cur: '',
+      prompts: C.clone(SM.PROMPTS), usage: [], who: '代表', todayOv: '', sender: {company: '', name: ''}, headcount: 3};
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const o = JSON.parse(raw);
+        if (o && o.v === 1 && Array.isArray(o.inv) && Array.isArray(o.cases) && o.master && Array.isArray(o.master.statuses) && Array.isArray(o.prompts) && Array.isArray(o.usage)) { if (!o.sender || typeof o.sender !== 'object') o.sender = {company: '', name: ''}; if (!(o.headcount >= 1)) o.headcount = 3; return o; }
+      }
+    } catch (e) { /* 読めないときは見本から */ }
+    return fresh();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); UI.saveFail = false; } catch (e) { UI.saveFail = true; }
+  }
+  const today = () => (S.todayOv && C.parseDate(S.todayOv)) || C.todayIso();
+  const nextId = p => p + (++S.seq);
+  const curCase = () => S.cases.find(c => c.id === S.cur) || S.cases[0];
+
+  // ---------- 画面の中の確認・知らせ・コピー・書き出し ----------
+  function ask(msg, okLabel, fn, list) {
+    const m = $('#modal');
+    m.innerHTML = `<div class="box" role="dialog" aria-modal="true"><p>${E(msg)}</p>${list && list.length ? `<ul class="red" style="margin:0 0 12px;padding-left:18px;font-size:13px">${list.map(x => `<li>${E(x)}</li>`).join('')}</ul>` : ''}<div class="row"><button class="btn pri" id="mOk">${E(okLabel)}</button><button class="btn plain" id="mNo">やめる</button></div></div>`;
+    m.hidden = false;
+    $('#mOk').onclick = () => { m.hidden = true; fn(); };
+    $('#mNo').onclick = () => { m.hidden = true; };
+    $('#mOk').focus();
+  }
+  let toastTimer = null;
+  function toast(msg, undo) {
+    const t = $('#toast');
+    t.innerHTML = `<span>${E(msg)}</span>` + (undo ? '<button id="tUndo">元に戻す</button>' : '');
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 9000 : 3500);
+    if (undo) $('#tUndo').onclick = () => { undo(); t.hidden = true; render(); toast('元に戻しました'); };
+  }
+  async function copy(text, label) {
+    try { await navigator.clipboard.writeText(text); toast(`${label}をコピーしました`); return true; } catch (e) { /* 下の方法で */ }
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    toast(ok ? `${label}をコピーしました` : 'コピーできませんでした。「中身を見る」の欄から選んでコピーしてください');
+    return ok;
+  }
+  function download(name, text, type) {
+    const blob = new Blob([text], {type: (type || 'text/csv') + ';charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast(`${name} を書き出しました`);
+  }
+  async function readFileText(file) {
+    const buf = await file.arrayBuffer();
+    let t = new TextDecoder('utf-8').decode(buf);
+    if (t.includes('�')) { try { t = new TextDecoder('shift_jis').decode(buf); } catch (e) { /* そのまま */ } }
+    return t;
+  }
+  const stamp = (date) => (date || today()).replace(/-/g, '');
+
+  // ---------- 1. 業務の棚卸し ----------
+  function vInv() {
+    const rows = S.inv, tot = C.invTotals(rows);
+    const owners = Object.entries(tot.byOwner).map(([o, m]) => `${E(o)} ${C.hm(m)}`).join('・');
+    let h = `<section class="sheet"><div class="ttl"><span class="tag">第1表</span><h2>業務の棚卸し</h2><span class="right">${S.invSample ? '見本：架空の会社（ビザ申請の代行＋クラウドツール・3名）。時間は仮' : '貼り付けた業務'}</span></div>
+      <p class="lead">月の時間＝頻度×1回の時間×人数（毎日＝月${C.WORKDAYS}回・週n回＝月4.33n回（52週÷12）・幅は平均の仮の数え方）。行を押すと直せます。</p>
+      <div class="sum"><div><small>業務</small><b>${rows.length}</b> 件</div><div><small>月の合計（読めた行）</small><b>${C.hm(tot.monthMin)}</b></div><div><small>担当ごと</small>${owners || '—'}</div>
+      <div class="${tot.excluded.length ? 'red' : ''}"><small>合計に入っていない行</small><b>${tot.excluded.length}</b> 件${tot.excluded.length ? `（No.${tot.excluded.join('・')}）` : ''}</div></div>`;
+    if (tot.excluded.length) h += `<div class="band">頻度・時間・人数が読めない行は合計に入れていません（黙って0にはしません）。赤の行を押して直してください。</div>`;
+    if (tot.over.length) h += `<div class="band" id="overBand">1人の月の時間が160時間を超えています：${tot.over.map(o => `${E(o.owner)} ${C.hm(o.min)}`).join('、')}。頻度・1回の時間・人数を確かめてください。</div>`;
+    if (tot.dups.length) h += `<div class="band" id="dupBand">同じ業務名の行があります：${tot.dups.map(d => `「${E(d.name)}」（No.${d.nos.join('・')}）`).join('、')}。二重に数えていないか確かめてください。</div>`;
+    h += `<div class="tw"><table class="t fit" id="invTable"><thead><tr><th class="n">No.</th><th>業務名</th><th class="hide-sp">担当</th><th>頻度</th><th class="n">1回</th><th class="n hide-sp">人数</th><th class="n">月の時間</th><th class="hide-sp">使う道具</th><th class="hide-sp">困りごと</th><th class="hide-sp">並べ替え</th></tr></thead><tbody>`;
+    rows.forEach((r, i) => {
+      const c = C.invCalc(r), open = UI.openInv === r.id;
+      const dup = tot.dups.some(d => d.nos.includes(i + 1));
+      h += `<tr class="click ${c.errs.length ? 'bad' : ''} ${open ? 'open' : ''}" data-act="invOpen" data-id="${r.id}" id="inv-${r.id}">
+        <td class="n">${i + 1}</td><td>${E(r.name) || '<span class="red">（業務名が空）</span>'}${dup ? ' <span class="st red">同じ名前</span>' : ''}<div class="note show-sp">${E(r.owner)}${c.people > 1 ? `・${c.people}人` : ''}</div>${c.errs.length ? `<div class="red note">${E(c.errs.join('／'))}</div>` : ''}${!c.errs.length && c.how && C.nfkc(c.how) !== C.nfkc(r.freq) ? `<div class="note hide-sp">${E(c.how)}</div>` : ''}</td><td class="hide-sp" style="white-space:nowrap">${E(r.owner)}</td>
+        <td>${E(r.freq)}</td><td class="n">${c.minutes != null ? `${c.minutes}分` : '<span class="red">—</span>'}</td><td class="n hide-sp">${c.people != null ? c.people : '<span class="red">—</span>'}</td>
+        <td class="n">${c.monthMin != null ? C.hm(c.monthMin) : '<span class="red">—</span>'}</td><td class="hide-sp">${E(r.tool)}</td><td class="hide-sp">${E(r.pain)}</td>
+        <td class="hide-sp" style="white-space:nowrap"><button class="btn sm plain" data-act="invUp" data-id="${r.id}" aria-label="上へ" ${i === 0 ? 'disabled' : ''}>↑</button> <button class="btn sm plain" data-act="invDown" data-id="${r.id}" aria-label="下へ" ${i === rows.length - 1 ? 'disabled' : ''}>↓</button></td></tr>`;
+      if (open) {
+        h += `<tr class="edit"><td colspan="10"><div class="fields">
+          <label class="wide">業務名<input data-inv="name" data-id="${r.id}" value="${E(r.name)}"></label>
+          <label>担当<input data-inv="owner" data-id="${r.id}" value="${E(r.owner)}" list="owners"></label>
+          <label>頻度（毎日・週3回・週2〜3回・月末 など）<input data-inv="freq" data-id="${r.id}" value="${E(r.freq)}" class="${C.parseFreq(r.freq).err ? 'bad' : ''}"></label>
+          <label>1回の時間（30・1時間30分・1h30m・30〜60分）<input data-inv="minutes" data-id="${r.id}" value="${E(r.minutes)}" class="${C.parseMinutes(r.minutes).err ? 'bad' : ''}"></label>
+          <label>人数（会議など。空なら1）<input data-inv="people" data-id="${r.id}" value="${E(r.people)}" class="${C.parsePeople(r.people).err ? 'bad' : ''}"></label>
+          <label>使う道具<input data-inv="tool" data-id="${r.id}" value="${E(r.tool)}"></label>
+          <label class="wide">困りごと<input data-inv="pain" data-id="${r.id}" value="${E(r.pain)}"></label></div>
+          <div class="row"><button class="btn sm plain show-sp-i" data-act="invUp" data-id="${r.id}" ${i === 0 ? 'disabled' : ''}>上へ</button><button class="btn sm plain show-sp-i" data-act="invDown" data-id="${r.id}" ${i === rows.length - 1 ? 'disabled' : ''}>下へ</button><button class="btn sm danger" data-act="invDel" data-id="${r.id}">この行を消す</button><button class="btn sm plain" data-act="invOpen" data-id="${r.id}">閉じる</button></div></td></tr>`;
+      }
+    });
+    h += `</tbody><tfoot><tr><td></td><td>合計（読めた ${tot.counted} 行）</td><td class="hide-sp"></td><td></td><td></td><td class="hide-sp"></td><td class="n">${C.hm(tot.monthMin)}</td><td class="hide-sp"></td><td class="hide-sp"></td><td class="hide-sp"></td></tr></tfoot></table></div>
+      <p class="note">月の時間は行ごとに分で丸めてから足しています（行の和＝合計）。会社の人数 <input id="headcount" value="${E(S.headcount)}" style="width:4em" aria-label="会社の人数"> 人（担当が「全員」で人数が空の行に掛ける）</p>
+      <datalist id="owners">${SM.USERS.concat(['3名']).map(u => `<option value="${E(u)}">`).join('')}</datalist>
+      <div class="row"><button class="btn ${UI.paste ? '' : 'pri'}" data-act="pasteOpen">自分の業務を貼り付けて入れる</button><button class="btn" data-act="invAdd">行を足す</button><button class="btn plain" data-act="invCsv">表をCSVで書き出す</button>${S.invSample ? '' : '<button class="btn plain" data-act="invSample">見本に戻す</button>'}</div>`;
+    if (UI.paste) h += vPaste();
+    h += `<div class="row"><button class="linkbtn" data-tab="cls">次へ：2 AIでの仕分け →</button></div></section>`;
+    return h;
+  }
+  function vPaste() {
+    const P = UI.paste;
+    let h = `<div class="step" id="pastePanel"><header><i>貼付</i>自分の業務を入れる<span class="right">データはこのブラウザの中だけで読みます</span></header><div class="in">
+      <p class="note" style="margin-top:0">Excel・スプレッドシートの表をそのまま貼る（1行目は見出し）か、CSVファイルを選ぶ。見出しは「作業／回数／所要時間」などでも読みます。</p>
+      <textarea id="pasteText" placeholder="業務名&#9;担当&#9;頻度&#9;1回の時間（分）&#9;使う道具&#9;困りごと">${E(P.text)}</textarea>
+      <div class="row"><button class="btn ${P.parsed ? '' : 'pri'}" data-act="pasteRead">読み込む</button><label class="btn plain">CSVファイルを選ぶ<input type="file" id="pasteFile" accept=".csv,.tsv,.txt,text/csv" hidden></label><button class="btn plain" data-act="pasteClose">やめる</button></div>`;
+    if (P.err) h += `<div class="band" style="margin-top:10px">${E(P.err)}</div>`;
+    if (P.parsed) {
+      const R = P.parsed, H = R.headers;
+      h += `<div style="margin-top:12px">`;
+      if (P.table && P.table.notes && P.table.notes.length) h += `<p class="note red">${E(P.table.notes.join('／'))}</p>`;
+      h += R.headerRow ? `<p class="note">1行目を見出しとして読みました（2行目からの ${R.bodyCount} 行が業務）。</p>`
+        : `<div class="band">1行目が見出しに見えません。1行目から業務として読みます。下で、どの列が何かを選んでください。</div>`;
+      const read = C.INV_FIELDS.filter(f => P.map[f.key] != null).map(f => `${f.label}＝「${E(H[P.map[f.key]])}」`);
+      const used = new Set(Object.values(P.map).filter(v => v != null));
+      const unused = H.map((x, i) => used.has(i) ? null : (x || `列${i + 1}`)).filter(x => x != null);
+      h += `<p class="note">読んだ列：${read.join('、') || 'なし'}</p><p class="note">使わなかった列：${unused.length ? unused.map(x => `「${E(x)}」`).join('、') : 'なし'}</p>`;
+      h += `<div class="fields" style="margin-top:8px">` + C.INV_FIELDS.map(f => {
+        const miss = f.required && P.map[f.key] == null;
+        return `<label>${f.label}${f.required ? '（必要）' : ''}<select data-map="${f.key}" class="${miss ? 'bad' : ''}"><option value="">（使わない）</option>${H.map((x, i) => `<option value="${i}" ${P.map[f.key] === i ? 'selected' : ''}>${E(x || `列${i + 1}`)}</option>`).join('')}</select></label>`;
+      }).join('') + `</div>`;
+      const missing = C.INV_FIELDS.filter(f => f.required && P.map[f.key] == null);
+      if (missing.length) h += `<div class="band" style="margin-top:10px">${missing.map(f => `「${f.label}」の列が見つかりません`).join('／')}。上で列を選んでください。</div>`;
+      else {
+        const res = C.tableToInv(P.table, P.map);
+        const bad = res.rows.filter(r => C.invCalc(r).errs.length).length;
+        h += `<p class="note">入れる行：${res.rows.length} 行${bad ? `（うち ${bad} 行は頻度・時間が読めない → 入れたあと赤で出します）` : ''}</p>
+          <div class="row"><label><input type="radio" name="pmode" value="replace" ${P.mode !== 'append' ? 'checked' : ''} data-act="pmode"> 今の表を置き換える</label><label><input type="radio" name="pmode" value="append" ${P.mode === 'append' ? 'checked' : ''} data-act="pmode"> 今の表の下に足す</label></div>
+          <div class="row"><button class="btn pri" data-act="pasteApply">この当て方で入れる</button></div>`;
+      }
+      h += `</div>`;
+    }
+    return h + `</div></div>`;
+  }
+
+  // ---------- 2. 仕分け ----------
+  function vCls() {
+    const R = C.classifyAll(S.inv, S.cls);
+    const nAI = Object.values(S.cls).filter(o => o.src === 'AI').length, nHuman = Object.values(S.cls).filter(o => o.src === '人').length;
+    let h = `<section class="sheet"><div class="ttl"><span class="tag">第2表</span><h2>AIでの仕分け</h2><span class="right">${nAI ? `AIの分け方 ${nAI}行` : '決まりで分けた仮の分け方'}${nHuman ? `・人が変えた ${nHuman}行` : ''}</span></div>
+      <p class="lead">${nAI ? 'AIの返事を照合して反映した分け方です。違えば区分を変えてください。' : 'キーワードの決まりで分けた<b>仮の分け方</b>です（AIの判断ではありません）。本物のAIで分けるときは下の「AIで分け直す」。'}</p>
+      <div class="sum">${CAT_OPTS.map(k => `<div class="${k === 'none' && R.sum.none.n ? 'red' : ''}"><small>${k === 'none' ? '未分類（AIか人が決める）' : C.CATS[k]}</small><b>${R.sum[k].n}</b> 件・${C.hm(R.sum[k].min)}</div>`).join('')}</div>`;
+    if (R.noHours.length) h += `<div class="band">時間が読めない行（No.${R.noHours.join('・')}）は順位に入れていません → <button class="linkbtn" data-tab="inv">1 棚卸しで直す</button></div>`;
+    if (R.sum.none.n) h += `<div class="band">決まりに当たらない業務が ${R.sum.none.n} 件あります（未分類）。区分を選ぶか、下の「AIで分け直す」で分けてください。${R.sum.none.n * 2 > R.list.length ? '<br><b id="noneHalf">未分類が半分を超えています。AIの貼り戻しで分けるのがおすすめです。</b>' : ''}</div>`;
+    const top = R.ranked[0];
+    const doc = R.list.find(x => /催促|書類の確認/.test(x.row.name));
+    if (top) h += `<p class="note">点＝月の時間×やりやすさ（1〜3）。1位「${E(top.row.name)}」（${top.score}点）から手を付けるのが目安。${doc ? `この見本では<button class="linkbtn" data-tab="doc">「${E(doc.row.name)}」を 3 で動く形にしています</button>。` : ''}</p>`;
+    h += `<div class="tw"><table class="t" id="clsTable"><thead><tr><th class="n">順位</th><th>業務</th><th>区分</th><th class="n">月の時間</th><th>やりやすさ</th><th class="n">点</th><th>理由</th><th>出どころ</th></tr></thead><tbody>`;
+    const order = R.ranked.concat(R.list.filter(x => x.score == null));
+    order.forEach(x => {
+      const open = UI.openCls === x.id;
+      h += `<tr class="${x.unmatched || x.errs.length ? 'bad' : ''} ${open ? 'open' : ''}" id="cls-${x.id}"><td class="n">${x.rank || '—'}</td><td>${E(x.row.name)}<div class="note">No.${x.no}・${E(x.row.owner)}</div></td>
+        <td><select data-cls="cat" data-id="${x.id}" aria-label="区分">${CAT_OPTS.map(k => `<option value="${k}" ${x.cat === k ? 'selected' : ''}>${C.CATS[k]}</option>`).join('')}</select></td>
+        <td class="n">${x.min != null ? C.hm(x.min) : '<span class="red">—</span>'}</td>
+        <td>${x.cat === 'human' || x.cat === 'none' ? '<span class="note">—</span>' : `<select data-cls="ease" data-id="${x.id}" aria-label="やりやすさ">${[1, 2, 3].map(n => `<option value="${n}" ${x.ease === n ? 'selected' : ''}>${n}</option>`).join('')}</select>${x.easeWhy ? `<div class="note">${E(x.easeWhy)}</div>` : ''}`}</td>
+        <td class="n">${x.score != null ? x.score : '—'}</td>
+        <td>${x.unmatched ? '<span class="st red">未分類</span> ' : ''}${E(x.reason)} <button class="linkbtn note" data-act="clsOpen" data-id="${x.id}">理由を直す</button></td>
+        <td><span class="st ${x.src === 'AI' ? 'ai' : x.src === '人' ? 'auto' : 'grey'}">${E(x.src)}</span></td></tr>`;
+      if (open) {
+        h += `<tr class="edit"><td colspan="8"><div class="fields"><label class="wide">理由（1行）<input data-cls="reason" data-id="${x.id}" value="${E(x.reason)}"></label></div>
+          <div class="row"><button class="btn sm plain" data-act="clsReset" data-id="${x.id}">決まりの分け方に戻す</button><button class="btn sm plain" data-act="clsOpen" data-id="${x.id}">閉じる</button></div></td></tr>`;
+      }
+    });
+    h += `</tbody></table></div>`;
+    // 本物のAIで分け直す
+    const A = UI.aiCls;
+    h += `<details class="more" id="aiCls" ${UI.aiOpen ? 'open' : ''}><summary>AIで分け直す（ChatGPT／Claude／Gemini に貼る）</summary><div class="in">
+      <ol class="steps"><li>指示文をコピーして、AIのチャットに貼る（業務の表が入っています。担当者の名前は「担当1・担当2…」に置き換えてあります）</li><li>AIの返事（表）を下の欄に貼って「読み込んで照合する」。番号・業務名が元の表と合わない行は反映しません</li></ol>
+      <div class="row"><button class="btn pri" data-act="clsCopy">指示文をコピー</button><button class="btn plain" data-act="clsSample">AIの返事の見本を入れる（試し用・1行は言い換え、1行は抜け）</button></div>
+      <details class="more" id="dt1"><summary>中身を見る（指示文）</summary><div class="in"><pre class="mail">${E(C.buildClassifyPrompt(S.inv))}</pre></div></details>
+      <textarea id="clsReply" placeholder="AIの返事（番号・業務名・分類・やりやすさ・理由 の表）をここに貼る" style="margin-top:10px">${E(UI.clsReply)}</textarea>
+      <div class="row"><button class="btn" data-act="clsRead">読み込んで照合する</button>${nAI ? '<button class="btn plain" data-act="clsUndoAI">AIの分け方を取り消す（決まりに戻す）</button>' : ''}</div>`;
+    if (A) {
+      h += `<div class="band ${A.confirm ? '' : 'okb'}" style="margin-top:10px" id="clsResult">元の表 ${A.expected}行・返ってきた ${A.returned}行 → 反映 ${A.applied.length}行${A.notApplied.length ? `・反映しなかった元の行 ${A.notApplied.length}行` : ''}${A.extra.length ? `・表にない行 ${A.extra.length}行` : ''}${A.confirm ? '' : '（全部の行が合いました）'}`;
+      if (A.confirm || A.notes.length) h += `<ul>${A.notApplied.map(x => `<li>No.${x.no}「${E(x.name)}」：${E(x.msg)} → ${E(x.now)}</li>`).join('')}${A.extra.map(x => `<li>貼った文の${x.line}行目：${E(x.msg)} → 読んでいません</li>`).join('')}${A.notes.map(x => `<li>${E(x)}</li>`).join('')}</ul>`;
+      h += `</div>`;
+    }
+    h += `</div></details><div class="row"><button class="btn plain" data-act="clsCsv">仕分けをCSVで書き出す</button><button class="linkbtn" data-tab="doc">次へ：3 書類の回収・不足チェック →</button></div></section>`;
+    return h;
+  }
+
+  // ---------- 3. 書類の回収・不足チェック ----------
+  // 確認が必要の数え方は GAS と同じ（書類の確認＋人が決める書類）。AIの返事で反映しなかった行は数えない（その行の添付は「何か読めない」で残る）
+  function caseConfirm(cs, r) { return r ? r.confirmTotal : 0; }
+  const RESULT_HEAD = ['案件ID', '受入れ企業', '在留資格', '書類', '状態', '理由', '提出予定日'];
+  function leftText(days) { return days == null ? '<span class="red">—</span>' : days < 0 ? `<span class="red">${-days}日過ぎた</span>` : days <= 7 ? `<span class="red">${days}日</span>` : `${days}日`; }
+  function vDoc() {
+    const T = today(), list = C.deadlineList(S.cases, S.master, T);
+    let h = `<section class="sheet"><div class="ttl"><span class="tag">第3表</span><h2>書類の回収・不足チェック</h2><span class="right">${S.masterSample ? '必要書類の表は架空の見本（御社の案内表に置き換える前提）' : '必要書類の表：貼り替えたもの'}</span></div>
+      <p class="lead">メールを貼る → AIが受け取った書類を拾う → 必要書類の表と突き合わせ → 催促の文と期限の一覧。共有の正本は Googleスプレッドシート、この画面は作業台です。</p>
+      <h3>期限の一覧（近い順・読めない日付は先頭）</h3>
+      <div class="tw"><table class="t fit" id="dlTable"><thead><tr><th>提出予定日</th><th class="n hide-sp">残り</th><th>案件</th><th class="hide-sp">受入れ企業</th><th class="hide-sp">在留資格</th><th>書類</th><th class="hide-sp">知らせ</th></tr></thead><tbody>`;
+    list.forEach(x => {
+      const cs = x.cs, cur = cs.id === S.cur;
+      const conf = caseConfirm(cs, x.r);
+      const docs = x.checked ? (x.r.c.missing + x.r.c.expired + conf ? `<span class="red">不足 ${x.r.c.missing}・期限切れ ${x.r.c.expired}・確認 ${conf}</span>` : '<span class="st ok">そろった</span>') : '<span class="note">未確認<span class="hide-sp">（まだ突き合わせていない）</span></span>';
+      const msgs = x.dates.flags.map(f => f.msg).concat(x.days != null && x.days >= 0 && x.days <= 7 ? ['7日以内'] : []);
+      h += `<tr class="click ${x.level === 'red' ? 'bad' : ''} ${cur ? 'open' : ''}" data-act="caseSel" data-id="${E(cs.id)}" id="dl-${E(cs.id)}"><td class="${x.bad ? 'red' : ''}">${E(cs.deadline) || '（空）'}<div class="note show-sp">残り ${leftText(x.days)}</div></td><td class="n hide-sp">${leftText(x.days)}</td><td style="white-space:nowrap">${E(cs.id)}${msgs.length ? `<div class="red note show-sp" style="white-space:normal">${E(msgs.join('／'))}</div>` : ''}</td><td class="hide-sp">${E(cs.company)}</td><td class="hide-sp">${E(x.st ? x.st.name : '（表にない）')}</td><td>${docs}</td><td class="red hide-sp">${E(msgs.join('／'))}</td></tr>`;
+    });
+    h += `</tbody></table></div>
+      <div class="row"><button class="btn plain" data-act="caseAdd">案件を足す</button>${S.cur ? '' : '<span class="note">案件を押すと、その案件の受付票が開きます。</span>'}</div>
+      <details class="more" id="dlExport"><summary>書き出し（期限の一覧・全案件の結果・スプレッドシート用の表）</summary><div class="in"><div class="row" style="margin-top:0">
+        <button class="btn plain" data-act="dlCsv">期限の一覧をCSV</button><button class="btn plain" data-act="dlCopy">期限の一覧をコピー（表に貼る形）</button><button class="btn plain" data-act="resAllCsv">全案件の結果をCSV</button><button class="btn plain" data-act="sheetCsv">スプレッドシート用の3つの表をCSV</button></div>
+        <p class="note">全案件の結果は GAS の「結果」シートと同じ7列。まだ突き合わせていない案件は、受領0件として判定します（GAS と同じ）。</p></div></details></section>`;
+    const cs = S.cases.find(c => c.id === S.cur);
+    if (cs) h += vCase(cs);
+    h += vMaster();
+    return h;
+  }
+  function vCase(cs) {
+    const T = today(), st = C.statusOf(S.master, cs.status), lines = C.splitLines(cs.input);
+    const rr = C.checkCase(cs, S.master, T), r = cs.checkedAt ? rr : null, dates = rr.dates;
+    const days = dates.deadline ? C.diffDays(T, dates.deadline) : null;
+    const dlBad = dates.flags.some(f => /提出予定日/.test(f.msg)), exBad = dates.flags.some(f => /在留期限/.test(f.msg));
+    const pii = C.findPII(cs.input);
+    let h = `<section class="sheet" id="caseArea"><div class="ttl"><span class="tag">受付票</span><h2>${E(cs.id)}　${E(cs.company)}</h2><span class="right"><button class="linkbtn" data-act="caseClose">閉じる</button></span></div>
+      <p class="note" style="margin-top:0" id="caseSummary">${E(st ? st.name : '（在留資格が表にない）')}・提出予定 ${E(cs.deadline) || '（空）'}（残り ${leftText(days)}）${cs.expiry ? `・在留期限 ${E(cs.expiry)}` : ''}・担当 ${E(cs.owner)}</p>`;
+    if (dates.flags.length) h += `<div class="band">${dates.flags.map(f => E(f.msg)).join('／')}</div>`;
+    h += `<details class="more" id="caseFields" ${dates.flags.length || !cs.company ? 'open' : ''}><summary>案件の情報を直す（提出予定日・在留資格など）</summary><div class="in"><div class="fields">
+        <label>案件ID<input data-case="id" value="${E(cs.id)}"></label>
+        <label>受入れ企業<input data-case="company" value="${E(cs.company)}"></label>
+        <label>対象者（名前は入れない）<input data-case="person" value="${E(cs.person)}"></label>
+        <label>在留資格<select data-case="status">${S.master.statuses.map(s => `<option value="${E(s.id)}" ${s.id === cs.status ? 'selected' : ''}>${E(s.name)}</option>`).join('')}${st ? '' : '<option selected value="">（表にない在留資格）</option>'}</select></label>
+        <label>提出予定日（YYYY/MM/DD）<input data-case="deadline" value="${E(cs.deadline)}" class="${dlBad ? 'bad' : ''}"></label>
+        <label>在留期限（更新のとき）<input data-case="expiry" value="${E(cs.expiry)}" class="${exBad ? 'bad' : ''}"></label>
+        <label>担当<input data-case="owner" value="${E(cs.owner)}" list="owners2"></label>
+      </div><datalist id="owners2">${SM.USERS.map(u => `<option value="${E(u)}">`).join('')}</datalist><div class="row"><button class="btn sm danger" data-act="caseDel">この案件を消す</button></div></div></details>`;
+    // 1・2 は、突き合わせたあとは畳む（貼り直す・拾い直すときだけ開く）
+    if (cs.checkedAt) h += `<details class="more" id="caseInputs"><summary>1・2 お客様の文とAIの返事（貼り直す・拾い直すときに開く）— ${lines.length}行・${E(cs.how)}</summary><div class="in">`;
+    // 1. 貼る
+    h += `<div class="step"><header><i>1</i>お客様の文・ファイル名を貼る<span class="right">${lines.length}行</span></header><div class="in">
+      <textarea data-case="input" id="caseInput" style="min-height:96px" placeholder="お客様からのメール本文、または受け取ったファイル名の一覧を貼る">${E(cs.input)}</textarea>
+      <div class="row">${SM.MAILS[cs.id] ? '<button class="btn plain sm" data-act="mailSample">見本の文を入れる（架空）</button>' : ''}<label class="btn plain sm">受け取ったファイルを選ぶ（名前だけ読む）<input type="file" id="caseFiles" multiple hidden></label></div>
+      ${pii.length ? `<div class="band" style="margin-top:8px" id="casePii">個人情報らしい文字があります：${E(pii.join('・'))}${C.findNames(cs.input).length ? `（${E(C.findNames(cs.input).slice(0, 3).join('・'))}）` : ''}。AIに貼る前に消すか「社員X」に置き換えてください。</div>` : ''}
+      <p class="note" style="margin:6px 0 0">AIに貼る前に、在留カード番号・旅券番号・電話・メール・「〇〇様」やローマ字の姓名（ファイル名も）を探します。氏名・住所・会社名と個人名の組み合わせは確実には検知できません。最後は目で確かめてください。</p></div></div>`;
+    // 2. 拾う
+    const M = UI.docMsg[cs.id];
+    h += `<div class="step"><header><i>2</i>受け取った書類を拾う（AI）<span class="right">${cs.checkedAt ? `前回：${E(cs.how)}` : ''}</span></header><div class="in">`;
+    if (!lines.length) h += `<p class="note" style="margin:0">先に 1 の欄に貼ってください。</p>`;
+    else {
+      h += `<p class="note" style="margin-top:0">指示文をAIに貼り、返事の表を下に貼り戻す。元の文にない書類・ファイル名のない行の「添付あり」・行にない日付は反映しません。</p>
+        <div class="row" style="margin-top:4px"><button class="btn ${cs.checkedAt ? '' : 'pri'}" data-act="docCopy">指示文をコピー</button>${SM.AI_DOC_REPLY[cs.id] ? '<button class="btn plain sm" data-act="docSample">AIの返事の見本（試し用・1行わざと間違い）</button>' : ''}<button class="btn plain sm" data-act="docRule">AIなしで試す（決まりで拾う・仮）</button></div>
+        <details class="more" id="dt2"><summary>中身を見る（指示文）</summary><div class="in"><pre class="mail">${E(C.buildDocPrompt(cs, st, lines))}</pre></div></details>
+        <textarea id="docReply" style="min-height:80px;margin-top:10px" placeholder="AIの返事（元の行・元の記載・書類・日付・受領・メモ の表）をここに貼る">${E(UI.docReply[cs.id] || '')}</textarea>
+        <div class="row"><button class="btn" data-act="docRead">読み込んで突き合わせる</button></div>`;
+      if (M && !cs.checkedAt) h += `<div class="band ${M.bad ? '' : 'info'}" style="margin-top:10px" id="docMsg">${M.html}</div>`;
+    }
+    h += `</div></div>`;
+    if (cs.checkedAt) {
+      h += `</div></details>`;
+      if (pii.length) h += `<div class="band" style="margin-top:10px">1 の文に個人情報らしい文字があります：${E(pii.join('・'))}。AIに貼る前に消してください。</div>`;
+      if (M) h += `<div class="band ${M.bad ? '' : 'info'}" style="margin-top:10px" id="docMsg">${M.html}</div>`;
+    }
+    if (r) h += vResult(cs, r, st, T);
+    return h + `</section>`;
+  }
+  function vResult(cs, r, st, T) {
+    const conf = caseConfirm(cs, r);
+    let h = `<div class="step" id="docResult"><header><i>3</i>突き合わせの結果<span class="right">${E(r.st ? r.st.name : '')}</span></header><div class="in">
+      <div class="sum"><div class="${r.c.missing ? 'red' : ''}"><small>不足</small><b>${r.c.missing}</b></div><div class="${r.c.expired ? 'red' : ''}"><small>期限切れ</small><b>${r.c.expired}</b></div><div class="${conf ? 'red' : ''}"><small>確認が必要</small><b>${conf}</b></div><div><small>受領済み</small><b>${r.c.ok}</b></div><div><small>任意（未着）</small><b>${r.c.optional}</b></div></div>
+      <p class="note" style="margin-top:0" id="docCount">必要書類 ${r.req.length}件 ＝ 受領済み ${r.c.ok} ＋ 不足 ${r.c.missing} ＋ 期限切れ ${r.c.expired} ＋ 確認が必要 ${r.c.confirm} ＋ 任意（未着） ${r.c.optional}<br>受け取ったファイル（添付あり）${r.counts.received}件 ＝ 当てはまった ${r.counts.matched} ＋ 表にない ${r.counts.notInTable} ＋ 何か読めない ${r.counts.unknown} ＋ 対象外 ${r.counts.ignored}　／　メールで触れているだけ ${r.counts.mentioned}件${r.counts.badState ? `　／　受領の値が読めない ${r.counts.badState}件` : ''}${r.counts.balanced ? '' : '　<b class="red">件数が合いません</b>'}</p>
+      <div class="tw"><table class="t" id="reqTable"><thead><tr><th>必要書類</th><th>状態</th><th>理由</th><th class="hide-sp">元の記載</th></tr></thead><tbody>`;
+    r.req.forEach(x => {
+      const red = ['missing', 'expired', 'confirm'].includes(x.status);
+      h += `<tr class="${red ? 'bad' : ''}"><td>${E(x.doc)}${x.months || x.days ? `<div class="note">${E(x.basis)}から${C.termText(x)}以内（仮）</div>` : ''}</td><td><span class="st ${x.status}">${C.STATUS_JA[x.status]}</span></td><td class="${red ? 'red' : ''}">${E(x.reason)}</td><td class="hide-sp">${E(x.items.map(i => i.src).join('、'))}</td></tr>`;
+    });
+    h += `</tbody></table></div>`;
+    if (r.extras.length) {
+      h += `<h3 class="red">確認が必要（人が決める）</h3><div class="tw"><table class="t" id="extraTable"><thead><tr><th>元の記載</th><th>理由</th><th>何の書類か</th></tr></thead><tbody>`;
+      r.extras.forEach(e => {
+        const idx = cs.items.indexOf(e.it), guess = e.it.guess || '';
+        h += `<tr class="bad"><td>${E(e.it.src)}<div class="note">${e.it.line ? `${e.it.line}行目・` : ''}${E(e.it.origin)}</div></td><td class="red">${E(e.msg)}</td><td>
+          <select data-fix="doc" data-i="${idx}" aria-label="何の書類か"><option value="">選ぶ</option>${(st ? st.docs : []).map(d => `<option value="${E(d.name)}" ${d.name === guess ? 'selected' : ''}>${E(d.name)}</option>`).join('')}</select>
+          <input data-fix="date" data-i="${idx}" placeholder="日付（あれば）" value="${E(e.it.date)}" style="width:9.5em">
+          <button class="btn sm" data-act="fixApply" data-i="${idx}">これにする</button> <button class="btn sm plain" data-act="fixIgnore" data-i="${idx}">書類ではない（対象外）</button></td></tr>`;
+      });
+      h += `</tbody></table></div>`;
+    }
+    if ((cs.aiProblems || []).length) {
+      h += `<details class="more" id="aiProbBox"><summary>AIの返事で反映しなかった行（${cs.aiProblems.length}行・件数には入れていません）</summary><div class="in"><ul id="aiProb">${cs.aiProblems.map((p, i) => `<li>${E(p.raw)} → <span class="red">${E(p.msg)}</span> <button class="btn sm plain" data-act="probDone" data-i="${i}">確かめた（消す）</button></li>`).join('')}</ul><p class="note">この行にファイル名があれば、そのファイルは上の「確認が必要」に残しています。</p></div></details>`;
+    }
+    if ((cs.aiNotes || []).length) h += `<details class="more" id="aiNotesBox"><summary>日付を使わなかった・年を推定した行（${cs.aiNotes.length}件）</summary><div class="in"><ul id="aiNotes">${cs.aiNotes.map(n => `<li>${n.line}行目：${E(n.msg)}</li>`).join('')}</ul></div></details>`;
+    const ign = cs.items.filter(it => it.ignored);
+    if (ign.length) h += `<p class="note">対象外にしたもの ${ign.length}件：${ign.map(it => `「${E(it.src)}」<button class="linkbtn" data-act="fixUnignore" data-i="${cs.items.indexOf(it)}">戻す</button>`).join('、')}</p>`;
+    h += `<details class="more" id="dt3"><summary>拾った書類の一覧（${cs.items.length}件・直せます）</summary><div class="in"><div class="tw"><table class="t" id="itemTable"><thead><tr><th class="n">行</th><th>元の記載</th><th>書類</th><th>日付</th><th>受領</th><th>出どころ</th><th></th></tr></thead><tbody>`;
+    cs.items.forEach((it, i) => {
+      const pd = C.parseDateEx(it.date);
+      h += `<tr><td class="n">${it.line || '—'}</td><td>${E(it.src)}</td><td><select data-item="doc" data-i="${i}"><option value="不明" ${it.doc === '不明' ? 'selected' : ''}>不明</option>${(st ? st.docs : []).map(d => `<option ${d.name === it.doc ? 'selected' : ''}>${E(d.name)}</option>`).join('')}${it.doc !== '不明' && !(st && C.docByName(st, it.doc)) ? `<option selected>${E(it.doc)}</option>` : ''}</select></td>
+        <td><input data-item="date" data-i="${i}" value="${E(it.date)}" class="${pd.iso === null ? 'bad' : ''}" style="width:9.5em"></td><td><select data-item="state" data-i="${i}">${['添付あり', '未着'].map(s => `<option ${it.state === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td><td class="note">${E(it.origin)}${it.ignored ? '・対象外' : ''}</td><td><button class="btn sm plain" data-act="itemDel" data-i="${i}">消す</button></td></tr>`;
+    });
+    h += `</tbody></table></div><div class="row"><button class="btn sm plain" data-act="itemAdd">行を足す（手で入れる）</button></div></div></details></div></div>`;
+    // 4. 催促
+    const D = C.reminderDraft(cs, r, T, S.sender);
+    h += `<div class="step" id="draftStep"><header><i>4</i>催促メールの下書き<span class="right">自動では送りません。人が読んで直してから送る</span></header><div class="in">`;
+    if (D.block) h += `<div class="band" id="draftBlock">${E(D.block)}</div>`;
+    else if (!D.text && (D.internal || r.confirmTotal)) h += `<div class="band" id="draftInternal">お客様への催促は不要ですが、社内で確認が必要な ${Math.max(D.internal, r.confirmTotal)} 件があります（上の「突き合わせの結果」の赤の行。必要書類の表や受領の値を直す）。</div>`;
+    else if (!D.text) h += `<div class="band okb">不足・期限切れ・確認が必要はありません。催促は要りません。</div>`;
+    else {
+      if (D.warn) h += `<div class="band" id="draftWarn">${E(D.warn)}</div>`;
+      h += `<pre class="mail" id="draft">${E(D.text)}</pre><div class="row"><button class="btn pri" data-act="draftCopy">下書きをコピー</button>
+        <label class="f" style="flex-direction:row;align-items:center;gap:6px">差出人<input id="sndCompany" data-snd="company" value="${E(S.sender.company)}" placeholder="会社名" style="width:10em"><input id="sndName" data-snd="name" value="${E(S.sender.name)}" placeholder="担当名" style="width:8em"></label></div>`;
+    }
+    h += `</div></div>`;
+    // 5. 書き出し
+    h += `<div class="step"><header><i>5</i>書き出し（スプレッドシートへ）</header><div class="in">
+      <div class="row" style="margin-top:0"><button class="btn plain sm" data-act="rcpCopy">「受領」シート用の行をコピー</button><button class="btn plain sm" data-act="rcpCsv">「受領」の行をCSV</button><button class="btn plain sm" data-act="resCopy">結果をコピー（表に貼る形）</button><button class="btn plain sm" data-act="resCsv">結果をCSV</button></div>
+      <p class="note">毎日の運用：拾った結果を共有のスプレッドシートの「受領」に貼る → GAS が毎朝判定（<button class="linkbtn" data-tab="tool">5 道具の選び方と移し方</button>）。</p></div></div>`;
+    return h;
+  }
+  function vMaster() {
+    const MM = UI.masterMsg;
+    let h = `<details class="more" id="masterBox"><summary>必要書類の表（${S.masterSample ? '架空の見本' : '貼り替えたもの'}）を見る・御社の案内表に置き換える</summary><div class="in">
+      <p class="note" style="margin-top:0">${S.masterSample ? '書類の名前・期限（発行から何か月）は<b>架空の見本</b>です。実際の書類は入管の案内と御社の案内表に置き換えてください。' : ''}「別名」は、メールやファイル名での呼び方。</p>
+      <div class="tw"><table class="t"><thead><tr><th>在留資格</th><th>書類</th><th>別名</th><th>期限</th><th>必須</th></tr></thead><tbody>`;
+    S.master.statuses.forEach(s => s.docs.forEach((d, i) => {
+      h += `<tr class="${d.monthsBad ? 'bad' : ''}"><td>${i === 0 ? E(s.name) : ''}</td><td>${E(d.name)}</td><td class="note">${E((d.aliases || []).join('／'))}</td><td>${d.monthsBad ? `<span class="red">読めない（確認が必要）：「${E(d.monthsBad)}」</span>` : d.months || d.days ? `${E(d.basis)}から${C.termText(d)}` : '期限なし'}</td><td>${d.required === false ? '任意' : '必須'}</td></tr>`;
+    }));
+    h += `</tbody></table></div>
+      <p class="note">置き換えるとき：見出し「在留資格・書類・別名・期限（か月）・期限の起点・必須」の表を貼る（期限は 3／3か月／半年／1年。空は期限なし）。</p>
+      <textarea id="masterText" placeholder="在留資格&#9;書類&#9;別名&#9;期限（か月）&#9;期限の起点&#9;必須">${E(UI.masterText)}</textarea>
+      <div class="row"><label><input type="radio" name="mmode" value="replace" data-act="mmode" ${UI.masterMode !== 'merge' ? 'checked' : ''}> 全部置き換える</label><label><input type="radio" name="mmode" value="merge" data-act="mmode" ${UI.masterMode === 'merge' ? 'checked' : ''}> 貼った在留資格だけ足す・差し替える</label></div>
+      <div class="row"><button class="btn" data-act="masterApply">貼った表で直す</button><button class="btn plain" data-act="masterCsv">今の表をCSVで書き出す</button>${S.masterSample ? '' : '<button class="btn plain" data-act="masterSample">見本の表に戻す</button>'}</div>`;
+    if (MM) h += `<div class="band ${MM.bad ? '' : 'okb'}" style="margin-top:8px" id="masterMsg">${MM.html}</div>`;
+    if (UI.masterParsed) {
+      const P = UI.masterParsed, H = P.headers || [];
+      h += `<div class="fields" style="margin-top:8px" id="masterMap">` + C.MASTER_FIELDS.map(f => `<label>${f.label}${f.required ? '（必要）' : ''}<select data-mmap="${f.key}" class="${f.required && UI.masterMap[f.key] == null ? 'bad' : ''}"><option value="">（使わない）</option>${H.map((x, i) => `<option value="${i}" ${UI.masterMap[f.key] === i ? 'selected' : ''}>${E(x || `列${i + 1}`)}</option>`).join('')}</select></label>`).join('') + `</div><p class="note">読んだ列は上のとおり。違えば選び直して、もう一度「貼った表で直す」。</p>`;
+    }
+    h += `<p class="note">基準日（今日）：<input id="todayOv" value="${E(S.todayOv)}" placeholder="${E(C.fmt(C.todayIso()))}" style="width:9.5em"> 空なら実際の今日。試すときだけ変える。</p></div></details>`;
+    return h;
+  }
+
+  // ---------- 4. プロンプト集 ----------
+  function vPrm() {
+    const T = today(), stats = C.usageStats(S.prompts, S.usage, T, 14);
+    const users = SM.USERS;
+    const byUser = {};
+    users.forEach(u => { byUser[u] = S.usage.filter(l => l.who === u && l.date >= C.addDays(T, -13) && l.date <= T).length; });
+    const total = Object.values(byUser).reduce((a, b) => a + b, 0);
+    const unusedP = stats.filter(s => s.unused);
+    const zeroU = users.filter(u => !byUser[u]);
+    let h = `<section class="sheet"><div class="ttl"><span class="tag">第4表</span><h2>プロンプト集（3名で使う）</h2><span class="right">見本のプロンプト ${S.prompts.length}本</span></div>
+      <div class="row" style="margin-top:0"><label class="f" style="flex-direction:row;align-items:center;gap:6px">使う人<select id="whoSel">${users.map(u => `<option ${S.who === u ? 'selected' : ''}>${E(u)}</option>`).join('')}</select></label></div>
+      <div class="band" style="margin-top:8px">プロンプトに名前・在留カード番号・パスポート番号・住所・電話を入れない（「社員X」「A社」に置き換える）。</div>
+      <div class="tw"><table class="t" id="prmTable"><thead><tr><th>プロンプト</th><th class="hide-sp">対象の業務</th>${users.map(u => `<th class="n">${E(u)}</th>`).join('')}<th>最後に使った日</th></tr></thead><tbody>`;
+    stats.forEach(s => {
+      const open = UI.openPrompt === s.p.id;
+      h += `<tr class="click ${s.unused ? 'bad' : ''} ${open ? 'open' : ''}" data-act="prmOpen" data-id="${s.p.id}" id="prm-${s.p.id}"><td>${E(s.p.title)}${s.unused ? ' <span class="st red">14日使われていない</span>' : ''}</td><td class="hide-sp">${E(s.p.task)}${s.p.task && !S.inv.some(r => C.normKey(r.name) === C.normKey(s.p.task)) ? '<div class="note">（今の棚卸しにない業務名）</div>' : ''}</td>${users.map(u => `<td class="n">${s.byWho[u] || 0}</td>`).join('')}<td>${s.last ? C.fmt(s.last) : '—'}</td></tr>`;
+      if (open) {
+        const p = s.p;
+        const kv = [['目的', p.purpose], ['入れるもの', p.input], ['出るもの', p.output], ['人が確かめること', p.check]].filter(x => String(x[1] || '').trim());
+        h += `<tr class="edit"><td colspan="${3 + users.length}">${kv.length ? `<div class="kv">${kv.map(x => `<div>${x[0]}</div><div>${E(x[1])}</div>`).join('')}</div>` : ''}
+          <label class="f" style="margin-top:8px">対象の業務（1 の棚卸しから選べる）<input data-pf="task" data-id="${p.id}" value="${E(p.task)}" list="invNames"></label>
+          <label class="f" style="margin-top:8px">プロンプト（直せます）<textarea data-pf="body" data-id="${p.id}">${E(p.body)}</textarea></label>
+          <div class="row"><button class="btn pri" data-act="prmCopy" data-id="${p.id}">コピーして使う（${E(S.who)}の記録に残す）</button><button class="btn sm danger" data-act="prmDel" data-id="${p.id}">このプロンプトを消す</button></div></td></tr>`;
+      }
+    });
+    h += `</tbody></table></div>
+      <h3>使われ方（直近14日・${C.fmt(C.addDays(T, -13))}〜${C.fmt(T)}）</h3>
+      <div class="sum"><div><small>合計</small><b>${total}</b> 回</div>${users.map(u => `<div class="${byUser[u] ? '' : 'red'}"><small>${E(u)}</small><b>${byUser[u]}</b> 回</div>`).join('')}</div>`;
+    if (S.usage.some(l => l.sample)) h += `<p class="note">見本の記録（架空）を含みます。</p>`;
+    if (unusedP.length || zeroU.length) {
+      h += `<div class="band" id="usageBand"><ul>${unusedP.length ? `<li>使われていないプロンプト：${unusedP.map(s => `「${E(s.p.title)}」`).join('、')} → 対象の業務に合っているか、週の打ち合わせで見直す</li>` : ''}${zeroU.length ? `<li>14日で0回の人：${zeroU.map(E).join('・')} → いちばん時間のかかる業務のプロンプトを1つ、一緒に使ってみる</li>` : ''}</ul></div>`;
+    } else h += `<div class="band okb">3名とも使っていて、使われていないプロンプトはありません。</div>`;
+    h += `<div class="row"><button class="btn plain" data-act="useCsv">記録をCSVで書き出す</button><button class="btn plain" data-act="useSample">見本の記録を入れる（架空・14日分）</button>${S.usage.length ? '<button class="btn plain" data-act="useClear">記録を消す</button>' : ''}</div>
+      <p class="note" id="formSteps">記録はこのブラウザの中だけ。3名で1つにまとめるとき：① Googleフォームに2問（使った人・プロンプト名）を作る ② 回答をスプレッドシートに出す ③ 週1の打ち合わせで、14日使われていないプロンプトと0回の人を見る。</p>
+      <details class="more" id="dt4"><summary>貼る前のチェック（個人情報が入っていないか）</summary><div class="in"><textarea id="piiText" placeholder="AIに貼る前の文をここに入れると、在留カード番号・旅券番号・電話・メール・郵便番号・12桁の番号・「生年月日」の語を探します。名前・住所は探せません（このブラウザの中だけ）"></textarea><p class="note red" style="margin:6px 0 0">氏名・住所・会社名と個人名の組み合わせは検知しません。最後は必ず目で確かめてください。</p><div id="piiRes" class="note">まだ何も入っていません。</div></div></details>
+      <details class="more" id="dt5"><summary>プロンプトを足す</summary><div class="in"><div class="fields">
+        <label>名前<input id="np-title"></label><label>対象の業務（1 から選べる）<input id="np-task" list="invNames"></label><label>目的<input id="np-purpose"></label><label>入れるもの<input id="np-input"></label><label>出るもの<input id="np-output"></label><label>人が確かめること<input id="np-check"></label>
+        <label class="wide">プロンプト<textarea id="np-body"></textarea></label></div><div class="row"><button class="btn" data-act="prmAdd">足す</button></div></div></details>
+      <datalist id="invNames">${S.inv.filter(r => String(r.name || '').trim()).map(r => `<option value="${E(r.name)}">`).join('')}</datalist>
+      <div class="row"><button class="linkbtn" data-tab="tool">次へ：5 道具の選び方と移し方 →</button></div></section>`;
+    return h;
+  }
+
+  // ---------- 5. 道具の選び方と移し方 ----------
+  function vTool() {
+    const R = C.classifyAll(S.inv, S.cls);
+    let h = `<section class="sheet"><div class="ttl"><span class="tag">第5表</span><h2>道具の選び方と移し方</h2></div>
+      <div class="answer"><p class="q">使い分けの考え方</p>
+      <p>Claude Code と Make などは、役目が違います。Claude Code は「作る・調べる・一度きりの作業」に強い一方、誰かのPCで人が動かす前提です。</p>
+      <p>毎朝・決まった時刻・メールが来たら、を止まらずに回すのは、クラウドで動く GAS・Make・Zapier の役目です。</p>
+      <p>3名の会社なら「Claude Code で作り、GAS（またはMake／Zapier）で回し、結果は表で見て直す」形をおすすめします。</p></div>
+      <h3>選ぶ基準</h3><div class="tw"><table class="t" id="toolTable"><thead><tr><th>道具</th><th>得意なこと</th><th>止まらずに回るか</th><th>費用（公式で確かめた範囲）</th><th>社内で直せるか</th><th>個人情報の置き場所</th></tr></thead><tbody>
+      <tr><td><b>Claude Code</b></td><td>作る・調べる・一度きりの作業（GASのコードを書く、表の整理）</td><td>動かすには誰かのPCを開いておく必要があり、3名の会社では止まりやすい</td><td>この資料では確かめていない</td><td>直すときはもう一度AIに頼む</td><td>作業するPCの中と、AIに送った内容</td></tr>
+      <tr><td><b>GAS</b>（Apps Script）</td><td>Googleの表・Gmailを、決まった時刻に処理</td><td>クラウドで回る（PCを閉じてもよい）</td><td>Googleアカウントで使える。無料アカウントの上限：1回6分・トリガーの合計90分/日・メール100通/日</td><td>短いコード。結果は表で見える</td><td>御社のGoogleドライブの中</td></tr>
+      <tr><td><b>Make</b></td><td>いろいろなサービスを画面でつなぐ</td><td>クラウドで回る</td><td>無料プランは月1,000クレジット</td><td>流れが図で見え、非エンジニアでも直しやすい</td><td>Makeのサーバーを通る</td></tr>
+      <tr><td><b>Zapier</b></td><td>いろいろなサービスを画面でつなぐ。部品を選んでいく形で、設定がかんたん</td><td>クラウドで回る（無料は15分ごとの確認）</td><td>無料は月100タスク・2ステップまで。有料は月19.99ドルから（年払い）</td><td>画面で直せる</td><td>Zapierのサーバーを通る</td></tr>
+      <tr><td><b>チャットのAI</b>（ChatGPT／Gemini／Claude）</td><td>毎回内容が違う文章・要約・調べもの</td><td>人が使うときだけ</td><td>この資料では確かめていない</td><td>プロンプト集で直す</td><td>各社のサーバー（名前・番号は入れない）</td></tr>
+      </tbody></table></div><p class="note" id="toolSources">出典（2026/11/29時点・各社の公式ページ）：Zapier「Pricing」（zapier.com/pricing）・Make「Pricing」（make.com/en/pricing）・Google「Quotas for Google Services」（developers.google.com/apps-script/guides/services/quotas）。ここに書いたのは確かめた範囲だけです。変わることがあるので、契約前に公式で確かめます。</p>
+      <h3>この会社の業務なら、どれに載せるか（2 の仕分けから）</h3><div class="tw"><table class="t" id="pickTable"><thead><tr><th class="n">順位</th><th>業務</th><th>区分</th><th>載せる道具</th><th>理由</th></tr></thead><tbody>`;
+    R.ranked.concat(R.list.filter(x => x.score == null)).forEach(x => {
+      const s = C.suggestTool(x);
+      h += `<tr><td class="n">${x.rank || '—'}</td><td>${E(x.row.name)}</td><td><span class="st ${x.cat}">${C.CATS[x.cat]}</span></td><td><b>${E(s.tool)}</b></td><td>${E(s.why)}</td></tr>`;
+    });
+    h += `</tbody></table></div>
+      <h3>書類の不足チェックを毎朝まわす（GAS 版・おすすめ）</h3>
+      <p class="note" style="margin-top:0"><b>3名で共有する正本はGoogleスプレッドシート</b>（届いた書類は「受領」に足していく）。この画面は、メールを貼って拾い、確かめる作業台です。</p>
+      <ol class="steps"><li>新しいGoogleスプレッドシート →「拡張機能 → Apps Script」→ 下のコードを貼る →「setup」を1回実行（下の表のシートができる）</li>
+      <li>3 の「スプレッドシート用の3つの表をCSV」を、それぞれのシートに読み込む（ファイル → インポート → 現在のシートを置換）</li>
+      <li>シート「設定」の B1 に社内のアドレスを入れ、「setupTrigger」を1回実行 → 毎朝8時に checkAll が動き、「結果」「期限一覧」を書き直して、手当てが要る案件のまとめを送る</li>
+      <li>毎日：届いた書類を「受領」に足す。3 の受付票の「「受領」シート用の行をコピー」で貼るか、任意で <b>importGmail</b>（Gmail のラベル「書類受付」が付いたメールの添付ファイル名を、件名・本文の案件IDと一緒に「受領」へ1ファイル1行で足す。何の書類かはファイル名と別名で当て、当たらなければ「不明」＝確認が必要）。毎朝7時に回すなら「setupGmailTrigger」を1回実行</li></ol>
+      <div class="tw"><table class="t" id="sheetTable"><thead><tr><th>シート</th><th>列</th><th>誰が書くか</th></tr></thead><tbody>
+      <tr><td>必要書類</td><td>在留資格／書類／別名／期限（か月）／期限の起点／必須</td><td>人（御社の案内表を1回貼る）</td></tr>
+      <tr><td>案件</td><td>案件ID／受入れ企業／在留資格／提出予定日／在留期限／担当</td><td>人（案件が決まったら1行）</td></tr>
+      <tr><td>受領</td><td>案件ID／書類／日付／受領（添付あり・未着・対象外）／元の記載／メモ／メールID</td><td>人＋AI（3 の画面で拾った結果）・任意で Gmail取り込み</td></tr>
+      <tr><td>結果</td><td>案件ID／受入れ企業／在留資格／書類／状態／理由／提出予定日</td><td>GAS（毎朝書き直す）</td></tr>
+      <tr><td>期限一覧</td><td>提出予定日／残り日数／案件ID／受入れ企業／在留資格／不足／期限切れ／確認が必要／知らせ／受領（0件なら「未確認」）</td><td>GAS（毎朝書き直す）</td></tr>
+      <tr><td>設定</td><td>B1：まとめの送り先　B2：今日（試すときだけ）</td><td>人</td></tr></tbody></table></div>
+      <p class="note">ファイルは2つ。<b>書類チェック.gs</b>（必須）は <code>/** @OnlyCurrentDoc */</code> で「このスプレッドシートだけ」に絞っています。<b>Gmail取り込み.gs</b>（任意）は使うときだけ足します。足すと最初の許可で Gmail の読み取り・ラベルの変更も求められます（使わないなら入れない）。日付は文字のまま持ち、2026/02/30 のような日付・読めない期限（か月）・受領の列の読めない値は「確認が必要」に出します。</p>
+      <div class="row"><button class="btn pri" data-act="gasRun">お試し：このコードを画面の中で動かす（見本の表で）</button><button class="btn plain" data-act="gasCopy">書類チェック.gs をコピー</button><button class="btn plain" data-act="gasDl">書類チェック.gs を書き出す</button><button class="btn plain" data-act="gmailDl">Gmail取り込み.gs を書き出す（任意）</button></div>
+      <details class="more" id="dt6"><summary>中身を見る（書類チェック.gs）</summary><div class="in"><textarea class="code" readonly id="gasCode">${E(GAS_CODE)}</textarea></div></details>
+      <details class="more" id="dt7"><summary>中身を見る（Gmail取り込み.gs・任意）</summary><div class="in"><textarea class="code" readonly id="gasGmail">${E(GAS_GMAIL)}</textarea></div></details>`;
+    if (UI.gas) h += vGasResult(UI.gas);
+    h += `<h3>Make／Zapier で回すとき</h3>
+      <p class="note" style="margin-top:0">判定は上の GAS に任せ、Make／Zapier は「知らせる・つなぐ」所だけに使うのが、直しやすく安く済みます。</p>
+      <div class="tw"><table class="t"><thead><tr><th>道具</th><th>トリガー</th><th>流れ</th><th>注意</th></tr></thead><tbody>
+      <tr><td>Make</td><td>Schedule：毎日 8:30</td><td>Google Sheets「Search Rows」（シート 期限一覧・不足／期限切れ／確認が必要 が0より大きい行）→ Iterator → Slack／Chatwork／Gmail へ1件ずつ送る</td><td>GAS の 8:00 のあとに動かす</td></tr>
+      <tr><td>Zapier</td><td>Schedule by Zapier：毎日</td><td>Google Sheets「Lookup Spreadsheet Rows」→ 送り先のアプリ</td><td>3ステップ以上になるので、無料プラン（2ステップまで）では組めない</td></tr>
+      <tr><td>GAS だけ</td><td>時刻のトリガー：毎朝 8 時</td><td>判定 → 表に書く → 社内にまとめのメール</td><td>上のコードのまま。追加の契約なし</td></tr></tbody></table></div>
+      <h3>プロンプトの使われ方を3名で1つにまとめる</h3>
+      <p class="note" style="margin-top:0">Googleフォーム（使った人・プロンプト名の2問）→ 回答のシート。週1の打ち合わせで、4 と同じ「14日使われていない」を見る。</p>
+      <h3>Claude Code の役目</h3>
+      <p class="note" style="margin-top:0">この作業台と上の GAS のコードは、Claude Code に作らせて、動かして確かめたものです。業務が増えたときの「作る・直す」に使い、毎日の実行は GAS 等に渡します。</p></section>`;
+    return h;
+  }
+  function gasRun() {
+    const T = today();
+    const tables = C.sheetTables(S.master, S.cases, T);
+    const g = GasMock.load(GAS_CODE);
+    g.setup();
+    const put = (n, t) => g.book.sheets[n].getRange(1, 1, t.length, t[0].length).setValues(t);
+    put('必要書類', tables.need); put('案件', tables.cases); put('受領', tables.got);
+    g.book.sheets['設定'].getRange('B1').setValues([['team@example.com']]);
+    g.book.sheets['設定'].getRange('B2').setValues([[C.fmt(T)]]);
+    g.setupTrigger();
+    const out = g.checkAll();
+    const a = tables.res.slice(1).map(x => [x[0], x[3], x[4]].join('|')), b = out.out.map(x => [x[0], x[3], x[4]].join('|'));
+    let same = 0;
+    a.forEach((x, i) => { if (x === b[i]) same += 1; });
+    // 件数も比べる：案件ごとの 不足・期限切れ・確認が必要（画面の期限の一覧と同じ数え方）
+    const cnt = S.cases.map(cs => { const r = C.checkCase(cs, S.master, T); return {id: cs.id, k: [r.c.missing, r.c.expired, r.confirmTotal].join('/')}; });
+    const sameCnt = cnt.filter(x => { const row = out.list.find(l => l[2] === x.id); return row && [row[5], row[6], row[7]].join('/') === x.k; }).length;
+    // Gmail の取り込み（架空のメール2通）。上の比べとは別の、まっさらなお試しの表で動かす
+    const g2 = GasMock.load(GAS_CODE + '\n' + GAS_GMAIL, null, SM.GMAIL);
+    g2.setup(); g2.book.sheets['必要書類'].getRange(1, 1, tables.need.length, tables.need[0].length).setValues(tables.need); g2.book.sheets['案件'].getRange(1, 1, tables.cases.length, tables.cases[0].length).setValues(tables.cases);
+    const added = g2.importGmail();
+    const again = g2.importGmail();
+    g2.addMessage(0, {id: 'follow1', subject: 'Re: 【V-034】追加でお送りします', body: '', attachments: ['在職証明書_20261115.pdf']}); // 同じスレッドへの追送
+    const followed = g2.importGmail();
+    g2.book.sheets['設定'].getRange('B2').setValues([[C.fmt(T)]]);
+    const out2 = g2.checkAll();
+    return {out, mail: g.book.mails[0] || null, triggers: g.book.triggers.map(t => `${t.fn}：毎日 ${t.hour}時（${t.tz}）`), tz: g.book.tz, same, total: Math.max(a.length, b.length), sameCnt, totalCnt: cnt.length,
+      unchecked: S.cases.filter(c => !c.checkedAt).map(c => c.id), gmail: {added, again, followed, rows: g2.sheet('受領').slice(1).filter(r => r.some(v => v !== '')), noId: out2.out.filter(r => /どの案件の書類か分からない/.test(r[5])).length}};
+  }
+  function vGasResult(G) {
+    let h = `<div class="step" id="gasResult"><header><i>試</i>お試しの結果（画面の中のスプレッドシート）<span class="right">本物のGoogleではありません</span></header><div class="in">
+      <div class="band ${G.same === G.total && G.sameCnt === G.totalCnt ? 'okb' : ''}" id="gasCompare">GAS のコードが書いた「結果」${G.out.out.length}行のうち、この画面の判定（3）と状態が同じ：${G.same} / ${G.total} 行。案件ごとの件数（不足・期限切れ・確認が必要）も同じ：${G.sameCnt} / ${G.totalCnt} 件。トリガー：${E(G.triggers.join('、'))}。タイムゾーン：${E(G.tz)}</div>
+      ${G.unchecked.length ? `<p class="note">まだ 3 で突き合わせていない案件（${E(G.unchecked.join('・'))}）は「受領」が0件なので、書類が全部「不足」になります。</p>` : ''}
+      <p class="note"><b>期限一覧</b>（GAS が書いたもの）</p><div class="tw"><table class="t" id="gasList"><thead><tr>${['提出予定日', '残り日数', '案件ID', '受入れ企業', '在留資格', '不足', '期限切れ', '確認が必要', '知らせ', '受領'].map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>`;
+    G.out.list.forEach(r => { h += `<tr>${r.map((v, i) => `<td class="${(i === 8 && v) || (i >= 5 && i <= 7 && v > 0) || v === '読めない' ? 'red' : ''}">${E(v)}</td>`).join('')}</tr>`; });
+    h += `</tbody></table></div>`;
+    if (G.mail) h += `<p class="note"><b>送られるまとめのメール</b>（宛先：${E(G.mail.to)}・件名：${E(G.mail.subject)}）</p><pre class="mail">${E(G.mail.body)}</pre>`;
+    h += `<p class="note" style="margin-top:12px"><b>Gmail取り込み.gs のお試し</b>（架空のメール2通・別のまっさらな表で）：「受領」に ${G.gmail.added} 行を足しました（署名の画像らしいものは「対象外」で残す）。もう一度動かすと ${G.gmail.again} 行（メールIDで二度足さない）。同じスレッドへの追送を足して動かすと ${G.gmail.followed} 行。案件IDのない添付は「どの案件の書類か分からない」として結果に ${G.gmail.noId} 行出ます。ファイル名の日付は発行日とは限らないので「メモ」に参考として置きます。</p>
+      <div class="tw"><table class="t" id="gmailRows"><thead><tr>${C.RECEIPT_HEAD.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${G.gmail.rows.map(r => `<tr>${r.map(v => `<td class="${v === '不明' || /^（案件ID/.test(v) ? 'red' : ''}">${E(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    return h + `</div></div>`;
+  }
+
+  // ---------- 描画 ----------
+  function render() {
+    document.querySelectorAll('#tabs > button[data-tab]').forEach(b => { if (b.dataset.tab === S.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    $('#today').textContent = C.fmt(today());
+    $('#stamp').textContent = S.invSample ? '見本・架空のデータ' : '試作（業務は貼ったもの）';
+    const v = {inv: vInv, cls: vCls, doc: vDoc, prm: vPrm, tool: vTool}[S.tab] || vInv;
+    C.HEADCOUNT = S.headcount || 3; C.TODAY = today();
+    save();
+    const opened = [...document.querySelectorAll('details[id][open]')].map(d => d.id);
+    // 入力中の欄は、描き直しても入力位置を保つ
+    const ae = document.activeElement, keep = ae && ae.id && /^(INPUT|TEXTAREA)$/.test(ae.tagName) ? {id: ae.id, a: ae.selectionStart, b: ae.selectionEnd} : null;
+    $('#main').innerHTML = (UI.saveFail ? '<div class="band">このブラウザでは保存できません（閉じると入れた内容は消えます）。</div>' : '') + v() +
+      '<div class="row wipe-sp"><button class="btn sm plain" data-act="wipe">このブラウザの記録を消す</button></div>';
+    opened.forEach(id => { const d = document.getElementById(id); if (d) d.open = true; });
+    if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus(); try { el.setSelectionRange(keep.a, keep.b); } catch (e) { /* 選べない欄 */ } } }
+  }
+
+  // ---------- 操作 ----------
+  const findInv = id => S.inv.findIndex(r => r.id === id);
+  function applyCaseInput(cs) { /* 1 の文を変えたら、前の突き合わせは古いので知らせる */ if (cs.checkedAt) UI.docMsg[cs.id] = {bad: true, html: '1 の文が変わりました。もう一度 2 で拾い直してください（下の結果は前の文のものです）。'}; }
+  const ACT = {
+    wipe() { ask('このブラウザに置いた記録（貼った業務・書類・使った記録）を全部消して、見本に戻します。', '消して見本に戻す', () => { try { localStorage.removeItem(KEY); } catch (e) { /* なし */ } S = fresh(); Object.assign(UI, {openInv: null, paste: null, aiCls: null, docMsg: {}, docReply: {}, gas: null, masterMsg: null}); render(); toast('記録を消しました'); }); },
+    // 1
+    invOpen(a) { UI.openInv = UI.openInv === a.dataset.id ? null : a.dataset.id; render(); },
+    invUp(a) { const i = findInv(a.dataset.id); if (i > 0) { [S.inv[i - 1], S.inv[i]] = [S.inv[i], S.inv[i - 1]]; render(); } },
+    invDown(a) { const i = findInv(a.dataset.id); if (i >= 0 && i < S.inv.length - 1) { [S.inv[i + 1], S.inv[i]] = [S.inv[i], S.inv[i + 1]]; render(); } },
+    invAdd() { const r = {id: nextId('w'), name: '', owner: '', freq: '', minutes: '', tool: '', pain: ''}; S.inv.push(r); UI.openInv = r.id; render(); const el = document.querySelector(`[data-inv="name"][data-id="${r.id}"]`); if (el) { el.scrollIntoView({block: 'center'}); el.focus(); } },
+    invDel(a) {
+      const i = findInv(a.dataset.id); if (i < 0) return;
+      const prev = C.clone(S.inv), prevCls = C.clone(S.cls), name = S.inv[i].name || '（業務名が空）';
+      S.inv.splice(i, 1); delete S.cls[a.dataset.id]; UI.openInv = null; render();
+      toast(`「${name}」を消しました`, () => { S.inv = prev; S.cls = prevCls; });
+    },
+    invCsv() {
+      // 元の文字（頻度・1回の時間・人数）と、読んだ値を両方残す。月の時間は分の整数（行の和＝合計）
+      const rows = [['No.', '業務名', '担当', '頻度（元の文字）', '月の回数', '1回の時間（元の文字）', '1回の時間（分）', '人数', '月の時間（分）', '月の時間', '使う道具', '困りごと', '読み方', '合計に入らない理由']];
+      S.inv.forEach((r, i) => { const c = C.invCalc(r); rows.push([i + 1, r.name, r.owner, r.freq, c.perMonth != null ? c.perMonth : '', r.minutes, c.minutes != null ? c.minutes : '', c.people != null ? c.people : '', c.monthMin != null ? c.monthMin : '', c.monthMin != null ? C.hm(c.monthMin) : '', r.tool, r.pain, c.errs.length ? '' : c.how, c.errs.join('／')]); });
+      const t = C.invTotals(S.inv); rows.push(['', `合計（読めた ${t.counted}行）`, '', '', '', '', '', '', t.monthMin, C.hm(t.monthMin), '', '', '', t.excluded.length ? `No.${t.excluded.join('・')} は入っていない` : '']);
+      download(`業務の棚卸し_${stamp()}.csv`, C.toCSV(rows));
+    },
+    invSample() { ask('今の表を、見本（架空の会社）の業務に戻します。', '見本に戻す', () => { const prev = C.clone(S.inv), pc = C.clone(S.cls), ps = S.invSample; S.inv = C.clone(SM.INVENTORY); S.cls = {}; S.invSample = true; UI.aiCls = null; render(); toast('見本に戻しました', () => { S.inv = prev; S.cls = pc; S.invSample = ps; }); }); },
+    pasteOpen() { UI.paste = UI.paste || {text: '', parsed: null, map: {}, mode: 'replace', table: null}; render(); const el = $('#pasteText'); if (el) { el.scrollIntoView({block: 'center'}); el.focus(); } },
+    pasteClose() { UI.paste = null; render(); },
+    pasteRead() {
+      const P = UI.paste; const el = $('#pasteText'); if (el) P.text = el.value;
+      const table = C.parseTable(P.text);
+      P.err = ''; P.parsed = null;
+      if (!table.length) { P.err = '表が空です。Excel・スプレッドシートの表をコピーして貼ってください。'; render(); return; }
+      if (table.length < 2 && C.looksLikeHeader(table[0], C.INV_FIELDS)) { P.err = '見出しの行しかありません。業務の行も一緒に貼ってください。'; render(); return; }
+      P.table = table; P.parsed = C.tableToInv(table); P.map = Object.assign({}, P.parsed.map); P.err = ''; render();
+    },
+    pmode(a) { UI.paste.mode = a.value; },
+    pasteApply() {
+      const P = UI.paste, res = C.tableToInv(P.table, P.map);
+      if (res.missing.length) return;
+      const newRows = res.rows.map(r => Object.assign({id: nextId('w')}, r));
+      const doIt = () => {
+        const prev = C.clone(S.inv), pc = C.clone(S.cls), ps = S.invSample;
+        if (P.mode === 'append') S.inv = S.inv.concat(newRows); else { S.inv = newRows; S.cls = {}; }
+        UI.aiCls = null; UI.clsReply = ''; // 前の表に対するAIの返事は消す（番号がずれるため）
+        S.invSample = false; UI.paste = null; UI.openInv = null; UI.masterMsg = null; render();
+        toast(`${newRows.length}行を入れました`, () => { S.inv = prev; S.cls = pc; S.invSample = ps; });
+      };
+      if (P.mode === 'append') doIt(); else ask(`今の表（${S.inv.length}行）を、貼った ${newRows.length} 行で置き換えます。`, '置き換える', doIt);
+    },
+    // 2
+    clsOpen(a) { UI.openCls = UI.openCls === a.dataset.id ? null : a.dataset.id; render(); },
+    clsReset(a) { delete S.cls[a.dataset.id]; UI.openCls = null; render(); },
+    clsCopy() { UI.aiOpen = true; copy(C.buildClassifyPrompt(S.inv), '指示文'); },
+    clsSample() {
+      // 見本：AIの返事の例（今の表から作り、1行は業務名を言い換え、1行は返さない）
+      const R = C.classifyAll(S.inv, {});
+      const lines = ['番号\t業務名\t分類\tやりやすさ\t理由'];
+      R.list.forEach((x, i) => {
+        if (i === R.list.length - 1) return;
+        const name = i === 1 ? x.row.name.replace(/を作る$/, 'の作成') + '（言い換え）' : x.row.name;
+        const cat = x.cat === 'none' ? '人が残る' : C.CATS[x.cat];
+        lines.push([x.no, name, cat, x.cat === 'human' || x.cat === 'none' ? 0 : Math.max(1, x.ease), `${cat}が向く（見本の返事）`].join('\t'));
+      });
+      UI.clsReply = lines.join('\n'); UI.aiOpen = true; render(); toast('AIの返事の見本を入れました（1行は業務名の言い換え、1行は返していない）');
+    },
+    clsRead() {
+      const el = $('#clsReply'); if (el) UI.clsReply = el.value;
+      const res = C.parseClassifyReply(UI.clsReply, S.inv);
+      res.applied.forEach(x => { S.cls[x.id] = {cat: x.cat, ease: x.ease, reason: x.reason, src: 'AI'}; });
+      // 今回反映しなかった行：前回のAIの結果は消して決まりに戻す（表示と中身をそろえる）。人が決めたものは残す
+      res.notApplied.forEach(x => {
+        const o = S.cls[x.id];
+        if (o && o.src === 'AI') { delete S.cls[x.id]; x.now = '前回のAIの分け方を消して、決まりの分け方に戻しました'; }
+        else if (o && o.src === '人') x.now = '人が決めた分け方のまま';
+        else x.now = '決まりの分け方のまま';
+      });
+      UI.aiCls = res; UI.aiOpen = true; render();
+      const el2 = $('#clsResult'); if (el2) el2.scrollIntoView({block: 'center'});
+    },
+    clsUndoAI() { const prev = C.clone(S.cls); Object.keys(S.cls).forEach(k => { if (S.cls[k].src === 'AI') delete S.cls[k]; }); UI.aiCls = null; render(); toast('AIの分け方を取り消しました', () => { S.cls = prev; }); },
+    clsCsv() {
+      const R = C.classifyAll(S.inv, S.cls);
+      const rows = [['順位', 'No.', '業務', '担当', '区分', '月の時間（分）', '月の時間', 'やりやすさ', '点', '理由', '出どころ', '載せる道具']];
+      R.ranked.concat(R.list.filter(x => x.score == null)).forEach(x => rows.push([x.rank || '', x.no, x.row.name, x.row.owner, C.CATS[x.cat], x.min != null ? x.min : '', x.min != null ? C.hm(x.min) : '', x.ease || '', x.score != null ? x.score : '', x.reason, x.src, C.suggestTool(x).tool]));
+      download(`仕分け_${stamp()}.csv`, C.toCSV(rows));
+    },
+    // 3
+    caseSel(a) { S.cur = a.dataset.id; render(); const el = $('#caseArea'); if (el) el.scrollIntoView({block: 'start'}); },
+    caseClose() { S.cur = ''; render(); },
+    showNotes() { const d = $('#aiNotesBox'); if (d) { d.open = true; d.scrollIntoView({block: 'center'}); } },
+    caseAdd() {
+      let n = S.cases.length + 31, id;
+      do { id = `V-0${n}`; n += 1; } while (S.cases.some(c => c.id === id));
+      S.cases.push({id, company: '', person: '', status: S.master.statuses[0].id, deadline: '', expiry: '', owner: S.who || '', input: '', items: [], checkedAt: '', how: '', aiProblems: []});
+      S.cur = id; render(); const el = $('#caseArea'); if (el) el.scrollIntoView({block: 'start'});
+    },
+    caseDel() {
+      const cs = curCase(); if (!cs) return;
+      ask(`案件 ${cs.id} を消します。`, '消す', () => { const prev = C.clone(S.cases), pcur = S.cur; S.cases = S.cases.filter(c => c !== cs); S.cur = ''; render(); toast(`案件 ${cs.id} を消しました`, () => { S.cases = prev; S.cur = pcur; }); });
+    },
+    mailSample() { const cs = curCase(); cs.input = SM.MAILS[cs.id]; applyCaseInput(cs); render(); },
+    docCopy() { const cs = curCase(); copy(C.buildDocPrompt(cs, C.statusOf(S.master, cs.status), C.splitLines(cs.input)), '指示文'); },
+    docSample() { const cs = curCase(); UI.docReply[cs.id] = SM.AI_DOC_REPLY[cs.id]; render(); toast('AIの返事の見本を入れました（最後の1行はわざと元の文にない書類）'); },
+    docRead() {
+      const cs = curCase(), el = $('#docReply'); if (el) UI.docReply[cs.id] = el.value;
+      const text = UI.docReply[cs.id] || '';
+      if (!text.trim()) { UI.docMsg[cs.id] = {bad: true, html: 'AIの返事が空です。指示文をAIに貼り、返ってきた表をこの欄に貼ってください。'}; render(); return; }
+      const st = C.statusOf(S.master, cs.status), lines = C.splitLines(cs.input);
+      const res = C.parseDocReply(text, lines, st);
+      if (!res.returned) { UI.docMsg[cs.id] = {bad: true, html: '表として読めませんでした（タブ区切り・CSV・Markdownの表で貼ってください）。'}; render(); return; }
+      // AIが拾わなかった添付・反映しなかった行の添付は「何か読めない」として必ず残す（ファイル名から見える書類は選ぶ欄に先に入れておく）
+      const extra = res.unreferenced.map(u => { const g = C.docHits(st, u.src)[0]; return {line: u.line, src: u.src, doc: '不明', date: C.findDateText(u.src), state: '添付あり', note: u.why + (g ? `・ファイル名からは「${g.name}」に見える` : ''), guess: g ? g.name : '', origin: `照合（${u.why}）`}; });
+      cs.items = res.items.concat(extra);
+      cs.aiProblems = res.problems.map(p => ({raw: `貼った文の${p.line}行目：${p.raw}`, msg: p.msg}));
+      cs.checkedAt = new Date().toISOString(); cs.how = 'AIの返事を照合';
+      const bad = res.problems.length + extra.length;
+      const okRows = res.returned - res.problems.length;
+      cs.aiNotes = res.notes.map(n => ({line: n.srcLine, msg: n.msg}));
+      const guessN = res.items.filter(x => x.guess).length;
+      UI.docMsg[cs.id] = {bad: !!(bad || guessN), html: `AIの返事 ${res.returned}行 → 反映 ${okRows}行（${res.items.length}件）${res.problems.length ? `・反映しなかった ${res.problems.length}行（理由は3の下）` : ''}${extra.length ? `・確かめが要る添付 ${extra.length}件（「何か読めない」として3に出しました）` : ''}${guessN ? `・AIの推定で受領にしなかった ${guessN}件（確認が必要）` : ''}${res.notes.length ? `・日付を使わなかった／年を推定した ${res.notes.length}件（<button class="linkbtn" data-act="showNotes">どの行か見る</button>）` : ''}`};
+      render(); const r = $('#docResult'); if (r) r.scrollIntoView({block: 'start'});
+    },
+    docRule() {
+      const cs = curCase(), st = C.statusOf(S.master, cs.status);
+      cs.items = C.ruleExtract(C.splitLines(cs.input), st); cs.aiProblems = []; cs.aiNotes = []; cs.checkedAt = new Date().toISOString(); cs.how = '決まりで拾った（仮）';
+      UI.docMsg[cs.id] = {bad: false, html: `決まり（書類名・別名・ファイル名）で拾った<b>仮の結果</b>です（AIではありません）。${cs.items.length}件を拾いました。ファイル名のない行は「未着」、ファイル名の日付は発行日にせずメモ（参考）に置きます。`};
+      render(); const r = $('#docResult'); if (r) r.scrollIntoView({block: 'start'});
+    },
+    fixApply(a) {
+      const cs = curCase(), i = Number(a.dataset.i), it = cs.items[i];
+      const sel = document.querySelector(`[data-fix="doc"][data-i="${i}"]`), dt = document.querySelector(`[data-fix="date"][data-i="${i}"]`);
+      if (!sel || !sel.value) { toast('何の書類かを選んでください'); return; }
+      const newDate = dt ? dt.value.trim() : it.date;
+      const parts = String(it.note || '').split('／').filter(x => x && !/AIの推定|AIの書類名|何の書類|同じ行に/.test(x) && !(newDate !== it.date && /AIの日付|年を推定|ファイル名の日付/.test(x)));
+      parts.push('人が直した（書類）'); if (newDate !== it.date) parts.push('人が直した（日付）');
+      it.doc = sel.value; it.date = newDate; it.state = '添付あり'; it.origin = '人が決めた'; it.guess = ''; it.note = parts.join('／'); render();
+    },
+    fixIgnore(a) { const cs = curCase(), it = cs.items[Number(a.dataset.i)]; it.ignored = true; render(); toast(`「${it.src}」を対象外にしました（下に残ります）`); },
+    fixUnignore(a) { const cs = curCase(); cs.items[Number(a.dataset.i)].ignored = false; render(); },
+    probDone(a) { const cs = curCase(); const p = cs.aiProblems.splice(Number(a.dataset.i), 1)[0]; render(); toast('確かめた行を消しました', () => { cs.aiProblems.splice(Number(a.dataset.i), 0, p); }); },
+    itemDel(a) { const cs = curCase(), i = Number(a.dataset.i), it = cs.items[i]; cs.items.splice(i, 1); render(); toast(`「${it.src}」を一覧から消しました`, () => { cs.items.splice(i, 0, it); }); },
+    itemAdd() { const cs = curCase(); cs.items.push({line: 0, src: '（手で入れた）', doc: '不明', date: '', state: '添付あり', note: '', origin: '人が入れた'}); render(); const d = $('#itemTable'); if (d) { d.closest('details').open = true; } },
+    draftCopy() { const el = $('#draft'); copy(el ? el.textContent : '', '下書き'); },
+    // 結果の列は3つとも GAS の「結果」シートと同じ7列
+    resCsv() { const cs = curCase(), r = C.checkCase(cs, S.master, today()); download(`書類チェック_${cs.id}_${stamp()}.csv`, C.toCSV([RESULT_HEAD].concat(C.resultRows(cs, r)))); },
+    resAllCsv() {
+      const T = today(), rows = [RESULT_HEAD];
+      S.cases.forEach(cs => C.resultRows(cs, C.checkCase(cs, S.master, T)).forEach(x => rows.push(x)));
+      download(`書類チェック_全案件_${stamp()}.csv`, C.toCSV(rows));
+    },
+    resCopy() { const cs = curCase(), r = C.checkCase(cs, S.master, today()); copy(C.toTSV([RESULT_HEAD].concat(C.resultRows(cs, r))), '結果の表'); },
+    rcpCopy() { const cs = curCase(); copy(C.toTSV(C.receiptRows(cs)), `「受領」シート用の ${cs.items.length} 行`); },
+    rcpCsv() { const cs = curCase(); download(`受領_${cs.id}_${stamp()}.csv`, C.toCSV([C.RECEIPT_HEAD].concat(C.receiptRows(cs)))); },
+    sheetCsv() {
+      const t = C.sheetTables(S.master, S.cases, today());
+      download(`シート_必要書類_${stamp()}.csv`, C.toCSV(t.need));
+      setTimeout(() => download(`シート_案件_${stamp()}.csv`, C.toCSV(t.cases)), 400);
+      setTimeout(() => download(`シート_受領_${stamp()}.csv`, C.toCSV(t.got)), 800);
+    },
+    dlCsv() { download(`期限の一覧_${stamp()}.csv`, C.toCSV(dlRows())); },
+    dlCopy() { copy(C.toTSV(dlRows()), '期限の一覧'); },
+    masterApply() {
+      const el = $('#masterText'); if (el) UI.masterText = el.value;
+      const tb = C.parseTable(UI.masterText);
+      // 見出しのゆれを読み、読めない列は画面で当て直す（当て直した列があればそれを使う）
+      const forced = UI.masterParsed && UI.masterParsed.sig === JSON.stringify(tb[0] || []) ? UI.masterMap : null;
+      const res = C.tableToMaster(tb, forced);
+      UI.masterParsed = {headers: tb[0] || [], sig: JSON.stringify(tb[0] || [])}; UI.masterMap = Object.assign({}, res.map || {});
+      if (!res.master) { UI.masterMsg = {bad: true, html: E(res.problems.join('／'))}; render(); return; }
+      UI.masterMsg = null;
+      const readCols = C.MASTER_FIELDS.filter(f => res.map && res.map[f.key] != null).map(f => `${f.label}＝「${(tb[0] || [])[res.map[f.key]]}」`).join('、');
+      const merge = UI.masterMode === 'merge';
+      const nDocs = res.master.statuses.reduce((a, s) => a + s.docs.length, 0);
+      const msg = merge ? `貼った在留資格（${res.master.statuses.map(s => s.name).join('・')}）だけを足す・差し替えます（ほかの在留資格はそのまま）。書類 ${nDocs}行。` : `必要書類の表を、貼った表（在留資格 ${res.master.statuses.length}種・書類 ${nDocs}行）に全部置き換えます。`;
+      ask(msg + ` 読んだ列：${readCols}。` + (res.problems.length ? ' 次の行は入れない／確認が必要になります：' : ''), merge ? '足す・差し替える' : '置き換える', () => {
+        const prev = C.clone(S.master), ps = S.masterSample;
+        res.master.statuses.forEach(s => { const old = S.master.statuses.find(o => o.name === s.name); if (old) s.id = old.id; else s.id = nextId('s'); });
+        if (merge) { const keep = S.master.statuses.filter(o => !res.master.statuses.some(n => n.name === o.name)); S.master = {statuses: keep.concat(res.master.statuses)}; }
+        else S.master = res.master;
+        S.masterSample = false;
+        const lost = S.cases.filter(c => !C.statusOf(S.master, c.status)).map(c => c.id);
+        UI.masterMsg = {bad: !!(res.problems.length || lost.length), html: `${merge ? '足す・差し替えました' : '置き換えました'}。${res.problems.length ? `入れなかった・確認が必要な所：${E(res.problems.join('／'))}。` : ''}${res.notes.length ? `${E(res.notes.join('／'))}。` : ''}${lost.length ? `在留資格が新しい表にない案件：${E(lost.join('・'))}（受付票で選び直してください）。` : ''}${res.unused && res.unused.length ? `使わなかった列：${E(res.unused.join('、'))}。` : ''}`};
+        render(); toast('必要書類の表を直しました', () => { S.master = prev; S.masterSample = ps; UI.masterMsg = null; });
+      }, res.problems.concat(res.notes));
+    },
+    mmode(a) { UI.masterMode = a.value; },
+    masterCsv() { download(`必要書類の表_${stamp()}.csv`, C.toCSV(C.sheetTables(S.master, [], today()).need)); },
+    masterSample() { S.master = C.clone(SM.MASTER); S.masterSample = true; UI.masterMsg = null; UI.masterParsed = null; render(); },
+    // 4
+    prmOpen(a) { UI.openPrompt = UI.openPrompt === a.dataset.id ? null : a.dataset.id; render(); },
+    prmCopy(a) {
+      const p = S.prompts.find(x => x.id === a.dataset.id); if (!p) return;
+      S.usage.push({date: today(), who: S.who, pid: p.id}); render(); copy(p.body, `「${p.title}」`);
+    },
+    prmDel(a) { const i = S.prompts.findIndex(x => x.id === a.dataset.id); if (i < 0) return; const p = S.prompts[i]; S.prompts.splice(i, 1); UI.openPrompt = null; render(); toast(`「${p.title}」を消しました`, () => { S.prompts.splice(i, 0, p); }); },
+    prmAdd() {
+      const g = k => { const el = $('#np-' + k); return el ? el.value.trim() : ''; };
+      if (!g('title') || !g('body')) { toast('名前とプロンプトを入れてください'); return; }
+      const pii = C.findPII(g('body'));
+      const p = {id: nextId('p'), title: g('title'), task: g('task'), purpose: g('purpose'), input: g('input'), output: g('output'), check: g('check'), body: g('body')};
+      S.prompts.push(p); UI.openPrompt = p.id; render(); toast(pii.length ? `足しました。ただし個人情報らしい文字があります：${pii.join('・')}` : `「${p.title}」を足しました`);
+    },
+    useSample() {
+      const T = today(), plan = [['代表', 'p3', [0, 2, 5, 9]], ['代表', 'p4', [3, 10]], ['メンバーA', 'p1', [0, 1, 3, 6, 8, 12]], ['メンバーA', 'p2', [2, 7, 11]], ['メンバーA', 'p5', [1, 4, 6, 9, 13]]];
+      plan.forEach(([who, pid, days]) => days.forEach(d => S.usage.push({date: C.addDays(T, -d), who, pid, sample: true})));
+      render(); toast('見本の記録（架空）を入れました');
+    },
+    useClear() { const prev = C.clone(S.usage); S.usage = []; render(); toast('記録を消しました', () => { S.usage = prev; }); },
+    useCsv() { const rows = [['日付', '使った人', 'プロンプト', '見本']]; S.usage.forEach(l => { const p = S.prompts.find(x => x.id === l.pid); rows.push([C.fmt(l.date), l.who, p ? p.title : '（消したプロンプト）', l.sample ? '見本（架空）' : '']); }); download(`プロンプトの記録_${stamp()}.csv`, C.toCSV(rows)); },
+    // 5
+    gasRun() { UI.gas = gasRun(); render(); const el = $('#gasResult'); if (el) el.scrollIntoView({block: 'start'}); },
+    gasCopy() { copy(GAS_CODE, 'GAS のコード'); },
+    gasDl() { download('書類チェック.gs', GAS_CODE, 'text/plain'); },
+    gmailDl() { download('Gmail取り込み.gs', GAS_GMAIL, 'text/plain'); },
+  };
+  function dlRows() {
+    const T = today(), rows = [['提出予定日', '残り日数', '案件ID', '受入れ企業', '在留資格', '不足', '期限切れ', '確認が必要', '知らせ', '書類の突き合わせ']];
+    C.deadlineList(S.cases, S.master, T).forEach(x => {
+      rows.push([x.cs.deadline, x.days == null ? '読めない' : x.days, x.cs.id, x.cs.company, x.st ? x.st.name : '（表にない）', x.checked ? x.r.c.missing : '', x.checked ? x.r.c.expired : '', x.checked ? caseConfirm(x.cs, x.r) : '', x.dates.flags.map(f => f.msg).join('／'), x.checked ? x.cs.how : '未確認']);
+    });
+    return rows;
+  }
+
+  // ---------- イベント ----------
+  document.addEventListener('click', e => {
+    const tb = e.target.closest('[data-tab]');
+    if (tb) { S.tab = tb.dataset.tab; UI.openInv = null; UI.openCls = null; render(); window.scrollTo(0, 0); return; }
+    const a = e.target.closest('[data-act]');
+    if (!a || a.disabled) return;
+    if (a.closest('#modal')) return;
+    if (e.target.closest('input, select, textarea, label') && a.tagName === 'TR') return;
+    const fn = ACT[a.dataset.act];
+    if (fn) fn(a, e);
+  });
+  document.addEventListener('change', async e => {
+    const el = e.target;
+    if (el.dataset.inv) { const i = findInv(el.dataset.id); if (i >= 0) { S.inv[i][el.dataset.inv] = el.value; render(); } return; }
+    if (el.dataset.cls) {
+      const id = el.dataset.id, base = C.ruleClassify(S.inv.find(r => r.id === id) || {}), cur = S.cls[id] || {};
+      const item = C.classifyAll(S.inv, S.cls).list.find(x => x.id === id);
+      const o = Object.assign({cat: item.cat, ease: item.ease || C.ruleEase(item.row, item.cat).ease, reason: cur.reason || base.reason}, cur);
+      if (el.dataset.cls === 'cat') { o.cat = el.value; if (o.cat !== 'human' && !o.ease) o.ease = C.ruleEase(item.row, o.cat).ease; o.reason = (cur.reason || base.reason).replace(/^（人が区分を変えた）/, ''); o.reason = '（人が区分を変えた）' + o.reason; UI.openCls = id; }
+      if (el.dataset.cls === 'ease') o.ease = Number(el.value);
+      if (el.dataset.cls === 'reason') o.reason = el.value.trim() || base.reason;
+      o.src = '人'; S.cls[id] = o; render(); return;
+    }
+    if (el.dataset.mmap != null) { UI.masterMap[el.dataset.mmap] = el.value === '' ? null : Number(el.value); render(); return; }
+    if (el.dataset.map != null && UI.paste) { UI.paste.map[el.dataset.map] = el.value === '' ? null : Number(el.value); Object.keys(UI.paste.map).forEach(k => { if (k !== el.dataset.map && UI.paste.map[k] === UI.paste.map[el.dataset.map] && UI.paste.map[k] != null) UI.paste.map[k] = null; }); render(); return; }
+    if (el.id === 'pasteFile' && el.files[0]) { UI.paste.text = await readFileText(el.files[0]); const ta = $('#pasteText'); if (ta) ta.value = UI.paste.text; ACT.pasteRead(); return; }
+    if (el.dataset.case) {
+      const cs = curCase(), f = el.dataset.case;
+      if (f === 'id') { const v = el.value.trim(); if (!v || S.cases.some(c => c !== cs && c.id === v)) { toast(v ? `案件ID「${v}」はもうあります` : '案件IDが空です'); render(); return; } if (UI.docMsg[cs.id]) { UI.docMsg[v] = UI.docMsg[cs.id]; } cs.id = v; S.cur = v; }
+      else { cs[f] = el.value; if (f === 'input') applyCaseInput(cs); if (f === 'status' && cs.checkedAt) UI.docMsg[cs.id] = {bad: true, html: '在留資格を変えました。書類の名前が変わるので、2 で拾い直してください。'}; }
+      render(); return;
+    }
+    if (el.id === 'caseFiles' && el.files.length) { const cs = curCase(); const names = [...el.files].map(f => f.name); cs.input = (cs.input ? cs.input.replace(/\s+$/, '') + '\n' : '') + names.join('\n'); applyCaseInput(cs); render(); toast(`ファイル名を ${names.length} 件入れました（中身は読んでいません）`); return; }
+    if (el.dataset.item) {
+      const cs = curCase(), it = cs.items[Number(el.dataset.i)];
+      if (it) {
+        const f = el.dataset.item, label = {doc: '書類', date: '日付', state: '受領'}[f];
+        it[f] = el.value;
+        if (it.origin.indexOf('人') < 0) it.origin += '→人が直した';
+        // 人が日付を直したら「AIの日付は使わなかった」「年を推定した」のメモは消し、「人が直した（日付）」に置き換える
+        const parts = String(it.note || '').split('／').filter(x => x && !(f === 'date' && /AIの日付|年を推定|ファイル名の日付/.test(x)) && !(f === 'doc' && /AIの推定|AIの書類名/.test(x)) && x !== `人が直した（${label}）`);
+        parts.push(`人が直した（${label}）`);
+        it.note = parts.join('／');
+        if (f === 'doc') it.guess = '';
+        render();
+      }
+      return;
+    }
+    if (el.id === 'whoSel') { S.who = el.value; render(); return; }
+    if (el.dataset.snd) { S.sender[el.dataset.snd] = el.value.trim(); render(); return; }
+    if (el.dataset.pf) { const p = S.prompts.find(x => x.id === el.dataset.id); if (p) { p[el.dataset.pf] = el.value; if (el.dataset.pf === 'task') render(); else save(); toast(el.dataset.pf === 'task' ? '対象の業務を直しました' : 'プロンプトを直しました'); } return; }
+    if (el.id === 'headcount') { const n = Number(C.nfkc(el.value).trim()); if (!(Number.isInteger(n) && n >= 1 && n <= 50)) { toast('会社の人数は 1〜50 の整数で入れてください'); render(); return; } S.headcount = n; render(); return; }
+    if (el.id === 'todayOv') { const v = el.value.trim(); if (v && !C.parseDate(v)) { toast(`基準日：${C.parseDateEx(v).err}`); el.classList.add('bad'); return; } S.todayOv = v; render(); return; }
+  });
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (el.id === 'piiText') { const f = C.findPII(el.value); $('#piiRes').innerHTML = !el.value.trim() ? 'まだ何も入っていません。' : f.length ? `<span class="red">個人情報らしい文字：${E(f.join('・'))}。消すか「社員X」「A社」に置き換えてから貼ってください。</span>` : '見つかりませんでした。名前・住所・生年月日（数字だけの日付）は見つけられないので、最後は目で確かめてください。'; }
+    if (el.id === 'pasteText' && UI.paste) UI.paste.text = el.value;
+    if (el.id === 'clsReply') UI.clsReply = el.value;
+    if (el.id === 'docReply') UI.docReply[curCase().id] = el.value;
+    if (el.id === 'caseInput') { const cs = curCase(); cs.input = el.value; applyCaseInput(cs); if (!e.isComposing) scheduleRender(); } // 貼った・打ったらすぐ行数と次の段を出す（変換中は待つ）
+    if (el.id === 'masterText') UI.masterText = el.value;
+  });
+  function scheduleRender() { clearTimeout(UI.inputTimer); UI.inputTimer = setTimeout(render, 250); }
+  document.addEventListener('compositionend', e => { if (e.target.id === 'caseInput') scheduleRender(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) $('#modal').hidden = true; });
+
+  S = load();
+  window.__app = {get state() { return S; }, UI, render, gasRun};
+  render();
+})();
+</script>
+</body>
+</html>
