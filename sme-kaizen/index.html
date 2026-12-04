@@ -458,20 +458,25 @@ code { font: 12.5px var(--mono); background: #eff1f0; padding: 0 3px; }
   Core.hours = min => Math.round((min || 0) / 6) / 10;
   Core.invTotals = function (rows) {
     let min = 0, counted = 0;
-    const byOwner = {}, excluded = [];
+    // byOwner＝担当ごとの延べの時間。perPerson＝1人あたり（行ごとに 延べ÷その行の人数 を足す。人数4の行は4人で分けた1人分）
+    const byOwner = {}, perPerson = {}, heads = {}, excluded = [];
     rows.forEach((r, i) => {
       const c = Core.invCalc(r);
       if (c.monthMin == null) { excluded.push(i + 1); return; }
       counted += 1; min += c.monthMin;
       const o = String(r.owner || '').trim() || '担当なし';
       byOwner[o] = (byOwner[o] || 0) + c.monthMin;
+      perPerson[o] = (perPerson[o] || 0) + c.monthMin / (c.people || 1);
+      heads[o] = Math.max(heads[o] || 1, c.people || 1);
     });
+    Object.keys(perPerson).forEach(o => { perPerson[o] = Math.round(perPerson[o]); });
     // 同じ業務名の行
     const seen = {};
     rows.forEach((r, i) => { const k = normKey(r.name); if (k) (seen[k] = seen[k] || []).push(i + 1); });
     const dups = Object.values(seen).filter(a => a.length > 1).map(a => ({name: rows[a[0] - 1].name, nos: a}));
-    const over = Object.entries(byOwner).filter(([o, m]) => m > Core.OWNER_LIMIT_MIN && !/^\d+名$|担当なし/.test(o)).map(([o, m]) => ({owner: o, min: m}));
-    return {rows: rows.length, counted, excluded, monthMin: min, hours: Core.hours(min), byOwner, dups, over};
+    // 1人あたりで 160時間を超える担当だけ知らせる（部門・役割の延べの合計では判定しない）
+    const over = Object.entries(perPerson).filter(([o, m]) => m > Core.OWNER_LIMIT_MIN && !/^\d+名$|担当なし|^(全員|みんな|全社)$/.test(o)).map(([o, m]) => ({owner: o, min: m, total: byOwner[o], heads: heads[o]}));
+    return {rows: rows.length, counted, excluded, monthMin: min, hours: Core.hours(min), byOwner, perPerson, heads, dups, over};
   };
 
   // 貼り付けた表 → 棚卸しの行。map を渡せば見出しの自動判定より優先
@@ -768,7 +773,8 @@ code { font: 12.5px var(--mono); background: #eff1f0; padding: 0 3px; }
     L.push(`【業務】${row.name}${row.dept ? `（${row.dept}）` : ''}`);
     L.push(`担当：${row.owner || '—'}／頻度：${row.freq || '—'}${c.perMonth != null ? `（月${Math.round(c.perMonth * 100) / 100}回で計算）` : ''}`);
     L.push('');
-    L.push(`■ 今の流れ（As-Is）　人の時間 1回${c.a.human}分${c.monthAs != null ? `・月${Core.hm(c.monthAs)}` : ''}`);
+    const inv1 = Core.invCalc(row), nobe = inv1.people > 1 ? `（延べ：1回の時間${inv1.minutes}分×${inv1.people}人）` : '';
+    L.push(`■ 今の流れ（As-Is）　人の時間 1回${c.a.human}分${nobe}${c.monthAs != null ? `・月${Core.hm(c.monthAs)}` : ''}`);
     flow.asIs.forEach((s, i) => L.push(line(s, i)));
     L.push('');
     L.push(`■ これからの流れ（To-Be・見込み）　人の時間 1回${c.b.human}分${c.monthTo != null ? `・月${Core.hm(c.monthTo)}` : '（見込みが未入力の手順あり）'}`);
@@ -2124,7 +2130,7 @@ window.GAS_KATA = "/** @OnlyCurrentDoc */\n// 動く型（貼った業務から�
       <div class="sum"><div><small>業務</small><b>${rows.length}</b> 件</div><div class="k"><small>月の合計（読めた行）</small><b>${C.hm(tot.monthMin)}</b></div><div><small>部門ごと</small>${Object.entries(byDept).map(([d, m]) => `${E(d)} ${C.hm(m)}`).join('<br>') || '—'}</div>
       <div class="${tot.excluded.length ? 'red' : ''}"><small>合計に入っていない行</small><b>${tot.excluded.length}</b> 件${tot.excluded.length ? `（No.${tot.excluded.join('・')}）` : ''}</div></div>`;
     if (tot.excluded.length) h += `<div class="band">頻度・時間・人数が読めない行は合計に入れていません（黙って0にはしません）。赤の行を押して直してください。</div>`;
-    if (tot.over.length) h += `<div class="band" id="overBand">1人の月の時間が160時間を超えています：${tot.over.map(o => `${E(o.owner)} ${C.hm(o.min)}`).join('、')}。頻度・1回の時間・人数を確かめてください。</div>`;
+    if (tot.over.length) h += `<div class="band" id="overBand">1人あたりの月の時間が160時間を超えています：${tot.over.map(o => `${E(o.owner)} 1人あたり ${C.hm(o.min)}（延べ ${C.hm(o.total)}）`).join('、')}。頻度・1回の時間・人数を確かめてください。</div>`;
     if (tot.dups.length) h += `<div class="band" id="dupBand">同じ業務名の行があります：${tot.dups.map(d => `「${E(d.name)}」（No.${d.nos.join('・')}）`).join('、')}。二重に数えていないか確かめてください。</div>`;
     h += `<div class="tw"><table class="t fit" id="invTable"><thead><tr><th class="n">No.</th><th class="hide-sp">部門</th><th>業務名</th><th class="hide-sp">担当</th><th>頻度</th><th class="n">1回</th><th class="n">月の時間</th><th class="hide-sp">使う道具</th><th class="hide-sp">困りごと</th></tr></thead><tbody>`;
     rows.forEach((r, i) => {
@@ -2262,7 +2268,7 @@ window.GAS_KATA = "/** @OnlyCurrentDoc */\n// 動く型（貼った業務から�
     let h = `<section class="sheet" id="flowSheet"><div class="ttl"><span class="no">図3</span><h2>As-Is → To-Be の設計図</h2><span class="right">${S.invSample ? E(SM.COMPANY) : ''}</span></div>
       <div class="row noprint" style="margin-top:0"><label class="note pick" style="margin:0">業務を選ぶ <select id="flowSel" aria-label="業務を選ぶ">${R.ranked.concat(R.list.filter(x => x.score == null)).map(x => `<option value="${E(x.id)}" ${x.id === row.id ? 'selected' : ''}>${x.rank ? x.rank + '位 ' : '— '}${E(x.row.name || '（業務名が空）')}（${E(C.CATS[x.cat])}）</option>`).join('')}</select></label></div>
       <p class="note" id="flowRow"><b style="color:var(--ink)">${E(row.name)}</b>　${E(row.dept || '')}・${E(row.owner || '担当なし')}・${E(row.freq)}・1回${c1.minutes != null ? c1.minutes + '分' : '（読めない）'}${c1.people > 1 ? `×${c1.people}人` : ''}　${item ? catTag(item.cat) : ''}　<span id="flowSrc">${flow.src === 'AI' ? '手順：Claudeの返事を照合して入れた叩き台' : tpl && !flow.edited ? '手順：見本' : flow.edited ? '手順：手で直したもの' : '手順：棚卸しの1行だけ → <button class="linkbtn" data-act="flowAiOpen">Claudeで叩き台を作る</button>'}</span></p>
-      <div class="sum"><div><small>今（As-Is）人の時間・1回</small><b>${c.a.human}</b> 分（${flow.asIs.length}手順）</div><div class="k"><small>これから（To-Be）人の時間・1回（見込み）</small><b>${c.b.missing.length ? '—' : c.b.human}</b> 分（${flow.toBe.length}手順）</div>
+      <div class="sum"><div><small>今（As-Is）人の時間・1回${c1.people > 1 ? `（延べ ${c1.people}人分）` : ''}</small><b>${c.a.human}</b> 分（${flow.asIs.length}手順）${c1.people > 1 && c1.minutes != null ? `<div class="note" style="margin:0" id="perOnce">1回の時間 ${c1.minutes}分 × ${c1.people}人</div>` : ''}</div><div class="k"><small>これから（To-Be）人の時間・1回（見込み${c1.people > 1 ? '・延べ' : ''}）</small><b>${c.b.missing.length ? '—' : c.b.human}</b> 分（${flow.toBe.length}手順）</div>
         <div class="k"><small>月の人の時間（見込み）</small>${c.monthAs != null ? C.hm(c.monthAs) : '—'} → <b>${c.monthTo != null ? C.hm(c.monthTo) : '—'}</b></div><div class="${c.points.length ? '' : 'red'}"><small>人が残る判断ポイント</small><b>${c.points.length}</b> か所</div></div>`;
     if (c.warns.length) h += `<div class="band" id="flowWarn"><ul style="margin:0">${c.warns.map(w => `<li>${E(w)}</li>`).join('')}</ul></div>`;
     h += `<div class="flowbox asis"><header><b>今の流れ（As-Is）</b><span>聞き取りのとおり</span><span class="right">人 ${c.a.human}分／回</span></header><div class="tw">${C.flowSvg(flow.asIs, {label: '今の流れ'})}</div></div>
