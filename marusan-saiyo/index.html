@@ -8,23 +8,33 @@
 <style>
 /* 採用広報ボード：現場の紙の見た目（工事看板の表題・ハローワークの様式のような罫線・安全掲示の緑）。Webフォントは使わない */
 :root {
-  --wall: #E3E2DC;
+  /* v7：建設業でよく使われる画面（施工管理アプリ・ハローワーク・建設キャリアアップシステム）の配色に寄せた。
+     地は明るい灰（KANNAの地 #F4F2EF）、黒い太線はやめて灰の細線、主の緑はハローワークの緑、選んでいる印は案内の青 */
+  --wall: #F4F2EF;
   --paper: #FFFFFF;
-  --ink: #1B1B1B;
-  --sub: #4F5154;
-  --line: #1B1B1B;
-  --rule: #A3A39C;
-  --label: #EFEFEA;
-  --green: #0B6E3D;
-  --green-d: #075530;
-  --green-l: #E8F2EC;
-  --navy: #1C3A6B;
-  --red: #BF1D18;
-  --red-l: #FBEAEA;
+  --ink: #1F2124;
+  --sub: #565B61;
+  --line: #C3C8CE;
+  --edge: #8A9199;
+  --card: #D3D7DC;
+  --sep: #E4E6E9;
+  --form: #1B1B1B;
+  --rule: #C9CDD2;
+  --label: #F1EFEB;
+  --green: #1B8354;
+  --green-d: #146B44;
+  --green-l: #E4F3EA;
+  --green-b: #00A26A;
+  --navy: #1F4E8C;
+  --navy-l: #E8EFF8;
+  --red: #C62828;
+  --red-l: #FDECEC;
   --yellow: #F2C511;
-  --yellow-l: #FFF3BF;
+  --yellow-l: #FFF4C2;
   --yellow-d: #6E5300;
-  --gray: #7D8083;
+  --gray: #6B6F73;
+  --r: 6px;
+  --rc: 8px;
   --f: "BIZ UDPGothic", "BIZ UDGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
 }
 * { box-sizing: border-box; }
@@ -487,6 +497,266 @@ p.one { margin: 0 0 6px; font-size: 14px; }
   .fgroup .flow li:not(:last-child)::after { display: none; }
   .notice-line { font-size: 13.5px; }
 }
+/* ---- v6：文字と枠のあいだにゆとり（ボタン・印・切り替え・1行の枠を大きくし、文字は短く） ---- */
+.btn { gap: 6px; padding: 9px 20px; min-height: 44px; font-size: 15px; line-height: 1.35; white-space: nowrap; max-width: 100%; }
+.btn.s { min-height: 38px; padding: 6px 16px; font-size: 14px; }
+.btn.gnext { padding-left: 22px; padding-right: 22px; }
+.btn.primary.danger { background: var(--red); border-color: var(--red); color: #fff; }
+.btns { gap: 10px; margin-top: 12px; align-items: center; }
+.line-h .ord { gap: 4px; }
+.line-h .ord .btn { min-width: 38px; padding: 0 6px; }
+.stamp { padding: 2px 8px; line-height: 1.6; }
+.jsub { font-size: 13px; color: var(--sub); margin-left: 4px; }
+.judge-cell .jsub { white-space: nowrap; }
+.segb { padding: 8px 18px; min-height: 44px; font-size: 15px; }
+.seg-l { margin-right: 10px; }
+.selbar { gap: 10px 24px; padding: 10px 12px; }
+.inexp { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 14px; }
+.inexp-q { margin: 0; }
+.mtab { padding: 10px 20px; min-height: 46px; font-size: 15px; }
+.montab { padding: 8px 16px; min-height: 42px; }
+.tab { padding: 12px 14px 12px 12px; }
+.t-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tbadge { position: static; flex: 0 0 auto; padding: 1px 7px; }
+.t-sub { margin-top: 3px; }
+.line-h { padding: 8px 12px; min-height: 56px; gap: 8px 12px; }
+.line-b { padding: 12px 14px 14px; }
+.row-ctl { gap: 8px 16px; margin: 8px 0; }
+.chk { gap: 6px; }
+.row-ctl select { min-height: 40px; padding: 6px 10px; }
+.inline-in { padding: 8px 10px; min-height: 40px; }
+.file-in { width: 24em; max-width: 100%; }
+.file-in::file-selector-button { font: inherit; font-size: 14px; padding: 7px 16px; min-height: 38px; margin-right: 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--paper); color: var(--ink); cursor: pointer; }
+.sheet-h .no { min-width: 64px; padding: 8px 12px; }
+.sheet-h h2, .sheet-h h3 { padding: 10px 14px; }
+.sheet-h .right { gap: 8px; padding: 8px 12px; }
+.sheet-b { padding: 14px 16px; }
+.kpis > div { padding: 8px 14px; }
+.notice-line { padding: 8px 12px; }
+.guide { padding: 12px 14px; }
+.notebar { padding: 10px 14px; }
+.actions li, .check-steps li { padding-top: 10px; padding-bottom: 10px; }
+.actions li .btn { margin-top: 8px; }
+.dl-grid { gap: 10px; }
+/* はじめに：6つの枠を大きく（STEP1・STEP2を上の段、STEP3を下の段に。どの枠もほぼ同じ幅） */
+.flow-steps { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px 12px; }
+.flow-steps .fgroup:nth-child(3) { grid-column: 1 / -1; }
+.fstep { font-size: 14px; margin-bottom: 8px; padding-bottom: 5px; }
+.flow button, .fgroup .flow button { padding: 14px 18px; min-height: 78px; }
+.flow .fno, .fgroup .flow .fno { font-size: 16px; }
+.flow .fs { font-size: 13px; margin-top: 4px; }
+.quick-steps { gap: 12px; }
+.qbtn { padding: 14px 18px; gap: 6px; }
+.qbtn b { font-size: 16px; line-height: 1.45; }
+.qbtn .qno { width: 28px; height: 28px; line-height: 26px; }
+@media (max-width: 760px) {
+  .flow-steps { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .mtab { padding: 8px 12px; font-size: 14px; min-height: 44px; }
+  .segb { padding: 8px 14px; }
+  .sheet-b { padding: 12px; }
+  .line-h { padding: 8px 10px; }
+  .btn { padding-left: 16px; padding-right: 16px; }
+  .btn.s { padding-left: 14px; padding-right: 14px; }
+}
+@media (max-width: 620px) {
+  /* 並べ替えのある行（言いかえ・採用の計画）：1段目＝番号・▲▼・名前、2段目＝説明、3段目＝使う・直す */
+  .line-h:has(.ord) .ttl { flex: 1 1 0; min-width: 7em; }
+  .line-h:has(.ord) .chk, .line-h:has(.ord) > .btn { order: 6; }
+  .line-h:has(.ord) > .btn:last-child { margin-left: auto; }
+}
+@media (max-width: 380px) { .btn { white-space: normal; } }
+/* ---- v7：角に丸み（ボタン・入力 6px／枠 8px／印 4px）と、明るい配色 ---- */
+/* 枠（カード）は薄い灰、押せるもの（ボタン・入力）は見分けられる濃さの灰（白地に3:1以上） */
+.sidenav, .sheet, .selbar, .media-block, .notebar, .talk, .imp-res, .ai-steps > li, .aires, .actions li, .check-steps li, .howto { border-color: var(--card); }
+.sheet-h { border-bottom-color: var(--sep); }
+.sheet-h .no { border-right-color: var(--sep); }
+.btn, .segb, .menu-btn, .ask input, .line-b input[type=text], .form-row input, .form-row textarea, .inline-in, .row-ctl select, .rules-in input, .tbl input[type=number], .tbl input[type=text] { border-color: var(--edge); }
+.btn:hover, .segb:hover { background: #F6F5F2; }
+.btn.primary:hover { background: var(--green-d); }
+.st-ok, .st-green { color: var(--green-d); }
+/* 求人票の欄と紹介カードは、紙の様式どおり黒い線のまま */
+.hwform th, .hwform td { border-color: var(--form); }
+.hwtitle { border-color: var(--form); }
+/* 角の丸み */
+.btn, .menu-btn, .file-in::file-selector-button { border-radius: var(--r); }
+.ask input, .line-b input[type=text], .form-row input, .form-row textarea, .inline-in, .row-ctl select, .rules-in input, .voice-in, .hw-in, .fld-t, .two-col textarea, .adlab textarea, .rw textarea { border-radius: var(--r); }
+.tbl input[type=number], .tbl input[type=text] { border-radius: 4px; }
+.stamp, .tbadge, .badge, .mtab .dot, .guide b.gno, .askgroup, .head3, .rule-line, .notice-line { border-radius: 4px; }
+.qbtn .qno { border-radius: 4px; }
+.sheet, .sidenav, .selbar, .media-block, .guide, .inexp, .qbtn, .notebar, .talk, .imp-res, .howto, .aires { border-radius: var(--rc); }
+.sidenav { overflow: hidden; }
+.sheet-h { border-radius: var(--rc) var(--rc) 0 0; }
+.sheet-h .no { border-top-left-radius: calc(var(--rc) - 1px); }
+.guide { overflow: hidden; }
+/* 見出しだけの枠（閉じた状態）は、見出しの下の線をなくして角をそろえる */
+.sheet-h:last-child { border-bottom: 0; border-radius: var(--rc); }
+.sheet-h:last-child .no { border-bottom-left-radius: calc(var(--rc) - 1px); }
+/* 数が合わない欄の赤い枠は、灰の枠より先に効かせる */
+.tbl input.bad, .tbl input[type=number].bad, .tbl input[type=text].bad { border-color: var(--red); }
+/* 1件1行の並び：外枠を丸め、行の間は薄い線 */
+.lines { border: 1px solid var(--card); border-radius: var(--rc); overflow: hidden; }
+.line { border: 0; border-bottom: 1px solid var(--sep); }
+.line:last-child { border-bottom: 0; }
+/* 並びの外にある1行（仕事の中身）は、それだけで丸い枠 */
+:not(.lines) > .line { border: 1px solid var(--card); border-radius: var(--rc); overflow: hidden; }
+/* 見出しの左の札（依頼・①-1 など）は案内の青 */
+.sheet-h .no { background: var(--navy-l); color: var(--navy); }
+/* はじめに：STEP1〜3 は青い札 */
+.fstep b { display: inline-block; background: var(--navy); color: #fff; padding: 1px 8px; border-radius: 4px; margin-right: 8px; }
+/* 続きの箱（手順・次の一手・AIの手順）は、最初と最後の角を丸める */
+.ai-steps > li:first-child, .actions li:first-child, .check-steps li:first-child { border-top-left-radius: var(--rc); border-top-right-radius: var(--rc); }
+.ai-steps > li:last-child, .actions li:last-child, .check-steps li:last-child { border-bottom-left-radius: var(--rc); border-bottom-right-radius: var(--rc); }
+.check-steps li { overflow: hidden; }
+/* 切り替え（職種・狙う人など）：1つずつ離した丸い札。選んでいるものは案内の青 */
+.segb { margin: 3px 6px 3px 0; border-radius: var(--r); }
+.segb.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.segb.on:hover { background: var(--navy); }
+/* 数のまとめ：1つずつ離した箱 */
+.kpis { gap: 8px; }
+.kpis > div { margin: 0; border-color: var(--card); border-radius: var(--r); }
+/* 原稿・月のタブ：上の角を丸めたつまみ。選んでいるタブは上に緑の帯 */
+.mtabs { gap: 4px; border-bottom: 2px solid var(--edge); }
+.mtab { margin: 0; border-color: var(--card); background: #ECEAE6; border-radius: var(--r) var(--r) 0 0; }
+.mtab.on { border-color: var(--edge); background: var(--paper); box-shadow: inset 0 3px 0 var(--green-b), 0 2px 0 var(--paper); }
+.mon-tabs { gap: 4px; }
+.montab { margin: 0; border-color: var(--card); background: #ECEAE6; border-radius: var(--r) var(--r) 0 0; }
+.montab.on { border-color: var(--edge); background: var(--paper); box-shadow: inset 0 3px 0 var(--green-b); }
+/* 横のタブ：選んでいるタブは明るい緑の帯 */
+.tab { border-bottom-color: var(--sep); }
+.tab.on { border-left-color: var(--green-b); }
+.tab:hover { background: #F7F6F3; }
+/* はじめに：6つの枠は離して丸め、矢印はすき間に */
+.fgroup .flow { gap: 10px; }
+.flow button, .fgroup .flow button { margin: 0; border-color: var(--card); border-radius: var(--rc); }
+.flow button:hover { border-color: var(--green); background: var(--green-l); }
+.flow li:not(:last-child)::after { right: -16px; border-left-color: var(--edge); }
+.fstep { border-bottom-color: var(--navy); }
+/* はじめての3分：緑の枠（AIの道は青の点線） */
+.qbtn { border-color: var(--green); }
+.qbtn:hover { background: var(--green-l); }
+.qbtn.alt { border-color: var(--navy); }
+.qbtn.alt:hover { background: var(--navy-l); }
+.inexp { border-color: #E6CD5C; }
+.line.off, .tbl tr.off td, .rw tr.off td { background: #F5F4F1; }
+@media (max-width: 860px) { .sidenav { border-radius: 0; } }
+@media (max-width: 620px) {
+  .flow button, .fgroup .flow button { margin: 0; }
+  #sumTable tr, #cellTable tr { border-color: var(--card); border-radius: var(--rc); overflow: hidden; }
+}
+/* ---- v8：本人の参考画面に合わせた（白い地。左＝線画アイコン＋丸い書体、選んでいるタブは青緑→紺のグラデーションの丸い帯。
+   メイン＝水色の細い枠の白いカード・大きく太い見出し・ゆったりした行間）。青緑は白い文字が読める濃さに少しだけ下げた ---- */
+:root {
+  --wall: #FFFFFF;
+  --ink: #1A1C1E;
+  --sub: #55606A;
+  --navy: #2B3157;
+  --navy-l: #ECEEF5;
+  --teal: #2A9490;
+  --teal-d: #1F7470;
+  --teal-l: #EAF5F4;
+  --grad: linear-gradient(90deg, #2A9490 0%, #2B3157 100%);
+  --card: #D6E6EE;
+  --edge: #7A95A3;
+  --sep: #EAF1F5;
+  --line: #CFDDE4;
+  --label: #F3F8FA;
+  --r: 10px;
+  --rc: 16px;
+  --round: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "ヒラギノ丸ゴ ProN", "BIZ UDPGothic", "Meiryo", sans-serif;
+  --f: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "BIZ UDPGothic", "Meiryo", sans-serif;
+}
+@media screen { body { line-height: 1.75; } }
+:focus-visible { outline-color: var(--teal); }
+.sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.layout { grid-template-columns: 262px minmax(0, 1fr); gap: 24px; margin-top: 18px; max-width: 1320px; }
+.top-in { max-width: 1288px; }
+/* 左のタブ */
+.sidenav { border: 0; background: transparent; border-radius: 0; overflow: visible; padding: 2px 0 0; }
+.nav-head { background: transparent; color: var(--sub); font-family: var(--round); font-size: 12px; font-weight: 700; letter-spacing: .14em; padding: 2px 18px 6px; }
+.nav-close svg { stroke: var(--ink); }
+#tabs { display: flex; flex-direction: column; gap: 4px; }
+.navstep { margin: 14px 18px 2px; font-family: var(--round); font-size: 11.5px; line-height: 1.5; color: var(--sub); letter-spacing: .06em; }
+.navstep b { color: var(--teal-d); margin-right: 6px; }
+.tab { display: flex; align-items: center; gap: 12px; border: 0; border-radius: 999px; background: transparent; padding: 12px 18px; font-family: var(--round); font-size: 14.5px; font-weight: 700; letter-spacing: .03em; color: #414141; line-height: 1.4; }
+.tab .t-label { white-space: nowrap; }
+.tab:hover { background: #F1F6F8; }
+.tab.on { border: 0; background: var(--grad); color: #fff; }
+.tab .t-ico { flex: 0 0 auto; width: 20px; height: 20px; }
+.tab .t-row { flex: 1 1 auto; min-width: 0; }
+.tbadge { border-radius: 999px; padding: 0 7px; font-family: var(--f); font-size: 11px; letter-spacing: 0; }
+.tab.on .tbadge { background: #fff; }
+.nav-note { padding: 16px 18px; line-height: 1.6; }
+/* メインのカード */
+.sheet { border: 1px solid var(--card); border-radius: var(--rc); margin: 0 0 20px; }
+.sheet-h { border-bottom: 0; align-items: center; gap: 8px 12px; padding: 20px 24px 4px; flex-wrap: wrap; }
+.sheet-h:last-child { padding-bottom: 20px; }
+.sheet-h .no { flex: 0 0 auto; min-width: 0; border: 0; border-radius: 999px; background: var(--teal-l); color: var(--teal-d); padding: 3px 12px; font-size: 12.5px; letter-spacing: .04em; }
+.sheet-h:last-child .no, .sheet-h .no { border-radius: 999px; }
+.sheet-h h2, .sheet-h h3 { padding: 0; font-size: 20px; font-weight: 700; letter-spacing: .02em; line-height: 1.45; }
+.sheet-h .right { padding: 0; gap: 8px; }
+.sheet-b { padding: 12px 24px 24px; }
+h3.sub { border-left: 0; padding-left: 0; font-size: 16px; }
+.lead { font-size: 15.5px; line-height: 1.85; }
+.selbar, .media-block, .notebar, .talk, .imp-res, .howto, .aires, .inexp, .ai-steps > li, .actions li, .check-steps li { border-color: var(--card); }
+.selbar { border-radius: var(--rc); padding: 12px 16px; }
+.notebar, .talk, .imp-res, .howto, .aires, .media-block { border-radius: 12px; }
+.notice-line { border-left: 4px solid var(--teal); background: var(--teal-l); border-radius: 10px; padding: 10px 14px; }
+/* ボタン・切り替え：丸い形。主のボタンは左のタブと同じグラデーション */
+.btn { border-radius: 999px; border-color: var(--edge); }
+.btn:hover, .segb:hover { background: #F1F6F8; }
+.btn.primary { background: var(--grad); border-color: transparent; color: #fff; }
+.btn.primary:hover { background: var(--grad); filter: brightness(1.1); }
+.btn.primary.danger { background: var(--red); border-color: var(--red); filter: none; }
+.segb { border-radius: 999px; border-color: var(--edge); }
+.segb.on, .segb.on:hover { background: var(--navy); border-color: var(--navy); color: #fff; }
+.menu-btn { border-color: var(--card); border-radius: 14px; }
+/* 原稿・月の切り替えも丸い札 */
+.mtabs { border-bottom: 0; gap: 8px; margin: 0 0 16px; }
+.mtab, .mtab.on { border: 1px solid var(--edge); border-radius: 999px; box-shadow: none; }
+.mtab { background: var(--paper); }
+.mtab.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.mon-tabs { gap: 8px; margin: 0 0 12px; }
+.montab, .montab.on { border: 1px solid var(--edge); border-radius: 999px; box-shadow: none; }
+.montab { background: var(--paper); }
+.montab.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+/* 入力欄 */
+.ask input, .line-b input[type=text], .form-row input, .form-row textarea, .inline-in, .row-ctl select, .rules-in input { border-color: var(--edge); border-radius: var(--r); }
+.voice-in, .hw-in, .fld-t, .two-col textarea, .adlab textarea, .rw textarea { border-radius: var(--r); }
+.file-in::file-selector-button { border-color: var(--edge); border-radius: 999px; }
+/* 1件1行の並び・表・数のまとめ */
+.lines, :not(.lines) > .line { border-color: var(--card); border-radius: 14px; }
+.line { border-bottom-color: var(--sep); }
+.line-b { background: #FAFCFD; border-top-color: var(--sep); }
+.line.off, .tbl tr.off td, .rw tr.off td { background: #F7F9FA; }
+.tbl th, .tbl td { border-color: var(--line); }
+.kpis > div { border-color: var(--card); border-radius: 12px; }
+/* はじめに */
+.fstep { border-bottom: 0; color: var(--sub); margin-bottom: 10px; }
+.fstep b { background: var(--teal-l); color: var(--teal-d); border-radius: 999px; padding: 2px 12px; }
+.flow button, .fgroup .flow button { border-color: var(--card); border-radius: 14px; }
+.flow button:hover { border-color: var(--teal); background: var(--teal-l); }
+.flow li:not(:last-child)::after { border-left-color: var(--teal); }
+.qbtn { border: 1px solid var(--card); border-radius: var(--rc); padding: 18px 20px; gap: 8px; }
+.qbtn:hover { border-color: var(--teal); background: var(--teal-l); }
+.qbtn .qno { width: 30px; height: 30px; line-height: 30px; border: 0; border-radius: 999px; background: var(--grad); color: #fff; }
+.qbtn.alt { border: 1px dashed var(--edge); }
+.qbtn.alt .qno { background: var(--navy); }
+.qbtn.alt:hover { border-color: var(--navy); background: var(--navy-l); }
+.guide { border-radius: var(--rc); }
+@media (max-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .sidenav { background: var(--paper); padding: 10px 10px 16px; box-shadow: 6px 0 24px rgba(20, 35, 50, .14); }
+  .nav-head { padding: 8px 12px 6px; }
+}
+@media (max-width: 620px) {
+  .sheet-h { padding: 16px 16px 2px; }
+  .sheet-h:last-child { padding-bottom: 16px; }
+  .sheet-h .right { border-top: 0; padding: 4px 0 0; }
+  .sheet-b { padding: 10px 16px 18px; }
+  .sheet-h h2, .sheet-h h3 { font-size: 18px; }
+}
 /* ---- 印刷（A4。印刷のときは #printRoot だけを出す） ---- */
 #printRoot { display: none; }
 @page { size: A4; margin: 12mm; }
@@ -498,7 +768,7 @@ p.one { margin: 0 0 6px; font-size: 14px; }
   .p-page { page-break-after: always; break-after: page; }
   .p-page:last-child { page-break-after: auto; break-after: auto; }
 }
-.p-page { color: #000; font-family: var(--f); }
+.p-page { color: #000; font-family: "BIZ UDPGothic", "BIZ UDGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif; }
 .p-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #000; padding-bottom: 3px; margin-bottom: 6px; }
 .p-head h1 { margin: 0; font-size: 14pt; letter-spacing: .1em; }
 .p-head .p-meta { font-size: 8.5pt; text-align: right; line-height: 1.4; }
@@ -1971,6 +2241,8 @@ p.one { margin: 0 0 6px; font-size: 14px; }
     toast(okCopy ? 'コピーしました' : 'コピーできませんでした。文を選んでコピーしてください');
   }
   const stamp = (cls, text) => `<span class="stamp ${e(cls)}">${e(text)}</span>`;
+  // 長い印：「本体（くわしく）」の（）の中は印の外に小さく出す（印の中の文字を短くする）
+  const stampX = (cls, text) => { const i = text.indexOf('（'); return i > 0 && text.endsWith('）') ? stamp(cls, text.slice(0, i)) + `<span class="jsub">${e(text.slice(i))}</span>` : stamp(cls, text); };
   const ymd = () => TODAY.replace(/-/g, '');
   const sel = () => state.sel;
   const curKey = () => C.key(state.sel.job, state.sel.persona);
@@ -1984,15 +2256,27 @@ p.one { margin: 0 0 6px; font-size: 14px; }
 
   /* ---- タブ ---- */
   const TABS = [
-    {id: 'home', label: 'はじめに', sub: 'はじめての3分'},
-    {id: 'facts', label: '① 会社の事実', sub: 'STEP1 募集文の事実・聞き取り'},
-    {id: 'rewrite', label: '② 狙う人と言いかえ', sub: 'STEP1 事実→意味→将来'},
-    {id: 'plan', label: '採用の計画', sub: 'STEP2 順番・経路・月の目標'},
-    {id: 'drafts', label: '③ 求人原稿', sub: 'STEP3 求人票・Indeed・SNSほか'},
-    {id: 'log', label: '④ 応募経路の記録表', sub: 'STEP3 経路ごとの数と次の一手'},
-    {id: 'review', label: '⑤ 月1回の見直し', sub: 'STEP3 社内で回す手順・印刷'},
-    {id: 'settings', label: '設定・書き出し', sub: 'CSV・取り込み・表示'},
+    {id: 'home', label: 'はじめに', sub: 'はじめての3分', icon: 'home'},
+    {id: 'facts', label: '① 会社の事実', sub: 'STEP1 事実と聞き取り', icon: 'facts', step: 0},
+    {id: 'rewrite', label: '② 狙う人と言いかえ', sub: 'STEP1 事実→意味→将来', icon: 'rewrite', step: 0},
+    {id: 'plan', label: '採用の計画', sub: 'STEP2 経路と月の目標', icon: 'plan', step: 1},
+    {id: 'drafts', label: '③ 求人原稿', sub: 'STEP3 求人票・Indeed・SNS', icon: 'drafts', step: 2},
+    {id: 'log', label: '④ 応募経路の記録表', sub: 'STEP3 経路ごとの数', icon: 'log', step: 2},
+    {id: 'review', label: '⑤ 月1回の見直し', sub: 'STEP3 社内で回す', icon: 'review', step: 2},
+    {id: 'settings', label: '設定・書き出し', sub: 'CSV・取り込み・表示', icon: 'settings'},
   ];
+  // 左のタブの線画アイコン（24×24・線だけ。外のファイルは読まない）
+  const ICONS = {
+    home: '<path d="M3.5 11.5 12 4.5l8.5 7"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/>',
+    facts: '<path d="M4 20.5h16"/><path d="M6 20.5V5.5h8v15"/><path d="M14 10.5h4v10"/><path d="M8.5 9h3M8.5 12.5h3M8.5 16h3"/>',
+    rewrite: '<path d="M4.5 5.5h15v9.5h-8l-4.5 3.5V15H4.5z"/><path d="M8.5 9.5h7M8.5 12h4.5"/>',
+    plan: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+    drafts: '<path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/>',
+    log: '<path d="M4 20h16"/><path d="M7 16.5v-4M12 16.5v-9M17 16.5V10"/>',
+    review: '<path d="M19.5 12a7.5 7.5 0 0 1-13 5.1"/><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1"/><path d="M17.5 3.5V7H14"/><path d="M6.5 20.5V17H10"/>',
+    settings: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
+  };
+  const icon = k => `<svg class="t-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k] || ''}</svg>`;
   function tabBadge(id) {
     if (id === 'facts') { const n = askLeft(sel().job); return n ? `<span class="tbadge yellow">聞き取り${e(n)}</span>` : ''; }
     if (id === 'drafts') { const a = C.checkAll(state, sel().job, sel().persona); return a.red ? `<span class="tbadge red">赤${e(a.red)}</span>` : ''; }
@@ -2001,7 +2285,14 @@ p.one { margin: 0 0 6px; font-size: 14px; }
     return '';
   }
   function renderNav() {
-    $('#tabs').innerHTML = TABS.map(t => `<button type="button" role="tab" id="tab-${e(t.id)}" class="tab${ui.tab === t.id ? ' on' : ''}" aria-selected="${ui.tab === t.id ? 'true' : 'false'}" aria-controls="panel-${e(t.id)}" data-act="tab" data-tab="${e(t.id)}"><span class="t-label">${e(t.label)}</span><span class="t-sub">${e(t.sub)}</span>${tabBadge(t.id)}</button>`).join('');
+    // STEPの見出しは目で見る区切り（読み上げはタブの中の小さい説明で伝える）
+    let prev;
+    $('#tabs').innerHTML = TABS.map(t => {
+      const g = t.step === undefined ? null : HOME_STEPS[t.step];
+      const head = g && t.step !== prev ? `<p class="navstep" aria-hidden="true"><b>${e(g.step)}</b>${e(g.name)}</p>` : '';
+      prev = t.step;
+      return `${head}<button type="button" role="tab" id="tab-${e(t.id)}" class="tab${ui.tab === t.id ? ' on' : ''}" aria-selected="${ui.tab === t.id ? 'true' : 'false'}" aria-controls="panel-${e(t.id)}" data-act="tab" data-tab="${e(t.id)}">${icon(t.icon)}<span class="t-row"><span class="t-label">${e(t.label)}</span>${tabBadge(t.id)}</span><span class="t-sub sr">${e(t.sub)}</span></button>`;
+    }).join('');
   }
   function setTab(id, focusSel) {
     ui.tab = id;
@@ -2062,19 +2353,19 @@ p.one { margin: 0 0 6px; font-size: 14px; }
   // はじめにの枠：募集のSTEP1〜3のまとまりで並べ、枠の中は「何ができるか」を短く
   const HOME_STEPS = [
     {step: 'STEP1', name: '聞き取り・言語化', items: [
-      {tab: 'facts', no: '① 会社の事実', s: '募集文の事実と、聞き取りの答えを入れる'},
-      {tab: 'rewrite', no: '② 狙う人と言いかえ', s: '事実を、狙う人の目線の言葉にする'}]},
+      {tab: 'facts', no: '① 会社の事実', s: '募集文の事実と聞き取り'},
+      {tab: 'rewrite', no: '② 狙う人と言いかえ', s: '狙う人の言葉にする'}]},
     {step: 'STEP2', name: '方針・経路', items: [
-      {tab: 'plan', no: '採用の計画', s: 'だれを・どの経路で・何人、月ごとに決める'}]},
+      {tab: 'plan', no: '採用の計画', s: 'だれを・どの経路で・何人'}]},
     {step: 'STEP3', name: '原稿・記録・見直し', items: [
-      {tab: 'drafts', no: '③ 求人原稿', s: '求人票・Indeed・SNS・紹介カードの下書き'},
-      {tab: 'log', no: '④ 応募経路の記録表', s: '経路ごとの応募・面接・採用を記録する'},
-      {tab: 'review', no: '⑤ 月1回の見直し', s: '数を見て、次の一手を1つ決める'}]},
+      {tab: 'drafts', no: '③ 求人原稿', s: '求人票・Indeed・SNS・カード'},
+      {tab: 'log', no: '④ 応募経路の記録表', s: '経路ごとの応募と採用'},
+      {tab: 'review', no: '⑤ 月1回の見直し', s: '次の一手を1つ決める'}]},
   ];
   function renderHome() {
     return `
     <div class="sheet">
-      <div class="sheet-h"><span class="no">依頼</span><h2>このボードでできること</h2><div class="right"><a class="btn s" id="planPdf" href="plan.pdf" target="_blank" rel="noopener">進め方の資料（PDF・A4 2枚）</a></div></div>
+      <div class="sheet-h"><span class="no">依頼</span><h2>このボードでできること</h2><div class="right"><a class="btn s" id="planPdf" href="plan.pdf" target="_blank" rel="noopener">進め方の資料（PDF）</a></div></div>
       <div class="sheet-b">
         <p class="lead">会社の隠れた魅力を求職者の目線で言葉にし、狙う人に届く求人原稿を作り、経路ごとの反応を記録して次の一手を決める。</p>
         <p class="notice-line" id="homeNotice">会社のことは募集文の事実だけで作り、給与・休日など募集文にないことは『聞き取り待ち』で空けています。言いかえの文は仮で、社員の言葉に置きかえます。</p>
@@ -2085,11 +2376,11 @@ p.one { margin: 0 0 6px; font-size: 14px; }
       <div class="sheet-h"><span class="no">3分</span><h2>はじめての3分（3つのボタン）</h2></div>
       <div class="sheet-b">
         <div class="quick-steps">
-          <button type="button" class="qbtn" data-act="quick" data-n="1"><span class="qno">1</span><b>事実を、狙う人向けに言いかえる</b><span class="qs">重機オペレーター×20代の未経験</span></button>
-          <button type="button" class="qbtn" data-act="quick" data-n="2"><span class="qno">2</span><b>求人原稿にする</b><span class="qs">求人票の字数・Indeed・SNS・紹介カード</span></button>
-          <button type="button" class="qbtn" data-act="quick" data-n="3"><span class="qno">3</span><b>反応を記録して、次の一手を見る</b><span class="qs">${state.sample ? '見本の数字は架空' : '自社の記録表'}</span></button>
+          <button type="button" class="qbtn" data-act="quick" data-n="1"><span class="qno">1</span><b>狙う人向けに言いかえる</b><span class="qs">重機オペレーター×20代の未経験</span></button>
+          <button type="button" class="qbtn" data-act="quick" data-n="2"><span class="qno">2</span><b>求人原稿にする</b><span class="qs">求人票・Indeed・SNS・カード</span></button>
+          <button type="button" class="qbtn" data-act="quick" data-n="3"><span class="qno">3</span><b>記録して次の一手を見る</b><span class="qs">${state.sample ? '見本の数字は架空' : '自社の記録表'}</span></button>
         </div>
-        <div class="quick-alt"><button type="button" class="qbtn alt" data-act="quick" data-n="4"><span class="qno">別</span><b>AIで言いかえる道（見本の返答で2分）</b><span class="qs">指示文をコピー → 答えを貼る → 自動で確かめて原稿へ</span></button></div>
+        <div class="quick-alt"><button type="button" class="qbtn alt" data-act="quick" data-n="4"><span class="qno">別</span><b>AIで言いかえる（見本で2分）</b><span class="qs">指示文をコピー → 答えを貼る → 原稿へ</span></button></div>
       </div>
     </div>
     <div class="sheet">
@@ -2201,7 +2492,7 @@ p.one { margin: 0 0 6px; font-size: 14px; }
       <div class="sheet-b">
         <p class="one">気がかり（仮説）：${e(P.worry.map(w => w.replace(/（募集文：[^）]*）/, '')).join('／'))}</p>
         <p class="one">言いかえの順番：<b>前提</b>（事実）→ <b>理由</b>（その人にとっての意味）→ <b>あなたにとっての将来</b>。原稿に年齢は書きません。</p>
-        ${s.persona === 'y20' ? `<div class="inexp" id="inexpBox"><b>未経験の人も採りますか？</b>（採る条件は御社が決めます。決めるまで「未経験可」とは書きません）${[['yes', '採る'], ['no', '採らない'], ['', 'まだ決めていない']].map(([v, l]) => `<button type="button" class="segb${(v === 'yes' && C.inexpOf(state, s.job) === true) || (v === 'no' && C.inexpOf(state, s.job) === false) || (v === '' && C.inexpOf(state, s.job) === null) ? ' on' : ''}" data-act="inexp" data-v="${e(v)}">${e(l)}</button>`).join('')}</div>` : ''}
+        ${s.persona === 'y20' ? `<div class="inexp" id="inexpBox"><p class="inexp-q"><b>未経験の人も採りますか？</b>（採る条件は御社が決めます。決めるまで「未経験可」とは書きません）</p><div class="seg">${[['yes', '採る'], ['no', '採らない'], ['', 'まだ決めていない']].map(([v, l]) => `<button type="button" class="segb${(v === 'yes' && C.inexpOf(state, s.job) === true) || (v === 'no' && C.inexpOf(state, s.job) === false) || (v === '' && C.inexpOf(state, s.job) === null) ? ' on' : ''}" data-act="inexp" data-v="${e(v)}">${e(l)}</button>`).join('')}</div></div>` : ''}
         <div class="line" data-jobline="1"><div class="line-h"><b class="ttl">仕事の中身</b><span class="sum">${e(customJob || J.base)}</span>${toggleBtn('job', '直す')}</div>
           <div class="line-b"${isOpen('job') ? '' : ' hidden'}><textarea class="fld-t" rows="2" data-inp="jobText" data-chg="jobTextDone" data-fk="jobtext" maxlength="400" aria-label="仕事の中身">${e(customJob || J.base)}</textarea>${customJob ? '<button type="button" class="btn s" data-act="jobTextReset">元の例に戻す</button>' : ''}</div></div>
       </div>
@@ -2237,7 +2528,7 @@ p.one { margin: 0 0 6px; font-size: 14px; }
       </div>
       <div class="line-b"${isOpen(k) ? '' : ' hidden'}>
         <div class="row-ctl" role="group" aria-label="使う経路">${state.log.channels.map(c => `<label class="chk"><input type="checkbox" data-chg="planCh" data-id="${e(id)}" data-ch="${e(c.id)}" data-fk="pc-${e(id)}-${e(c.id)}" ${x.channels.includes(c.id) ? 'checked' : ''}> ${e(c.name)}</label>`).join('')}</div>
-        <div class="row-ctl"><label>目標 <input type="number" min="0" max="20" step="1" class="inline-in num-in" data-chg="planTarget" data-id="${e(id)}" data-fk="pt-${e(id)}" value="${e(x.target)}" aria-label="${e(C.JOBS[x.job].name + '×' + C.PERSONAS[x.persona].name)}の目標の人数"> 人</label><button type="button" class="btn s" data-act="planGoRw" data-id="${e(id)}">②で伝えることを直す</button></div>
+        <div class="row-ctl"><label>目標 <input type="number" min="0" max="20" step="1" class="inline-in num-in" data-chg="planTarget" data-id="${e(id)}" data-fk="pt-${e(id)}" value="${e(x.target)}" aria-label="${e(C.JOBS[x.job].name + '×' + C.PERSONAS[x.persona].name)}の目標の人数"> 人</label><button type="button" class="btn s" data-act="planGoRw" data-id="${e(id)}">伝えることを直す</button></div>
         <p class="small">伝えること（②の上から3つ）：${e(tl.join('／') || '—')}</p>
       </div>
     </div>`;
@@ -2249,7 +2540,7 @@ p.one { margin: 0 0 6px; font-size: 14px; }
     const opts = [...new Set([12, 18, 24, pl.months])].sort((a, b) => a - b);
     return `
     <div class="sheet">
-      <div class="sheet-h"><span class="no">計画-1</span><h2>採用の計画（STEP2）</h2><div class="right"><button type="button" class="btn s" data-act="dl" data-kind="plan">CSV</button><button type="button" class="btn primary" data-act="print" data-kind="plan">計画を印刷（A4・1枚）</button></div></div>
+      <div class="sheet-h"><span class="no">計画-1</span><h2>採用の計画（STEP2）</h2><div class="right"><button type="button" class="btn s" data-act="dl" data-kind="plan">CSV</button><button type="button" class="btn primary" data-act="print" data-kind="plan">計画を印刷</button></div></div>
       <div class="sheet-b">
         ${state.sample ? '<p class="notebar">見本の計画（順番・経路・人数の割り振り）は仮、採用の数は架空です。</p>' : ''}
         <p class="one">目標：${e(C.COMPANY.target)}（募集文）。どの職種×狙う人から、どの経路で採るかを決め、月ごとの目標と④の採用数を比べます。</p>
@@ -2304,7 +2595,7 @@ p.one { margin: 0 0 6px; font-size: 14px; }
     const changed = ov && ov.base !== gen[f.id];
     const src = ov ? (ov.src === 'ai' ? 'AIの返答から入れた文' : ov.src === 'sample' ? '見本の返答から入れた文（AIの答えではありません）' : '手で直した文') : '';
     return `<textarea id="f-${e(f.id)}" class="fld-t${ck.over ? ' over' : ''}" rows="${e(rows)}" data-inp="field" data-chg="fieldDone" data-fid="${e(f.id)}" data-fk="f-${e(f.id)}" spellcheck="false" aria-label="${e(label || f.label)}">${e(f.text)}</textarea>
-      <div class="fmeta">${metaHTML(f.id, ck)}<span>${ov ? `<span class="edited-tag">${e(src)}${changed ? '（②・①が変わっています）' : ''}</span> <button type="button" class="btn s" data-act="resetField" data-fid="${e(f.id)}">②から作り直す</button>` : ''}</span></div>
+      <div class="fmeta">${metaHTML(f.id, ck)}<span>${ov ? `<span class="edited-tag">${e(src)}${changed ? '（②・①が変わっています）' : ''}</span> <button type="button" class="btn s" data-act="resetField" data-fid="${e(f.id)}">作り直す</button>` : ''}</span></div>
       <div id="w-${e(f.id)}">${warnHTML(f.id, ck)}</div>`;
   }
   function cardHTML(gen) {
@@ -2340,7 +2631,7 @@ p.one { margin: 0 0 6px; font-size: 14px; }
         <tr><th>求人に関する特記事項</th><td>${fieldBlock(F('hwNote'), g, 10)}</td></tr>
       </table></div>
       <p class="pack">仕事の内容：${e(g.packing.inJob.map(nameOf).join('・') || 'なし')}／特記事項：${e(g.packing.inNote.map(nameOf).join('・') || 'なし')}${g.packing.shortened.length ? '（短い形：' + e(g.packing.shortened.map(nameOf).join('・')) + '）' : ''}${g.packing.left.length ? `／<span class="ph">入りきらない：${e(g.packing.left.map(nameOf).join('・'))}</span>` : ''}</p>
-      <div class="btns"><button type="button" class="btn primary" data-act="print" data-kind="hw">求人票の下書きを印刷（A4）</button><button type="button" class="btn" data-act="copyMedia" data-m="hw">文をコピー</button></div>
+      <div class="btns"><button type="button" class="btn primary" data-act="print" data-kind="hw">求人票を印刷</button><button type="button" class="btn" data-act="copyMedia" data-m="hw">文をコピー</button></div>
       <p class="src">字数の上限：${e(C.SOURCES.hw.name)}。改行も1字に数えます。</p>`;
     } else if (ui.media === 'indeed') {
       body = `<div class="media-block"><h3>Indeed（職種名と本文）</h3>
@@ -2361,7 +2652,7 @@ p.one { margin: 0 0 6px; font-size: 14px; }
       const t = all.gen.talk;
       body = `<div class="media-block"><h3>社員紹介カード（社員が知り合いに渡す紙・A6）</h3>
         <div class="cardwrap">
-          <div>${cardHTML(all.gen)}<div class="btns"><button type="button" class="btn primary" data-act="print" data-kind="card">印刷（A4に4枚）</button></div></div>
+          <div>${cardHTML(all.gen)}<div class="btns"><button type="button" class="btn primary" data-act="print" data-kind="card">カードを印刷</button></div></div>
           <div>
             <div class="fld"><label for="f-cardPoints">3つの点（1行に1つ）</label>${fieldBlock(F('cardPoints'), all.gen, 3)}</div>
             <div class="fld"><label for="f-cardMsg">ひとこと（あなたにとっての将来）</label>${fieldBlock(F('cardMsg'), all.gen, 2)}</div>
@@ -2372,7 +2663,7 @@ p.one { margin: 0 0 6px; font-size: 14px; }
         </div></div>`;
     }
     return `${selBar()}
-    <div class="status-line">${all.red ? stamp('st-red', '赤 ' + all.red + '欄') : stamp('st-ok', '字数・書き方 OK')} ${all.ph ? stamp('st-ask', '聞き取り待ち ' + all.ph + 'か所') : stamp('st-ok', '聞き取り待ちなし')} ${all.fields.some(f => f.check.words.length) ? stamp('st-red', '年齢・性別の言葉があります（赤・黄の欄を直す）') : '<span class="muted" id="ageOk">原稿に年齢・性別の言葉はありません</span>'}</div>
+    <div class="status-line">${all.red ? stamp('st-red', '赤 ' + all.red + '欄') : stamp('st-ok', '字数・書き方 OK')} ${all.ph ? stamp('st-ask', '聞き取り待ち ' + all.ph + 'か所') : stamp('st-ok', '聞き取り待ちなし')} ${all.fields.some(f => f.check.words.length) ? stampX('st-red', '年齢・性別の言葉があります（赤・黄の欄を直す）') : '<span class="muted" id="ageOk">原稿に年齢・性別の言葉はありません</span>'}</div>
     <div class="mtabs" role="tablist">${tabs.map(m => `<button type="button" role="tab" class="mtab${ui.media === m ? ' on' : ''}" aria-selected="${ui.media === m ? 'true' : 'false'}" data-act="media" data-m="${e(m)}">${e(C.MEDIA[m])}${redBy(m) ? `<span class="dot">${e(redBy(m))}</span>` : ''}</button>`).join('')}</div>
     ${body}`;
   }
@@ -2425,7 +2716,7 @@ p.one { margin: 0 0 6px; font-size: 14px; }
         ${res.dup.length ? `<p class="muted">同じ見出しの2つ目は使っていません：${e(res.dup.join('・'))}</p>` : ''}
         ${res.notes.length ? `<p class="muted">${e(res.notes.join('／'))}</p>` : ''}
         ${fids.map(aiBlock).join('')}
-        <div class="btns"><button type="button" class="btn primary${ui.aiConfirm ? ' danger' : ''}" data-act="aiInsert" ${picked ? '' : 'disabled'}>${e(ui.aiConfirm ? '赤のある欄が入っています。もう一度押すと入れます' : '選んだ欄を原稿に入れる（' + picked + '欄）')}</button></div>
+        <div class="btns"><button type="button" class="btn primary${ui.aiConfirm ? ' danger' : ''}" data-act="aiInsert" ${picked ? '' : 'disabled'}>${e(ui.aiConfirm ? 'もう一度押すと入れます' : '原稿に入れる（' + picked + '欄）')}</button>${ui.aiConfirm ? '<span class="ph" id="aiConfirmNote">赤のある欄が入っています</span>' : ''}</div>
         ${ui.ai.inserted.length ? `<p class="notebar" id="aiDone">原稿に入れた欄：${e(ui.ai.inserted.map(fid => { const f = C.FIELDS.find(x => x.id === fid); return C.MEDIA[f.media] + '：' + f.label; }).join('／'))}</p>` : ''}`;
     }
     return `<div class="media-block ai">
@@ -2435,9 +2726,9 @@ p.one { margin: 0 0 6px; font-size: 14px; }
         <li><b>1　指示文をコピーする</b> <span class="muted">（事実カード・了承した現場の声・職種と狙う人・決まりだけ。名前は入れない）</span>
           <textarea id="aiPrompt" class="fld-t prompt" rows="7" readonly aria-label="AIに渡す指示文">${e(pr.text)}</textarea>
           <div class="btns"><button type="button" class="btn${step === 1 ? ' primary' : ''}" data-act="aiCopy">指示文をコピー</button>${pr.masked ? `<span class="muted">名前らしき言葉を「社員」に置きかえました（${e(pr.masked)}か所）</span>` : ''}</div></li>
-        <li><b>2　AIの答えを貼る</b>${ui.ai.isSample ? ' ' + stamp('st-yellow', '見本の返答（このボードが作った見本。AIの答えではありません）') : ''}
+        <li><b>2　AIの答えを貼る</b>${ui.ai.isSample ? ' ' + stampX('st-yellow', '見本の返答（このボードが作った見本。AIの答えではありません）') : ''}
           <textarea id="aiAnswer" class="fld-t" rows="6" data-inp="aiAnswer" data-fk="aiAnswer" spellcheck="false" placeholder="AIの答えをここに貼る（【職種】…の見出しつきのまま）" aria-label="AIの答え">${e(ui.ai.answer)}</textarea>
-          <div class="btns"><button type="button" class="btn${step === 2 ? ' primary' : ''}" data-act="aiCheck">返答を確かめる</button><button type="button" class="btn" data-act="aiSample">見本の返答を入れる</button>${ui.ai.answer ? '<button type="button" class="btn s" data-act="aiClear">消す</button>' : ''}</div>
+          <div class="btns"><button type="button" class="btn${step === 2 ? ' primary' : ''}" data-act="aiCheck">返答を確かめる</button><button type="button" class="btn" data-act="aiSample">見本を入れる</button>${ui.ai.answer ? '<button type="button" class="btn s" data-act="aiClear">消す</button>' : ''}</div>
           ${ui.ai.isSample ? '<p class="muted">見本には、わざと2か所の引っかかり（事実にない月給の額・休日の言い切り）を入れています。</p>' : ''}</li>
         <li><b>3　自動の確かめ（このボードが決まりで行う）</b> <span class="muted">字数・年齢と性別・事実カードにない数字と言い切り・【聞き取り待ち】</span>
           ${resHTML || '<p class="muted">答えを貼って「返答を確かめる」を押すと、欄ごとの結果が出ます。</p>'}</li>
@@ -2497,7 +2788,7 @@ p.one { margin: 0 0 6px; font-size: 14px; }
         <div class="tablewrap"><table class="tbl" id="sumTable">
           <thead><tr><th>経路</th><th>出した月</th><th>応募</th><th>面接</th><th>採用</th><th>定着</th><th>応募→面接</th><th>面接→採用</th><th>費用</th><th>状態と次の一手</th></tr></thead>
           <tbody>${rv.rows.map(x => `<tr data-ch="${e(x.id)}"><td class="l" data-label="経路"><b>${e(x.name)}</b></td><td class="n" data-label="出した月">${e(x.onMonths)}</td><td class="n" data-label="応募">${e(x.apply)}</td><td class="n" data-label="面接">${e(x.interview)}</td><td class="n" data-label="採用">${e(x.hire)}</td><td class="n" data-label="定着">${e(x.stayKnown ? x.stay + '/' + x.stayKnown : '—')}</td><td class="n" data-label="応募→面接">${e(C.fmtRate(x.interview, x.apply))}</td><td class="n" data-label="面接→採用">${e(C.fmtRate(x.hire, x.interview))}</td><td class="n" data-label="費用">${e(x.cost ? C.yen(x.cost) : '—')}</td>
-            <td class="judge-cell" data-label="状態と次の一手">${stamp(judgeCls(x.judge.priority), x.judge.title)}<span class="act">${e(x.judge.action)}</span></td></tr>`).join('')}</tbody>
+            <td class="judge-cell" data-label="状態と次の一手">${stampX(judgeCls(x.judge.priority), x.judge.title)}<span class="act">${e(x.judge.action)}</span></td></tr>`).join('')}</tbody>
         </table></div>
         <p class="muted">応募した月の行に、その人のその後（面接・採用・入社3か月後の定着）を数えます。</p>
       </div>
@@ -2516,7 +2807,7 @@ p.one { margin: 0 0 6px; font-size: 14px; }
           }).join('')}</tbody>
         </table></div>
         ${errCells.length ? `<p class="cellerr">数が合いません：${e(errCells.join('／'))}</p>` : ''}
-        <div class="btns"><input type="text" id="newCh" maxlength="20" placeholder="経路の名前（例：求人誌）" aria-label="足す経路の名前" class="inline-in"><button type="button" class="btn s" data-act="addCh">経路を足す</button>${ms.length > 1 && isMonthEmpty(ui.month) ? `<button type="button" class="btn s danger" data-act="delMonth" data-m="${e(ui.month)}">この月を消す（空のときだけ）</button>` : ''}</div>
+        <div class="btns"><input type="text" id="newCh" maxlength="20" placeholder="経路の名前（例：求人誌）" aria-label="足す経路の名前" class="inline-in"><button type="button" class="btn s" data-act="addCh">経路を足す</button>${ms.length > 1 && isMonthEmpty(ui.month) ? `<button type="button" class="btn s danger" data-act="delMonth" data-m="${e(ui.month)}">この月を消す</button>` : ''}</div>
       </div>
     </div>
     <div class="sheet">
@@ -2576,7 +2867,7 @@ p.one { margin: 0 0 6px; font-size: 14px; }
   function renderSettings() {
     const imp = ui.logImport;
     const st = S();
-    const conf = (k, label, warn) => `<button type="button" class="btn${ui.confirm === k ? ' danger' : ''}" data-act="reset" data-k="${e(k)}">${e(ui.confirm === k ? 'もう一度押すと' + warn : label)}</button>`;
+    const conf = (k, label, verb, warn) => `<button type="button" class="btn${ui.confirm === k ? ' danger' : ''}" data-act="reset" data-k="${e(k)}">${e(ui.confirm === k ? 'もう一度押すと' + verb : label)}</button>${ui.confirm === k ? `<span class="ph">${e(warn)}</span>` : ''}`;
     return `
     <div class="sheet">
       <div class="sheet-h"><span class="no">表示</span><h2>印刷の見出しと表示</h2></div>
@@ -2587,7 +2878,7 @@ p.one { margin: 0 0 6px; font-size: 14px; }
       </div>
     </div>
     <div class="sheet">
-      <div class="sheet-h"><span class="no">書出</span><h2>CSV・テキストで書き出す</h2><div class="right">${toggleBtn('set:map', 'どの表に何を置くか')}</div></div>
+      <div class="sheet-h"><span class="no">書出</span><h2>CSV・テキストで書き出す</h2><div class="right">${toggleBtn('set:map', '表の中身を見る')}</div></div>
       <div class="sheet-b">
         <div class="dl-grid">
           <button type="button" class="btn" data-act="dl" data-kind="drafts">求人原稿（全部）</button>
@@ -2623,18 +2914,18 @@ p.one { margin: 0 0 6px; font-size: 14px; }
     <div class="sheet">
       <div class="sheet-h"><span class="no">控え</span><h2>バックアップ（別の端末で続ける）</h2></div>
       <div class="sheet-b">
-        <div class="btns"><button type="button" class="btn" data-act="dl" data-kind="backup">書き出す（.json）</button><input type="file" id="bkFile" class="file-in" accept=".json,application/json" data-chg="bkFile" aria-label="バックアップのファイルを選ぶ"></div>
+        <div class="btns"><button type="button" class="btn" data-act="dl" data-kind="backup">書き出す</button><input type="file" id="bkFile" class="file-in" accept=".json,application/json" data-chg="bkFile" aria-label="バックアップのファイルを選ぶ"></div>
         ${ui.backupMsg ? `<p class="${ui.pendingBackup ? '' : 'ph'}" id="bkMsg">${e(ui.backupMsg)}</p>` : ''}
-        ${ui.pendingBackup ? `<div class="btns"><button type="button" class="btn primary" data-act="applyBackup">今の記録を置きかえる</button><button type="button" class="btn" data-act="cancelBackup">やめる</button></div>` : ''}
+        ${ui.pendingBackup ? `<div class="btns"><button type="button" class="btn primary" data-act="applyBackup">置きかえる</button><button type="button" class="btn" data-act="cancelBackup">やめる</button></div>` : ''}
         <p class="muted">読み込む前に形・値の範囲・スクリプトのような文字を確かめ、合わないファイルは理由を出して断ります。</p>
       </div>
     </div>
     <div class="sheet">
       <div class="sheet-h"><span class="no">消す</span><h2>見本を消す・戻す</h2></div>
       <div class="sheet-b">
-        <div class="reset-row">${conf('log', '見本の記録表と見直しの記録だけ消す', '記録表と見直しの記録が消えます')}<span class="muted">聞き取りの答え・現場の声・言いかえ・原稿・採用の計画・表示は残ります（計画の始める月は計画の画面で直せます）。</span></div>
-        <div class="reset-row">${conf('sample', '見本の状態に戻す', '入れたものが見本に戻ります')}<span class="muted">入れた答え・直した文・記録はすべて見本に戻ります。</span></div>
-        <div class="reset-row">${conf('empty', 'すべて空にする', '聞き取りの答えまで消えます')}<span class="muted">聞き取りの答え・現場の声・直した文・記録が消えます（募集文の事実・型・基準は残る）。</span></div>
+        <div class="reset-row">${conf('log', '記録表と見直しを消す', '消えます', '記録表と見直しの記録が消えます')}<span class="muted">聞き取りの答え・現場の声・言いかえ・原稿・採用の計画・表示は残ります（計画の始める月は計画の画面で直せます）。</span></div>
+        <div class="reset-row">${conf('sample', '見本に戻す', '戻ります', '入れたものが見本に戻ります')}<span class="muted">入れた答え・直した文・記録はすべて見本に戻ります。</span></div>
+        <div class="reset-row">${conf('empty', 'すべて空にする', '消えます', '聞き取りの答えまで消えます')}<span class="muted">聞き取りの答え・現場の声・直した文・記録が消えます（募集文の事実・型・基準は残る）。</span></div>
       </div>
     </div>
     <div class="sheet">
