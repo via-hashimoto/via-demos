@@ -1,0 +1,2201 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>見積もりロジックの整理とPoC検証（デモ）</title>
+<style>
+/* 見積もりロジックの整理とPoC検証（デモ）— 見た目
+   考え方：工事内訳書・数量計算書・工程表。白い紙に黒い罫線（外枠・区切りは太線、中は細線）。
+   項目名の欄は薄い地色。数字は右寄せ。状態の色は JIS 安全色だけ（黄赤 #EE7800＝確認が要る・文字は黒／緑 #00845B＝OK）。
+   角丸・グラデーション・影・絵文字は使わない。書体は BIZ UDPゴシック → ヒラギノ（Webフォントは読まない）。 */
+:root{
+  --paper:#fff;
+  --ink:#000;
+  --sub:#4a4a4a;          /* 補足の文字（白地で8.9:1） */
+  --head:#ececec;         /* 項目名の欄・見出しの行 */
+  --head2:#f6f6f6;
+  --rule:#9a9a9a;         /* 細い罫 */
+  --rule-in:#707070;      /* 入力欄の枠 */
+  --caution:#ee7800;      /* JIS 黄赤 */
+  --caution-tx:#8f4700;   /* 黄赤の文字（白地で6.6:1） */
+  --caution-bg:#fff0df;
+  --ok:#00845b;           /* JIS 緑 */
+  --ok-tx:#006747;
+  --ok-bg:#e5f3ec;
+  --input:#fffbe6;        /* 入力欄（帳票の記入欄） */
+  --ui:"BIZ UDPGothic","BIZ UDGothic","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
+  --num:"BIZ UDGothic","BIZ UDPGothic","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
+  --code:"BIZ UDGothic","Osaka-Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--ui);font-size:15px;line-height:1.7;overflow-wrap:anywhere}
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure{margin:0}
+ul,ol{padding:0;list-style:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.sub{color:var(--sub)}
+.small{font-size:12.5px}
+.nowrap{white-space:nowrap}
+
+/* ---------------------------------------------------------------- 表題（帳票の頭） */
+.hd{display:flex;flex-wrap:wrap;align-items:stretch;border-bottom:3px double var(--ink);padding:14px 24px 12px;gap:10px 24px}
+.hd-t{flex:1;min-width:0}
+.hd-kicker{font-size:12.5px;color:var(--sub);letter-spacing:.08em}
+h1{font-size:22px;line-height:1.35;letter-spacing:.04em}
+.hd-demo{display:inline-block;font-size:12px;font-weight:700;border:1.5px solid var(--ink);padding:0 8px;margin-left:10px;vertical-align:4px;letter-spacing:.2em}
+.hd-tb{display:grid;grid-template-columns:repeat(3,auto);border:1.5px solid var(--ink);align-self:center}
+.hd-tb>div{position:relative;padding:15px 12px 3px;border-right:1px solid var(--ink);min-width:86px}
+.hd-tb>div:last-child{border-right:0}
+.hd-tb dt{position:absolute;top:2px;left:6px;font-size:10.5px;color:var(--sub);line-height:1.2}
+.hd-tb dd{font-size:13.5px;font-weight:700;white-space:nowrap}
+
+/* ---------------------------------------------------------------- 画面の切り替え（帳票の綴じの見出し） */
+.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) minmax(0,.75fr);border-bottom:2px solid var(--ink);position:sticky;top:0;background:#fff;z-index:30}
+.tabs button{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:stretch;min-height:46px;background:#fff;border:0;border-right:1px solid var(--ink);padding:0;text-align:left;color:var(--ink)}
+.tabs button:last-child{border-right:0}
+.tabs button:hover{background:var(--head2)}
+.tabs .n{display:grid;place-items:center;border-right:1px solid var(--rule);font:700 14px/1 var(--num)}
+.tabs .tl{align-self:center;padding:6px 4px 6px 8px;font-size:13.5px;line-height:1.3;min-width:0}
+.tabs .tl-s{display:none}
+.tabs .ts{align-self:center;margin-right:8px;font:700 11.5px/1.5 var(--num);padding:0 5px;border:1px solid var(--rule-in);background:#fff;white-space:nowrap}
+.tabs .ts:empty{display:none}
+.tabs .ts.warn{background:var(--caution);border-color:var(--caution);color:#000}
+.tabs .ts.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.tabs button[aria-selected="true"]{background:var(--head);font-weight:700}
+.tabs button[aria-selected="true"] .n{background:var(--ink);color:#fff;border-right-color:var(--ink)}
+.demo-strip{padding:7px 24px;border-bottom:1px solid var(--ink);font-size:12.5px;line-height:1.65}
+.demo-chip{display:inline-block;background:var(--ink);color:#fff;font-weight:700;font-size:11.5px;padding:0 7px;margin-right:8px;letter-spacing:.12em;vertical-align:1px}
+.wrap{width:100%;max-width:1200px;margin:0 auto;padding:20px 24px 36px}
+.ft{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;border-top:2px solid var(--ink);padding:10px 24px 18px;font-size:12.5px;color:var(--sub)}
+.ft-confirm{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--ink)}
+.ft-by{margin-left:auto}
+
+/* ---------------------------------------------------------------- 共通 */
+[role="tabpanel"]{display:none}
+[role="tabpanel"].on{display:block}
+.lead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin:0 0 14px}
+.lead h2{font-size:21px;line-height:1.35;letter-spacing:.03em}
+.lead p{color:var(--sub);font-size:13.5px;line-height:1.6}
+.card{border-top:2px solid var(--ink);padding-top:10px;margin-top:24px;min-width:0}
+.lead+.card{margin-top:0}
+.card-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;margin-bottom:10px}
+.card-h h3{font-size:16.5px;line-height:1.45}
+.card-h h3 small{font-weight:400;color:var(--sub);font-size:12.5px;margin-left:8px}
+.karinote{display:inline-block;font-size:11.5px;font-weight:700;border:1px dashed var(--ink);padding:0 6px;margin-left:8px;vertical-align:2px;white-space:nowrap}
+.hint{color:var(--sub);font-size:12.5px}
+.btn{background:#fff;border:1px solid var(--ink);border-radius:0;padding:6px 14px;line-height:1.45;min-height:36px;color:var(--ink)}
+.btn:hover{background:var(--head)}
+.btn-primary{background:var(--ink);color:#fff;border:1px solid var(--ink);border-radius:0;padding:7px 20px;font-weight:700;line-height:1.45;min-height:40px}
+.btn-primary:hover{background:#333}
+.btn-danger{background:var(--ink);color:#fff;border:1px solid var(--ink);padding:3px 12px;font-weight:700;min-height:30px}
+.btn-sm{padding:3px 10px;font-size:12.5px;min-height:30px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.inp{width:100%;min-width:0;border:1px solid var(--rule-in);border-radius:0;padding:5px 8px;background:var(--input);height:36px;line-height:1.4}
+.inp:focus{outline:2px solid var(--ink);outline-offset:-1px;border-color:var(--ink)}
+.inp.num{text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums}
+.inp.err{border:2px solid var(--caution);background:var(--caution-bg)}
+textarea.inp{height:auto;padding:8px 10px;line-height:1.7;resize:vertical}
+.lbl{display:block;font-size:12.5px;font-weight:700;margin-bottom:3px}
+.seg{display:inline-flex}
+.seg button{border:1px solid var(--rule-in);background:#fff;padding:2px 10px;font-size:13px;min-height:30px;line-height:1.4;white-space:nowrap}
+.seg button+button{margin-left:-1px}
+.seg button[aria-pressed="true"].s-ok{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700;position:relative}
+.seg button[aria-pressed="true"].s-ng{background:var(--caution);border-color:var(--caution);color:#000;font-weight:700;position:relative}
+.st{display:inline-block;font-size:12px;font-weight:700;border:1px solid;padding:0 6px;white-space:nowrap;line-height:1.65}
+.st.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.st.ng{background:var(--caution);border-color:var(--caution);color:#000}
+.st.ex{background:#fff;border:1px dashed var(--rule-in);color:var(--sub)}
+.tag{display:inline-block;font-size:11.5px;border:1px solid var(--rule-in);padding:0 5px;margin:0 3px 2px 0;white-space:nowrap;line-height:1.6;background:#fff}
+.msg{margin-top:10px;padding:7px 12px;font-size:13px;border:1px solid var(--ink);border-left-width:6px;background:#fff}
+.msg.ok{border-color:var(--ok);color:var(--ok-tx)}
+.msg.warn{border-left-color:var(--caution)}
+.msg.err{border:2px solid var(--caution);border-left-width:6px;font-weight:700}
+details.more>summary{cursor:pointer;font-size:13.5px;font-weight:700}
+details.more[open]>summary{margin-bottom:8px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1}
+
+/* 罫線の表 */
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1.5px solid var(--ink);background:#fff;max-width:100%}
+table{border-collapse:collapse;width:100%}
+.tbl th,.tbl td{padding:6px 9px;border-bottom:1px solid var(--rule);border-right:1px solid var(--rule);text-align:left;vertical-align:middle;font-size:13.5px;line-height:1.5}
+.tbl th:last-child,.tbl td:last-child{border-right:0}
+.tbl thead th{background:var(--head);font-size:12.5px;font-weight:700;white-space:nowrap;border-bottom:1.5px solid var(--ink)}
+.tbl tbody th{background:var(--head2);font-weight:700;white-space:nowrap}
+.tbl tbody tr:last-child td,.tbl tbody tr:last-child th{border-bottom:0}
+.tbl .n,.n{text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl .c{text-align:center}
+.tbl tr.sum td,.tbl tr.sum th{font-weight:700;border-top:1.5px solid var(--ink);background:var(--head2)}
+.tbl .unit{display:block;font-size:11px;font-weight:400;color:var(--sub)}
+.tbl input.inp{height:30px;padding:2px 6px;font-size:13.5px;min-width:64px}
+.tbl td.n input.inp{max-width:140px;margin-left:auto;display:block}
+.tbl input[type="checkbox"]{width:18px;height:18px;accent-color:var(--ink);vertical-align:middle}
+.tbl td.chg{background:var(--caution-bg)}
+.tbl td.chg .was{display:block;font-size:11px;color:var(--caution-tx);text-align:right}
+.tbl tr.hl td,.tbl tr.hl th{outline:2px solid var(--caution);outline-offset:-2px}
+.tbl tr.sel td,.tbl tr.sel th{background:var(--head)}
+.tbl tr.click{cursor:pointer}
+.tbl tr.click:hover td{background:var(--head2)}
+.d-neg{color:#000}
+.d-bad{font-weight:700;color:var(--caution-tx)}
+
+/* ---------------------------------------------------------------- 1 手順の書き出し */
+.flow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1.5px solid var(--ink);margin-bottom:6px}
+.flow li{position:relative;border-right:1px solid var(--ink);padding:6px 8px 7px 8px;min-width:0}
+.flow li:last-child{border-right:0}
+.flow li::after{content:"";position:absolute;right:-7px;top:50%;margin-top:-6px;border:6px solid transparent;border-left:7px solid var(--ink);z-index:2}
+.flow li:last-child::after{display:none}
+.flow .f-n{font:700 11px/1.2 var(--num);color:var(--sub)}
+.flow .f-t{font-weight:700;font-size:15px;line-height:1.3}
+.flow .f-c{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+.flow .f-c span{font:700 11px/1.55 var(--num);padding:0 4px;border:1px solid var(--rule-in);white-space:nowrap}
+.flow .f-c .ng{background:var(--caution);border-color:var(--caution)}
+.flow .f-c .ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.flow-note{font-size:12.5px;color:var(--sub);margin-bottom:4px}
+.hear{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr);gap:18px 22px;align-items:start}
+.memo{border:1.5px solid var(--ink)}
+.memo-h{background:var(--head);border-bottom:1.5px solid var(--ink);padding:5px 10px;font-weight:700;font-size:13.5px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.memo ol{counter-reset:none}
+.memo li{display:grid;grid-template-columns:30px minmax(0,1fr);border-bottom:1px solid var(--rule);font-size:13.5px;line-height:1.6}
+.memo li:last-child{border-bottom:0}
+.memo li .ln{border-right:1px solid var(--rule);text-align:center;font:700 12px/1.6 var(--num);padding:5px 0;color:var(--sub);background:var(--head2)}
+.memo li .lt{padding:5px 9px}
+.memo li.hl{background:var(--caution-bg)}
+.memo li.hl .ln{background:var(--caution);color:#000}
+.memo-edit textarea{min-height:300px;border:0;border-top:1px solid var(--rule)}
+.cands{border:1.5px solid var(--ink)}
+.cand{display:grid;grid-template-columns:38px minmax(0,1fr);border-bottom:1px solid var(--rule)}
+.cand:last-child{border-bottom:0}
+.cand .cn{display:grid;place-items:center;border-right:1px solid var(--rule);font:700 13px/1 var(--num);background:var(--head2)}
+.cand.pend .cn{background:var(--caution);color:#000}
+.cand.done .cn{background:var(--ok);color:#fff}
+.cand .cb{padding:7px 10px 8px;min-width:0}
+.cand .c-top{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;justify-content:space-between}
+.cand .c-stage{font-size:11.5px;font-weight:700;border:1px solid var(--ink);padding:0 5px;margin-right:6px;white-space:nowrap}
+.cand .c-rule{font-weight:700;font-size:14px;line-height:1.5}
+.cand .c-src{font-size:12px;color:var(--sub);margin-top:2px}
+.cand .c-src button{background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:3px;color:var(--ink);font-size:12px}
+.cand .c-link{font-size:12px;color:var(--sub)}
+.cand .c-ask{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.6fr);gap:6px 8px;margin-top:6px;padding:6px 8px;border:1px solid var(--caution);background:var(--caution-bg)}
+.cand .c-ask .lbl{font-size:11.5px;margin-bottom:1px}
+.cand .c-ask .inp{height:32px;background:#fff}
+.ai-box{border:1.5px solid var(--ink);padding:10px 12px;margin-top:14px}
+.ai-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ai-steps textarea{min-height:170px;font-family:var(--code);font-size:12px}
+.ai-steps .s-h{font-weight:700;font-size:13.5px;margin-bottom:4px}
+.ai-steps .s-h b{display:inline-block;background:var(--ink);color:#fff;font:700 12px/1.5 var(--num);padding:0 6px;margin-right:6px}
+.role{border:1.5px solid var(--ink);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-bottom:16px}
+.role>div{padding:8px 12px;font-size:13.5px}
+.role>div+div{border-left:1px solid var(--ink)}
+.role .r-h{font-weight:700;font-size:13px;display:block;margin-bottom:2px}
+
+/* ---------------------------------------------------------------- 2 ルール表 */
+.live{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;border:1.5px solid var(--ink);padding:8px 12px;margin-bottom:6px;background:#fff;position:sticky;top:48px;z-index:20}
+.live .lv-k{font-size:12.5px;font-weight:700}
+.live .lv-v{font:700 18px/1.3 var(--num)}
+.live .lv-sep{width:1px;align-self:stretch;background:var(--rule)}
+.live .btns{margin-left:auto}
+.oh-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.rates h4{font-size:13.5px;margin-bottom:4px}
+.io{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:8px}
+.io textarea{min-height:110px;font-family:var(--code);font-size:12px}
+
+/* ---------------------------------------------------------------- 3 PoC検証 */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1.5px solid var(--ink);margin-bottom:14px}
+.kpi{padding:8px 12px;border-right:1px solid var(--ink);min-width:0}
+.kpi:last-child{border-right:0}
+.kpi .k{font-size:12px;font-weight:700;color:var(--sub);display:block}
+.kpi .v{font:700 24px/1.25 var(--num);display:block;font-variant-numeric:tabular-nums}
+.kpi .v small{font-size:13px;font-weight:700;margin-left:2px}
+.kpi.good{background:var(--ok-bg)}
+.kpi.bad{background:var(--caution-bg)}
+.kpi .tol{display:flex;align-items:center;gap:4px;font:700 22px/1.25 var(--num)}
+.kpi .tol .inp{width:74px;height:34px;font-size:18px;font-weight:700}
+.pattern{border:1.5px solid var(--ink);border-left:8px solid var(--caution);padding:8px 12px;margin-bottom:14px;font-size:14px}
+.pattern.ok{border-left-color:var(--ok)}
+.pattern h4{font-size:13.5px;margin-bottom:2px}
+.pattern li{padding-left:1em;text-indent:-1em}
+.pattern li::before{content:"・"}
+.chart{border:1.5px solid var(--ink);padding:6px 6px 2px;margin-bottom:14px;background:#fff}
+.chart svg{display:block;width:100%;height:auto}
+.chart-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:12.5px;padding:0 4px 4px}
+.chart-h b{font-size:13.5px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:-1px}
+.poc-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px 22px;align-items:start}
+.detail{border:1.5px solid var(--ink);position:sticky;top:56px}
+.detail-h{background:var(--head);border-bottom:1.5px solid var(--ink);padding:7px 12px}
+.detail-h .t{font-weight:700;font-size:15px;line-height:1.4}
+.detail-h .s{font-size:12.5px;color:var(--sub)}
+.detail-b{padding:10px 12px 12px}
+.detail-b h4{font-size:13.5px;margin:12px 0 5px}
+.detail-b h4:first-child{margin-top:0}
+.causes li{border:1px solid var(--ink);border-left:6px solid var(--caution);padding:6px 10px;font-size:13.5px;margin-bottom:6px;background:#fff}
+.causes li.note{border-left-color:var(--ink)}
+.causes .btns{margin-top:4px}
+.detail .tbl tbody th{white-space:normal}
+.bar-cell{position:relative;min-width:90px}
+.bar-cell .bar{position:absolute;top:50%;height:10px;margin-top:-5px;background:var(--caution)}
+.bar-cell .bar.pos{background:#6b6b6b}
+.bar-cell .axis{position:absolute;top:4px;bottom:4px;left:50%;width:1px;background:var(--ink)}
+.excl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 8px;align-items:center;margin-top:8px;font-size:13px}
+.case-cards{display:none}
+.what-m,.tw-hint{display:none}
+.tbl.sheet th .what-m{font-size:12px;font-weight:400;color:var(--sub)}
+
+/* ---------------------------------------------------------------- 4 開発見積もり */
+.judge{border:1.5px solid var(--ink);display:grid;grid-template-columns:auto minmax(0,1fr);margin-bottom:14px}
+.judge .j-stamp{display:grid;place-items:center;padding:10px 16px;font-weight:700;font-size:17px;border-right:1.5px solid var(--ink);min-width:150px;text-align:center;line-height:1.35}
+.judge.go .j-stamp{background:var(--ok);color:#fff}
+.judge.wait .j-stamp{background:var(--caution);color:#000}
+.judge .j-b{padding:8px 12px;font-size:13.5px}
+.judge .j-b .inp{width:70px;display:inline-block;height:30px;margin:0 4px}
+.dev-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 22px;margin-top:20px}
+.fbox{border:1.5px solid var(--ink)}
+.fbox h3{background:var(--head);border-bottom:1.5px solid var(--ink);padding:5px 12px;font-size:14.5px}
+.fbox ol{padding:6px 12px 8px;counter-reset:f}
+.fbox li{counter-increment:f;display:grid;grid-template-columns:24px minmax(0,1fr);font-size:13.5px;line-height:1.6;padding:4px 0;border-bottom:1px dotted var(--rule)}
+.fbox li:last-child{border-bottom:0}
+.fbox li::before{content:counter(f);font:700 12px/1.9 var(--num);color:var(--sub)}
+.fbox.unk h3{border-left:8px solid var(--caution)}
+.fbox.kn h3{border-left:8px solid var(--ok)}
+.tot{font:700 20px/1.3 var(--num)}
+
+/* ---------------------------------------------------------------- 使い方 */
+.help-steps{border:1.5px solid var(--ink)}
+.help-steps li{display:grid;grid-template-columns:70px minmax(0,1fr);border-bottom:1px solid var(--rule)}
+.help-steps li:last-child{border-bottom:0}
+.help-steps .hs-n{background:var(--head);border-right:1px solid var(--rule);display:grid;place-items:center;font:700 13px/1.3 var(--num);text-align:center;padding:6px}
+.help-steps .hs-b{padding:8px 12px;font-size:14px}
+.help-steps .hs-b b{display:block}
+
+/* ---------------------------------------------------------------- 幅が狭いとき */
+@media (max-width:1080px){
+  .hear,.poc-grid{grid-template-columns:minmax(0,1fr)}
+  .detail{position:static}
+  .ai-steps{grid-template-columns:minmax(0,1fr)}
+  .flow{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .flow li:nth-child(4){border-right:0}
+  .flow li:nth-child(4)::after{display:none}
+  .flow li:nth-child(n+5){border-top:1px solid var(--ink)}
+}
+@media (max-width:760px){
+  body{font-size:14.5px}
+  .hd{padding:10px 16px 10px}
+  h1{font-size:18px}
+  .hd-tb{width:100%}
+  .hd-tb>div{min-width:0}
+  .tabs{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .tabs button{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;justify-items:center;text-align:center;min-height:58px;padding:4px 2px}
+  .tabs .n{border-right:0;font-size:13px;padding-top:2px}
+  .tabs .tl{padding:2px 0;font-size:11px;text-align:center;letter-spacing:-.02em}
+  .tabs .tl-l{display:none}
+  .tabs .tl-s{display:inline}
+  .tabs .ts{margin:0 0 2px;font-size:9.5px;padding:0 2px}
+  .demo-strip{padding:6px 16px}
+  .wrap{padding:16px 16px 28px}
+  .ft{padding:10px 16px 18px}
+  .ft-by{margin-left:0}
+  .lead h2{font-size:19px}
+  .role{grid-template-columns:minmax(0,1fr)}
+  .role>div+div{border-left:0;border-top:1px solid var(--ink)}
+  .flow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .flow li{border-top:1px solid var(--ink)}
+  .flow li:nth-child(-n+2){border-top:0}
+  .flow li:nth-child(2n){border-right:0}
+  .flow li:nth-child(4){border-right:0}
+  .flow li::after{display:none}
+  .flow li:last-child{grid-column:1/-1}
+  .bar-col{display:none}
+  .detail .tbl th,.detail .tbl td{padding:5px 6px;font-size:12.5px}
+  .cand .c-ask{grid-template-columns:minmax(0,1fr)}
+  .live{position:static}
+  .live .btns{margin-left:0}
+  .oh-grid,.rates{grid-template-columns:minmax(0,1fr)}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi{border-bottom:1px solid var(--ink)}
+  .kpi:nth-child(2n){border-right:0}
+  .kpi:first-child{grid-column:1/-1;border-right:0}
+  .kpi:last-child{border-bottom:0}
+  .kpi:nth-last-child(2){border-bottom:0}
+  .case-table{display:none}
+  .case-cards{display:block;border:1.5px solid var(--ink)}
+  .ccard{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 8px;padding:7px 10px;border-bottom:1px solid var(--rule);align-items:center;cursor:pointer;background:#fff}
+  .ccard:last-child{border-bottom:0}
+  .ccard.sel{background:var(--head)}
+  .ccard .cc-n{font:700 12px/1 var(--num);color:var(--sub)}
+  .ccard .cc-t{font-weight:700;font-size:13.5px;line-height:1.4}
+  .ccard .cc-m{grid-column:2/4;font-size:12px;color:var(--sub)}
+  .judge{grid-template-columns:minmax(0,1fr)}
+  .judge .j-stamp{border-right:0;border-bottom:1.5px solid var(--ink)}
+  .dev-grid{grid-template-columns:minmax(0,1fr)}
+  .help-steps li{grid-template-columns:52px minmax(0,1fr)}
+  .what-col{display:none}
+  .what-m{display:block;font-size:12px;font-weight:400;color:var(--sub);line-height:1.5}
+  .tbl th.fname{white-space:normal}
+  .tw-hint{display:block;font-size:12px;color:var(--sub);margin-bottom:4px}
+  .tbl td.small{min-width:150px}
+}
+@media print{
+  .tabs,.ft,.demo-strip .demo-chip,.btn,.btns{display:none!important}
+  .live,.detail,.tabs{position:static}
+}
+
+/* ---------------------------------------------------------------- 第2版で足したもの */
+.x-btn{border:1px solid var(--rule-in);background:#fff;height:30px;min-width:30px;padding:0 8px;color:var(--ink);font-size:15px;line-height:1}
+.x-btn:hover{border-color:var(--ink);background:var(--head)}
+.linkish{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:12.5px}
+.tbl input.inp.txt{text-align:left;font-family:var(--ui);background:#fff}
+.tbl select.inp{height:30px;padding:1px 4px;font-size:13px;background:#fff;min-width:110px}
+.tbl tbody th .inp.txt{font-weight:700}
+.empty{padding:22px 16px;text-align:center;color:var(--sub);border:1px dashed var(--ink);font-size:13.5px}
+.msg.info{border-left-color:var(--ink)}
+/* 読み込みの照合 */
+.recon{border:1.5px solid var(--ink);border-left:8px solid var(--caution);padding:8px 12px;margin-bottom:14px}
+.recon.ok{border-left-color:var(--ok)}
+.recon-h{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.recon-k{font-weight:700;font-size:14.5px}
+.recon-v{font-size:13.5px}
+.recon-v b{font:700 15px/1 var(--num)}
+.recon-list{margin-top:6px;counter-reset:r}
+.recon-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;align-items:center;border-top:1px dotted var(--rule);padding:5px 0;font-size:13.5px}
+.recon-list li>span:first-child{flex:1 1 320px;min-width:0}
+.recon-ok{font-size:13px;color:var(--ok-tx);margin-top:4px}
+.memo li.unused{background:var(--caution-bg)}
+.memo li.unused .ln{background:var(--caution);color:#000}
+.memo li.ign .lt{color:var(--sub)}
+.lt-mark{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;background:var(--caution);padding:0 5px;line-height:1.6;vertical-align:1px}
+.lt-ign{display:inline-block;margin-left:6px;font-size:11px;border:1px dashed var(--rule-in);padding:0 5px;line-height:1.6;color:var(--sub)}
+.cand.issue .cn{background:var(--caution);color:#000}
+.cand.issue{outline:2px solid var(--caution);outline-offset:-2px}
+.cand.flash{outline:3px solid var(--ink);outline-offset:-3px}
+.c-iss{margin-bottom:5px}
+.c-iss li{font-size:12.5px;font-weight:700;color:var(--caution-tx)}
+.cand .c-top{flex-wrap:nowrap}
+.c-stage-sel{width:auto;flex:none;height:32px;padding:2px 4px;font-size:12.5px;background:#fff;font-weight:700}
+.c-rule-in{flex:1;min-width:0;height:32px;font-weight:700;background:#fff}
+.c-meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:5px;font-size:12.5px}
+.c-l{display:inline-flex;gap:5px;align-items:center;font-size:12px;color:var(--sub);font-weight:700}
+.c-l .inp{height:30px;padding:1px 4px;font-size:12.5px;width:auto;max-width:250px;background:#fff;color:var(--ink);font-weight:400}
+.c-quote{color:var(--sub);font-size:12px}
+.c-del{margin-left:auto}
+.inp.err,select.inp.err{border:2px solid var(--caution);background:var(--caution-bg)}
+/* 過去案件 */
+.tbl.cols td,.tbl.cols th{vertical-align:top}
+.tbl.cols td.small{min-width:120px}
+#impText{min-height:150px;font-family:var(--code);font-size:12.5px;white-space:pre;overflow-x:auto}
+#casesOut{min-height:120px;font-family:var(--code);font-size:12px;margin-bottom:8px;white-space:pre}
+.imp-err{margin-top:8px}
+.imp-err td ul li{font-size:12.5px;padding:1px 0}
+.imp-err th{white-space:normal!important;min-width:120px}
+.set-sel{min-width:96px}
+.set-sel.v{font-weight:700;border:2px solid var(--ink)}
+.tbl th.cname{white-space:normal}
+/* PoC */
+.kpi.ref{background:var(--head2)}
+.kpi.ref .v{color:var(--sub)}
+.tbl tr.grp th{background:var(--head);border-top:1.5px solid var(--ink);font-size:13px}
+.tbl tr.grp.g-verify th{background:#fff;border-left:6px solid var(--ink)}
+.tbl tr.grp .unit{display:inline;margin-left:8px}
+.use{display:inline-block;font-size:11.5px;font-weight:700;border:1px solid var(--ink);padding:0 6px;margin-left:8px;vertical-align:2px}
+.use.verify{background:var(--ink);color:#fff}
+.cc-grp{background:var(--head);font-weight:700;font-size:12.5px;padding:3px 10px;border-bottom:1px solid var(--ink)}
+.cc-grp.v{border-top:1.5px solid var(--ink)}
+/* 新しい工事 */
+.est-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px 22px;align-items:start}
+.est-f{display:grid;gap:10px}
+.chk{display:flex;flex-wrap:wrap;gap:4px 14px;border:1px solid var(--rule-in);padding:6px 10px;background:#fff}
+.chk label{display:inline-flex;gap:5px;align-items:center;font-size:14px;min-height:30px}
+.chk input{width:18px;height:18px;accent-color:var(--ink)}
+.sheet-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 16px;border-bottom:3px double var(--ink);padding-bottom:6px;margin-bottom:8px}
+.sheet-t{font-size:19px;font-weight:700;letter-spacing:.2em}
+.sheet-s{font-size:13.5px}
+.sheet-tb{display:grid;grid-template-columns:auto auto;border:1.5px solid var(--ink)}
+.sheet-tb>div{position:relative;padding:15px 12px 3px;border-right:1px solid var(--ink);min-width:150px}
+.sheet-tb>div:last-child{border-right:0}
+.sheet-tb dt{position:absolute;top:2px;left:6px;font-size:10.5px;color:var(--sub)}
+.sheet-tb dd{font:700 16px/1.3 var(--num);text-align:right}
+.tbl.sheet th{white-space:normal}
+.tbl.sheet tr.sec th{background:var(--head);font-size:13px}
+.tbl.sheet tr.sub th{font-weight:400;color:var(--sub);background:#fff;font-size:12.5px}
+.tbl.sheet tr.sub td{font-size:12.5px;color:var(--sub)}
+.tbl.sheet tr.grand th,.tbl.sheet tr.grand td{background:var(--head);font-size:15.5px;font-weight:700;border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink)}
+.tbl.sheet tr.ref th,.tbl.sheet tr.ref td{color:var(--sub);font-weight:400}
+.tbl.sheet tr.pend th{border-left:6px solid var(--caution)}
+.pmark{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;background:var(--caution);color:#000;padding:0 5px;line-height:1.6;vertical-align:1px;white-space:nowrap}
+.pm-tx{color:var(--caution-tx)}
+.j-why{margin-top:4px}
+.j-why li{font-size:13px;font-weight:700;color:var(--caution-tx);padding-left:1em;text-indent:-1em}
+.j-why li::before{content:"・"}
+@media (max-width:1080px){
+  .est-in{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){
+  .cand .c-top{flex-wrap:wrap}
+  .c-rule-in{flex:1 1 100%}
+  .c-del{margin-left:0}
+  .c-l .inp{max-width:230px}
+  .sheet-tb{width:100%}
+  .sheet-tb>div{min-width:0}
+  .recon-list li .btns{width:100%}
+  .tbl.sheet .m-hide{display:none}
+  .tbl.sheet th{min-width:104px}
+  .tbl.sheet td.small{min-width:130px}
+  .tbl.sheet th .what-m{display:block}
+  .tbl.cols{min-width:900px}
+}
+@media print{
+  .tabs,.ft,.demo-strip,.btn,.btns,.est-in,.lead p,.x-btn{display:none!important}
+  [role="tabpanel"]{display:none!important}
+  [role="tabpanel"].on{display:block!important}
+}
+</style>
+</head>
+<body>
+<header class="hd">
+  <div class="hd-t">
+    <p class="hd-kicker">港湾土木の見積もり（積算）</p>
+    <h1>見積もりロジックの整理とPoC検証<span class="hd-demo">デモ</span></h1>
+  </div>
+  <dl class="hd-tb">
+    <div><dt>データ</dt><dd>すべて架空</dd></div>
+    <div><dt>数字</dt><dd>すべて仮</dd></div>
+    <div class="hd-by"><dt>作成</dt><dd>橋本 海（Via）</dd></div>
+  </dl>
+</header>
+<nav class="tabs" role="tablist" aria-label="画面">
+  <button type="button" role="tab" id="tab-hear" aria-controls="panel-hear" data-tab="hear"><span class="n">1</span><span class="tl"><span class="tl-l">手順の書き出し</span><span class="tl-s">手順</span></span><span class="ts" id="ts-hear"></span></button>
+  <button type="button" role="tab" id="tab-rules" aria-controls="panel-rules" data-tab="rules"><span class="n">2</span><span class="tl"><span class="tl-l">ルール表</span><span class="tl-s">ルール</span></span><span class="ts" id="ts-rules"></span></button>
+  <button type="button" role="tab" id="tab-cases" aria-controls="panel-cases" data-tab="cases"><span class="n">3</span><span class="tl"><span class="tl-l">過去案件</span><span class="tl-s">過去案件</span></span><span class="ts" id="ts-cases"></span></button>
+  <button type="button" role="tab" id="tab-poc" aria-controls="panel-poc" data-tab="poc"><span class="n">4</span><span class="tl"><span class="tl-l">PoC検証</span><span class="tl-s">PoC</span></span><span class="ts" id="ts-poc"></span></button>
+  <button type="button" role="tab" id="tab-est" aria-controls="panel-est" data-tab="est"><span class="n">5</span><span class="tl"><span class="tl-l">新しい工事</span><span class="tl-s">原価案</span></span><span class="ts" id="ts-est"></span></button>
+  <button type="button" role="tab" id="tab-dev" aria-controls="panel-dev" data-tab="dev"><span class="n">6</span><span class="tl"><span class="tl-l">開発見積</span><span class="tl-s">開発見積</span></span><span class="ts" id="ts-dev"></span></button>
+  <button type="button" role="tab" id="tab-help" aria-controls="panel-help" data-tab="help"><span class="n">?</span><span class="tl"><span class="tl-l">使い方</span><span class="tl-s">使い方</span></span><span class="ts" id="ts-help">3分</span></button>
+</nav>
+<p class="demo-strip" role="note"><span class="demo-chip">デモ</span>工事名・数量・実績原価・ヒアリングの内容はすべて架空です。歩掛・単価・補正係数・諸経費率はすべて<b>仮の数字</b>で、実在の積算基準の値ではありません。金額はルール表と計算だけで出し、AIには決めさせません。</p>
+<main class="wrap">
+  <section role="tabpanel" id="panel-hear" aria-labelledby="tab-hear"></section>
+  <section role="tabpanel" id="panel-rules" aria-labelledby="tab-rules"></section>
+  <section role="tabpanel" id="panel-cases" aria-labelledby="tab-cases"></section>
+  <section role="tabpanel" id="panel-poc" aria-labelledby="tab-poc"></section>
+  <section role="tabpanel" id="panel-est" aria-labelledby="tab-est"></section>
+  <section role="tabpanel" id="panel-dev" aria-labelledby="tab-dev"></section>
+  <section role="tabpanel" id="panel-help" aria-labelledby="tab-help"></section>
+</main>
+<footer class="ft">
+  <button type="button" class="btn btn-sm" data-act="reset-ask">最初の状態に戻す</button>
+  <span class="ft-confirm" id="resetConfirm" hidden>直したルール・判定・取り込んだ過去案件・新しい工事が消え、架空のサンプルに戻ります。<button type="button" class="btn-danger btn-sm" data-act="reset-do">戻す</button><button type="button" class="btn btn-sm" data-act="reset-cancel">やめる</button></span>
+  <span class="ft-by">作成：橋本 海（Via）／インターネットにもAIにもつながずに動く1ファイルのデモ</span>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+// 見積もりロジック整理とPoC検証（デモ）— 計算の中身（画面に依存しない。node のテストからも読む）
+// 金額は「ルール表＋計算」だけで出す。AIはヒアリングメモからルール候補を書き出す下書きだけで、計算には使わない。
+// 数字はすべて仮。実在の積算基準の値ではない。
+(function (root, factory) {
+  const M = factory();
+  if (typeof module === 'object' && module.exports) module.exports = M;
+  else root.MP = M;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const nk = s => String(s == null ? '' : s).normalize('NFKC');
+
+  // ---------------------------------------------------------------- 決まりごと
+  const STAGES = ['工種', '数量', '歩掛', '単価', '補正', '諸経費', '調整'];
+  const TARGETS = {output: '施工量（能率）', labor: '労務費', machine: '機械の費用', vessel: '作業船の費用'};
+  const BASE_TAGS = ['海上', '潮待ち', '夜間'];          // 案件に付ける条件（増やせる）
+  const SPECIAL = {'冬季': '12〜2月で「海上」の工事', '小規模': '数量が標準の施工量で閾値の日数に満たない工種'};
+  const OH_WORD = ['諸経費', '共通仮設費+現場管理費', '共通仮設費＋現場管理費', '間接費'];
+  const GROUPS = {labor: '職種', machine: '機械', vessel: '作業船'};
+  const MAX_ROWS = 60;
+  const LIM = {f: [0.1, 3], th: [0, 30], q: [0.01, 1e6], cnt: [0, 30], pct: [0, 60], yen: [0, 1e10]};
+
+  // ---------------------------------------------------------------- ルール表の初期値（すべて仮の数字）
+  function defaultMaster() {
+    return {
+      labor: [   // 円／人日
+        {id: 'sewa', name: '世話役', rate: 32000}, {id: 'toku', name: '特殊作業員', rate: 28000},
+        {id: 'futsu', name: '普通作業員', rate: 23000}, {id: 'sensui', name: '潜水士', rate: 45000},
+      ],
+      machine: [ // 円／日（運転手込み）
+        {id: 'bh', name: 'バックホウ', rate: 62000}, {id: 'cc', name: 'クローラクレーン', rate: 118000},
+        {id: 'pump', name: 'コンクリートポンプ車', rate: 76000}, {id: 'gen', name: '発電機', rate: 14000},
+      ],
+      vessel: [  // 円／日
+        {id: 'kiju', name: '起重機船', rate: 460000}, {id: 'grab', name: 'グラブ浚渫船', rate: 600000},
+        {id: 'dosen', name: '土運船', rate: 92000}, {id: 'hiki', name: '引船', rate: 175000},
+        {id: 'daisen', name: '台船', rate: 58000}, {id: 'sensen', name: '潜水士船', rate: 72000},
+      ],
+      works: [
+        {id: 'ishi', name: '基礎捨石投入', unit: 'm³', q: 180, crew: {sewa: 1, toku: 2, futsu: 2}, mach: {}, ves: {kiju: 1, daisen: 1, hiki: 1}, mat: 4800, matNote: '捨石'},
+        {id: 'narashi', name: '捨石均し（潜水）', unit: 'm²', q: 40, crew: {sewa: 1, futsu: 1, sensui: 2}, mach: {}, ves: {sensen: 1}, mat: 0, matNote: ''},
+        {id: 'block', name: '被覆ブロック据付', unit: '個', q: 24, crew: {sewa: 1, toku: 2, futsu: 1, sensui: 1}, mach: {}, ves: {kiju: 1, hiki: 1, sensen: 1}, mat: 85000, matNote: 'ブロック製作'},
+        {id: 'shunsetsu', name: '浚渫（グラブ）', unit: 'm³', q: 900, crew: {sewa: 1, toku: 1, futsu: 2}, mach: {}, ves: {grab: 1, dosen: 2, hiki: 1}, mat: 320, matNote: '土捨て'},
+        {id: 'yaita', name: '鋼矢板打設', unit: '枚', q: 12, crew: {sewa: 1, toku: 3, futsu: 2}, mach: {cc: 1, gen: 1}, ves: {}, mat: 62000, matNote: '鋼矢板'},
+        {id: 'concrete', name: '護岸コンクリート打設', unit: 'm³', q: 35, crew: {sewa: 1, toku: 3, futsu: 3}, mach: {pump: 1, bh: 1}, ves: {}, mat: 21500, matNote: '生コン・型枠'},
+        {id: 'sanbashi', name: '桟橋補修（断面修復）', unit: 'm²', q: 6, crew: {sewa: 1, toku: 2, futsu: 2}, mach: {gen: 1}, ves: {daisen: 1}, mat: 18000, matNote: '補修材'},
+        {id: 'bougen', name: '防舷材取替', unit: '基', q: 4, crew: {sewa: 1, toku: 2, futsu: 1, sensui: 1}, mach: {}, ves: {daisen: 1, sensen: 1}, mat: 420000, matNote: '防舷材'},
+      ],
+      corr: [
+        {id: 'sea', name: '海上作業', when: '海上', scope: 'all', target: 'output', f: 0.85},
+        {id: 'tide', name: '潮待ち', when: '潮待ち', scope: 'labor:sensui', target: 'output', f: 0.80},
+        {id: 'nightPay', name: '夜間の割増', when: '夜間', scope: 'all', target: 'labor', f: 1.30},
+        {id: 'nightEff', name: '夜間の能率', when: '夜間', scope: 'all', target: 'output', f: 0.90},
+        {id: 'small', name: '小規模', when: '小規模', scope: 'all', target: 'output', f: 0.80, th: 3},
+        {id: 'winter', name: '冬季の波浪', when: '冬季', scope: 'all', target: 'vessel', f: 1.15},
+      ],
+      oh: {
+        kyotsu: 6.0,          // 共通仮設費率（直接工事費に対して %）
+        kaikou: 300000,       // 回航費（使う作業船1種類あたり 円）
+        genba: 14.0,          // 現場管理費率（純工事費に対して %）
+        genbaSmall: 14.0,     // 小さい工事の現場管理費率 %
+        smallLine: 10000000,  // 小さい工事の境目（純工事費 円）
+        ippan: 9.0,           // 一般管理費率（工事原価に対して %・参考）
+      },
+    };
+  }
+  const OH_NAME = {kyotsu: '共通仮設費率', kaikou: '回航費', genba: '現場管理費率', genbaSmall: '小さい工事の現場管理費率', smallLine: '小さい工事の境目', ippan: '一般管理費率'};
+  const byId = (list, id) => (list || []).find(x => x.id === id);
+
+  // ---------------------------------------------------------------- ルールのキー（確定／要確認を付ける単位）
+  function ruleKeys(m) {
+    const keys = [];
+    m.works.forEach(w => keys.push({key: 'work.' + w.id, name: '歩掛：' + w.name, stage: '歩掛'}));
+    keys.push({key: 'rate.labor', name: '労務単価', stage: '単価'});
+    keys.push({key: 'rate.machine', name: '機械の単価', stage: '単価'});
+    keys.push({key: 'rate.vessel', name: '作業船の単価', stage: '単価'});
+    keys.push({key: 'rate.mat', name: '材料・処分費の単価', stage: '単価'});
+    m.corr.forEach(c => keys.push({key: 'corr.' + c.id, name: '補正：' + c.name, stage: '補正'}));
+    ['kyotsu', 'kaikou', 'genba', 'genbaSmall', 'ippan'].forEach(k => keys.push({key: 'oh.' + k, name: OH_NAME[k], stage: '諸経費'}));
+    return keys;
+  }
+  function statusOf(statuses, key) {
+    const s = statuses && has(statuses, key) && statuses[key];
+    return s && s.status === '要確認' ? '要確認' : '確定';
+  }
+
+  // ---------------------------------------------------------------- 補正がかかるか
+  function condSet(c) {
+    const s = new Set((c.conds || []).map(String));
+    if (s.has('海上') && [12, 1, 2].includes(Number(c.month))) s.add('冬季');
+    return s;
+  }
+  function scopeOk(cr, w) {
+    const sc = String(cr.scope || 'all');
+    if (sc === 'all') return true;
+    if (sc.indexOf('labor:') === 0) return (w.crew[sc.slice(6)] || 0) > 0;
+    if (sc.indexOf('work:') === 0) return w.id === sc.slice(5);
+    return false;
+  }
+  function applies(cr, c, w, qty, cs) {
+    if (!scopeOk(cr, w)) return false;
+    if (cr.when === '小規模') return w.q > 0 && qty / w.q < (Number(cr.th) || 0);
+    return (cs || condSet(c)).has(cr.when);
+  }
+  function condText(cr, m) {
+    const sc = String(cr.scope || 'all');
+    let t = cr.when === '小規模' ? '数量が標準の施工量で' + cr.th + '日分に満たない' : cr.when === '冬季' ? '12〜2月の「海上」の工事' : '条件「' + cr.when + '」の工事';
+    if (sc.indexOf('labor:') === 0) t += '・' + ((byId(m.labor, sc.slice(6)) || {}).name || '?') + 'が入る工種';
+    else if (sc.indexOf('work:') === 0) t += '・工種「' + ((byId(m.works, sc.slice(5)) || {}).name || '?') + '」';
+    else t += cr.when === '小規模' ? '工種' : '';
+    return t;
+  }
+
+  // ---------------------------------------------------------------- 1件の原価案
+  // opt.skip：この補正だけ係数1として計算（効き目を測るため）
+  function calcCase(c, m, opt) {
+    const skip = opt && opt.skip;
+    const cs = condSet(c);
+    const items = [];
+    const vesselUsed = new Set();
+    let labor = 0, machine = 0, vessel = 0, material = 0;
+    const sumRate = (list, cnt) => list.reduce((s, x) => s + (Number(cnt[x.id]) || 0) * (Number(x.rate) || 0), 0);
+    (c.items || []).forEach(it => {
+      const w = byId(m.works, it.w);
+      if (!w) return;
+      const qty = Number(it.q) || 0;
+      const f = {output: 1, labor: 1, machine: 1, vessel: 1};
+      const applied = [];
+      m.corr.forEach(cr => {
+        if (!applies(cr, c, w, qty, cs)) return;
+        applied.push({id: cr.id, name: cr.name, target: cr.target, f: cr.f});
+        if (cr.id !== skip && has(f, cr.target)) f[cr.target] *= cr.f;
+      });
+      const effQ = w.q * f.output;
+      const days = effQ > 0 ? qty / effQ : 0;
+      const labDay = sumRate(m.labor, w.crew) * f.labor;
+      const machDay = sumRate(m.machine, w.mach) * f.machine;
+      const vesDay = sumRate(m.vessel, w.ves) * f.vessel;
+      m.vessel.forEach(x => { if ((w.ves[x.id] || 0) > 0 && qty > 0) vesselUsed.add(x.id); });
+      const r = {w: w.id, name: w.name, unit: w.unit, qty, baseQ: w.q, effQ, days,
+        labor: days * labDay, machine: days * machDay, vessel: days * vesDay, material: qty * w.mat, applied};
+      r.direct = r.labor + r.machine + r.vessel + r.material;
+      labor += r.labor; machine += r.machine; vessel += r.vessel; material += r.material;
+      items.push(r);
+    });
+    const direct = labor + machine + vessel + material;
+    const kaikou = vesselUsed.size * m.oh.kaikou;
+    const kyotsu = direct * m.oh.kyotsu / 100 + kaikou;
+    const jun = direct + kyotsu;
+    const small = jun < m.oh.smallLine;
+    const genbaRate = small ? m.oh.genbaSmall : m.oh.genba;
+    const genba = jun * genbaRate / 100;
+    const genka = jun + genba;
+    const ippan = genka * m.oh.ippan / 100;
+    return {items, labor, machine, vessel, material, direct, vesselTypes: vesselUsed.size, kaikou, kyotsu, jun, small, genbaRate, genba,
+      indirect: kyotsu + genba, genka, ippan, total: genka + ippan};
+  }
+  // 案件の条件（画面のタグ用）
+  function caseTags(c, m) {
+    const t = Array.from(condSet(c));
+    const sm = m.corr.filter(x => x.when === '小規模');
+    if (sm.some(cr => (c.items || []).some(it => { const w = byId(m.works, it.w); return w && applies(cr, c, w, it.q); }))) t.push('小規模');
+    return t;
+  }
+  // 原価案のうち「要確認のルール」を使っている所（新しい工事の内訳書の印）
+  function pendingUse(r, m, statuses) {
+    const st = k => statusOf(statuses, k) === '要確認';
+    const items = r.items.map(it => {
+      const w = byId(m.works, it.w);
+      const p = [];
+      if (st('work.' + it.w)) p.push('歩掛「' + it.name + '」');
+      it.applied.forEach(a => { if (st('corr.' + a.id)) p.push('補正「' + a.name + '」'); });
+      if (st('rate.labor') && Object.values(w.crew).some(v => v > 0)) p.push('労務単価');
+      if (st('rate.machine') && Object.values(w.mach).some(v => v > 0)) p.push('機械の単価');
+      if (st('rate.vessel') && Object.values(w.ves).some(v => v > 0)) p.push('作業船の単価');
+      if (st('rate.mat') && w.mat > 0) p.push('材料・処分費の単価');
+      return {w: it.w, pending: p};
+    });
+    const oh = {kyotsu: [], genba: [], ippan: []};
+    if (st('oh.kyotsu')) oh.kyotsu.push('共通仮設費率');
+    if (r.vesselTypes && st('oh.kaikou')) oh.kyotsu.push('回航費');
+    if (st(r.small ? 'oh.genbaSmall' : 'oh.genba')) oh.genba.push(r.small ? '小さい工事の現場管理費率' : '現場管理費率');
+    if (st('oh.ippan')) oh.ippan.push('一般管理費率');
+    const all = [];
+    items.forEach(x => x.pending.forEach(p => { if (!all.includes(p)) all.push(p); }));
+    Object.values(oh).forEach(l => l.forEach(p => { if (!all.includes(p)) all.push(p); }));
+    return {items, oh, all};
+  }
+
+  // ---------------------------------------------------------------- PoC：過去案件と比べる（直す分／確かめる分）
+  const pct = (calc, actual) => actual ? (calc - actual) / actual * 100 : 0;
+  function stats(list) {
+    const n = list.length;
+    const pass = list.filter(x => x.pass).length;
+    return {n, pass, rate: n ? pass / n * 100 : null, fails: n - pass,
+      meanAbs: n ? list.reduce((s, x) => s + Math.abs(x.diff), 0) / n : 0,
+      meanSigned: n ? list.reduce((s, x) => s + x.diff, 0) / n : 0};
+  }
+  function runPoc(cases, m, opt) {
+    const tol = Number(opt && opt.tol) || 10;
+    const excluded = (opt && opt.excluded) || {};
+    const rows = cases.map(c => {
+      const r = calcCase(c, m);
+      const d = pct(r.genka, c.actual.total);
+      return {id: c.id, c, r, set: c.set === 'verify' ? 'verify' : 'train', genka: r.genka, actual: c.actual.total, diff: d, pass: Math.abs(d) <= tol, excluded: has(excluded, c.id)};
+    });
+    const used = rows.filter(x => !x.excluded);
+    const verify = stats(used.filter(x => x.set === 'verify'));
+    const train = stats(used.filter(x => x.set === 'train'));
+    return {tol, rows, verify, train, all: stats(used), excludedCount: rows.length - used.length,
+      pattern: failPattern(used.filter(x => x.set === 'train'), m)};
+  }
+  // おすすめの分け方：3件に1件を「確かめる分」に（並び順の3番目・6番目…）
+  function autoSplit(cases) {
+    return cases.map((c, i) => Object.assign({}, c, {set: i % 3 === 2 ? 'verify' : 'train'}));
+  }
+
+  // 外れた案件に多い条件（直す分の中で見る）
+  function failPattern(used, m) {
+    const fails = used.filter(x => !x.pass);
+    const passes = used.filter(x => x.pass);
+    if (!fails.length) return [];
+    const out = [];
+    const hit = (row, id) => row.r.items.some(it => it.applied.some(a => a.id === id));
+    // 外れの4割以上にかかり、合格の案件より2割以上多い。ほとんどの案件にかかる補正（7割超）は手がかりにならないので外す
+    const notable = (kf, kp) => kf >= 2 && kf / fails.length >= 0.4 && kf / fails.length - (passes.length ? kp / passes.length : 0) >= 0.2;
+    m.corr.forEach(cr => {
+      const kf = fails.filter(x => hit(x, cr.id)).length;
+      const kp = passes.filter(x => hit(x, cr.id)).length;
+      if ((kf + kp) / used.length > 0.7) return;
+      if (notable(kf, kp)) out.push({kind: 'corr', id: cr.id, name: '補正「' + cr.name + '」', fail: kf, failTotal: fails.length, passWith: kp, passTotal: passes.length, under: fails.filter(x => hit(x, cr.id) && x.diff < 0).length});
+    });
+    const kf = fails.filter(x => x.r.small).length;
+    const kp = passes.filter(x => x.r.small).length;
+    if ((kf + kp) / used.length <= 0.7 && notable(kf, kp)) {
+      out.push({kind: 'oh', id: 'genbaSmall', name: '純工事費' + man(m.oh.smallLine) + '未満の小さい工事', fail: kf, failTotal: fails.length, passWith: kp, passTotal: passes.length, under: fails.filter(x => x.r.small && x.diff < 0).length});
+    }
+    return out.sort((a, b) => b.fail - a.fail);
+  }
+
+  // ---------------------------------------------------------------- 外れた案件の内訳と原因の候補
+  function diagnose(c, m, statuses) {
+    const r = calcCase(c, m);
+    const comps = r.items.map(it => {
+      const actual = Number(c.actual.byWork[it.w]) || 0;
+      return {kind: 'work', w: it.w, name: it.name, qty: it.qty, unit: it.unit, days: it.days, calc: it.direct, actual, diff: it.direct - actual, it};
+    });
+    comps.push({kind: 'oh', w: '', name: '共通仮設費＋現場管理費', calc: r.indirect, actual: c.actual.indirect, diff: r.indirect - c.actual.indirect});
+    const effects = [];
+    m.corr.forEach(cr => {
+      if (!r.items.some(it => it.applied.some(a => a.id === cr.id))) return;
+      const without = calcCase(c, m, {skip: cr.id});
+      effects.push({id: cr.id, name: cr.name, target: cr.target, f: cr.f, status: statusOf(statuses, 'corr.' + cr.id), amount: r.genka - without.genka,
+        works: r.items.filter(it => it.applied.some(a => a.id === cr.id)).map(it => it.name)});
+    });
+    const causes = [];
+    const dirWord = d => d < 0 ? '安く' : '高く';
+    if (c.note) causes.push({kind: 'note', text: '実績に特殊事情があります（' + c.note + '）。比較から外すか、別の補正を作るかを決める'});
+    const sorted = comps.slice().sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+    const absSum = comps.reduce((s, x) => s + Math.abs(x.diff), 0) || 1;
+    const tops = sorted.filter((x, i) => i === 0 || Math.abs(x.diff) / absSum >= 0.25).slice(0, 2);
+    tops.forEach(comp => {
+      if (comp.kind === 'work') {
+        const w = byId(m.works, comp.w);
+        const pend = comp.it.applied.filter(a => statusOf(statuses, 'corr.' + a.id) === '要確認');
+        pend.forEach(a => causes.push({kind: 'corr', id: a.id, text: '「' + comp.name + '」に補正「' + a.name + '」（係数' + fmtF(a.f) + '・要確認）がかかり、ルールが' + dirWord(comp.diff) + '出ている。係数の見直し候補'}));
+        if (statusOf(statuses, 'work.' + comp.w) === '要確認') causes.push({kind: 'work', id: comp.w, text: '「' + comp.name + '」の歩掛が要確認のまま。日当たり施工量' + w.q + w.unit + 'を日報で確かめる'});
+        if (!pend.length && !c.note && statusOf(statuses, 'work.' + comp.w) !== '要確認') causes.push({kind: 'work', id: comp.w, text: '「' + comp.name + '」の歩掛（日当たり施工量' + w.q + w.unit + '）か単価のずれ。ルールが' + dirWord(comp.diff) + '出ている。似た工事の日報と比べる'});
+      } else if (r.small && statusOf(statuses, 'oh.genbaSmall') === '要確認') {
+        causes.push({kind: 'oh', id: 'genbaSmall', text: '純工事費' + man(m.oh.smallLine) + '未満の小さい工事。「小さい工事の現場管理費率」（' + fmtF(m.oh.genbaSmall) + '%・要確認）の見直し候補'});
+      } else {
+        causes.push({kind: 'oh', id: 'genba', text: '共通仮設費率・回航費・現場管理費率のずれ。ルールが' + dirWord(comp.diff) + '出ている'});
+      }
+    });
+    return {r, comps, effects, causes, totalDiff: r.genka - c.actual.total, diffPct: pct(r.genka, c.actual.total)};
+  }
+
+  // ---------------------------------------------------------------- 開発見積もりのたたき台（人日・仮）
+  const FEATURES = [
+    {id: 'input', name: '新しい工事の原価案', what: '工種・数量・条件を入れて、工事内訳書の形で原価案を出す（この画面の本番版）', days: 5},
+    {id: 'master', name: 'ルール表の管理', what: '歩掛・単価・補正・諸経費の行を増やし・直せる。誰がいつ直したかを残す', days: 6},
+    {id: 'engine', name: '原価の計算', what: 'このPoCの計算を本番の仕組みにする', days: 5},
+    {id: 'sheet', name: '内訳書の出力', what: '工事内訳書の形でExcel・PDFに出す', days: 4},
+    {id: 'verify', name: '実績との比べ合わせ', what: '終わった工事の実績を取り込み、差を見る（この画面の本番版）', days: 5},
+    {id: 'migrate', name: '過去案件の取り込み', what: '社内の見積・実績をCSVにそろえて入れる', days: 2, perCase: 0.05},
+  ];
+  function devEstimate(poc, statuses, m, opt) {
+    const o = opt || {};
+    const target = Number(o.target) || 80;
+    const feat = o.feat || {};
+    const aiIssues = Number(o.aiIssues) || 0;
+    const pending = ruleKeys(m).filter(k => statusOf(statuses, k.key) === '要確認').concat(
+      Object.keys(statuses || {}).filter(k => k.indexOf('proc.') === 0 && statusOf(statuses, k) === '要確認').map(k => ({key: k, name: statuses[k].name || k})));
+    const v = poc.verify;
+    const lines = [];
+    FEATURES.forEach(f => {
+      const st = feat[f.id] || {};
+      const on = st.on !== false;
+      let days = st.days != null && isFinite(st.days) && st.days >= 0 ? Number(st.days) : f.days;
+      let note = '';
+      if (f.perCase) { const extra = Math.round(poc.rows.length * f.perCase * 10) / 10; note = '基本' + days + '＋案件' + poc.rows.length + '件×' + f.perCase; days = Math.round((days + extra) * 10) / 10; }
+      lines.push({id: f.id, name: f.name, what: f.what, days, on, editable: true, perCase: !!f.perCase, note});
+    });
+    if (pending.length) lines.push({id: 'hearing', name: '要確認ルールの詰め', what: '要確認のルール' + pending.length + '件を、担当の方に聞いて確定する', days: pending.length * 0.5, on: true, note: pending.length + '件×0.5'});
+    if (aiIssues) lines.push({id: 'aicheck', name: 'ヒアリングの読み直し', what: 'AIの下書きで確認が必要な' + aiIssues + '件を、メモと照らして直す', days: Math.max(0.5, aiIssues * 0.25), on: true, note: aiIssues + '件×0.25'});
+    const below = v.rate == null || v.rate < target;
+    if (below) lines.push({id: 'logic', name: '補正ルールの追加', what: '確かめる分の合格率が目標' + target + '%に届かない分、外れの原因になった補正を作り直す', days: 3, on: true, note: v.rate == null ? '確かめる分なし' : '合格率' + v.rate.toFixed(0) + '%＜目標' + target + '%'});
+    if (poc.excludedCount) lines.push({id: 'special', name: '特殊事情の手入力欄', what: '台風の中断など、ルールで出せない費用を理由つきで足せる欄', days: 2, on: true, note: '比較から外した案件' + poc.excludedCount + '件'});
+    const base = lines.filter(l => l.on).reduce((s, l) => s + l.days, 0);
+    const test = Math.round(base * 0.2 * 10) / 10;
+    const pm = Math.round((base + test) * 0.15 * 10) / 10;
+    lines.push({id: 'test', name: 'テスト・受け入れ', what: '過去案件で計算を確かめ、担当の方に使ってもらう', days: test, on: true, note: '上の合計×20%'});
+    lines.push({id: 'pm', name: '進行管理・定例', what: '週1〜2回の定例、課題の管理', days: pm, on: true, note: '上の合計×15%'});
+    const total = Math.round((base + test + pm) * 10) / 10;
+    const unc = 0.1 + 0.03 * pending.length + 0.03 * aiIssues + (below ? 0.15 : 0);
+    const high = Math.round(total * (1 + unc) * 10) / 10;
+    const reasons = [];
+    if (v.n < 5) reasons.push('確かめる分が' + v.n + '件しかありません（5件以上ほしい）');
+    if (below && v.n) reasons.push('確かめる分の合格率が目標に届いていません');
+    if (pending.length > 3) reasons.push('要確認のルールが' + pending.length + '件残っています');
+    if (aiIssues) reasons.push('AIの読み込みで確認が必要なものが' + aiIssues + '件残っています');
+    return {lines, total, high, unc, pending, below, target, aiIssues, go: !reasons.length, reasons};
+  }
+
+  // PoCで分かったこと／まだ分からないこと
+  function findings(poc, m, statuses, cases, def, extra) {
+    const ex = extra || {};
+    const known = [];
+    const unknown = [];
+    const v = poc.verify, t = poc.train;
+    if (v.n) known.push('確かめる分' + v.n + '件のうち' + v.pass + '件が±' + poc.tol + '%以内（合格率' + v.rate.toFixed(0) + '%）。ルールを直すのには使っていない案件');
+    else unknown.push('確かめる分の案件がない。直すのに使っていない案件で当たり具合を見る必要がある');
+    if (t.n) known.push('参考：直す分' + t.n + '件' + (poc.excludedCount ? '（比較から外した' + poc.excludedCount + '件を除く）' : '') + 'では' + t.pass + '件が合格（ルールを合わせた分なので当たりやすい）');
+    known.push('差の平均は' + sign(poc.all.meanSigned) + '%（' + (Math.abs(poc.all.meanSigned) < 1 ? '高い・安いの偏りはほぼない' : poc.all.meanSigned < 0 ? 'ルールの方が安く出る傾向' : 'ルールの方が高く出る傾向') + '）');
+    poc.pattern.slice(0, 2).forEach(p => known.push('直す分で外れた' + p.failTotal + '件のうち' + p.fail + '件が' + p.name + 'の案件（合格した案件では' + p.passTotal + '件中' + p.passWith + '件）'));
+    const diffs = masterDiff(def || defaultMaster(), m);
+    if (diffs.length) known.push('PoCで直したルール：' + diffs.slice(0, 4).map(d => d.text).join('、') + (diffs.length > 4 ? ' ほか' + (diffs.length - 4) + '件' : ''));
+    if (ex.memoTotal) known.push('ヒアリングメモ' + ex.memoTotal + '行のうち' + ex.memoUsed + '行をルール候補にした' + (ex.ignored ? '（' + ex.ignored + '行はルールにしないと決めた）' : ''));
+    known.push('金額はルール表と計算だけで出せる（AIは使っていない）');
+    poc.rows.filter(x => x.set === 'verify' && !x.excluded && !x.pass).forEach(x => unknown.push('確かめる分で外れた「' + x.c.name + '」（' + sign(x.diff) + '%）の原因'));
+    (ex.aiIssues || []).forEach(i => unknown.push('AIの読み込み：' + i.text));
+    ruleKeys(m).forEach(k => {
+      if (statusOf(statuses, k.key) !== '要確認') return;
+      const s = statuses[k.key] || {};
+      unknown.push(k.name + '：' + (s.who ? s.who + 'に' : '（誰に聞くか未記入）') + (s.ask || '何を聞くか未記入'));
+    });
+    Object.keys(statuses || {}).forEach(k => {
+      if (k.indexOf('proc.') !== 0 || statusOf(statuses, k) !== '要確認') return;
+      const s = statuses[k];
+      unknown.push((s.name || '手順') + '：' + (s.who ? s.who + 'に' : '（誰に聞くか未記入）') + (s.ask || '何を聞くか未記入'));
+    });
+    m.works.forEach(w => {
+      const n = cases.filter(c => c.items.some(it => it.w === w.id)).length;
+      if (n < 3) unknown.push('「' + w.name + '」は過去案件が' + n + '件だけ。歩掛が合っているか判断するには件数が足りない');
+    });
+    poc.rows.filter(x => x.excluded).forEach(x => unknown.push('「' + x.c.name + '」を比較から外した（' + ((ex.excludedReasons && ex.excludedReasons[x.id]) || '理由未記入') + '）。本番でこうした費用をどう足すか'));
+    return {known, unknown};
+  }
+
+  // ルール表の変更点（初期値との差）
+  function masterDiff(a, b) {
+    const out = [];
+    const push = (label, from, to) => { if (Number(from) !== Number(to)) out.push({label, from: fmtNum(from), to: fmtNum(to), text: label + ' ' + fmtNum(from) + '→' + fmtNum(to)}); };
+    const rows = (la, lb, label, fn) => {
+      la.forEach(x => { const y = byId(lb, x.id); if (!y) out.push({label, text: label + '「' + x.name + '」を削除'}); else fn(x, y); });
+      lb.forEach(y => { if (!byId(la, y.id)) out.push({label, text: label + '「' + y.name + '」を追加'}); });
+    };
+    ['labor', 'machine', 'vessel'].forEach(g => rows(a[g], b[g], GROUPS[g], (x, y) => push(GROUPS[g] + '・' + y.name + 'の単価', x.rate, y.rate)));
+    rows(a.works, b.works, '工種', (w, v) => {
+      push(v.name + '・施工量', w.q, v.q);
+      push(v.name + '・材料', w.mat, v.mat);
+      ['crew', 'mach', 'ves'].forEach(g => {
+        const keys = new Set(Object.keys(w[g]).concat(Object.keys(v[g])));
+        keys.forEach(k => push(v.name + '・' + k, w[g][k] || 0, v[g][k] || 0));
+      });
+    });
+    rows(a.corr, b.corr, '補正', (c, v) => { push('補正「' + v.name + '」', c.f, v.f); if (c.th != null && v.th != null) push('補正「' + v.name + '」の閾値', c.th, v.th); });
+    Object.keys(OH_NAME).forEach(k => push(OH_NAME[k], a.oh[k], b.oh[k]));
+    return out;
+  }
+
+  // ---------------------------------------------------------------- ルール表を直す（入力の検証つき）
+  // path：labor.<id>.rate|name / machine.… / vessel.… / works.<id>.q|mat|name|unit|matNote|crew.<lid>|mach.<mid>|ves.<vid>
+  //       corr.<id>.f|th|name|when|scope|target / oh.<key>
+  const NAME_RE = /^[^<>"'`\\\u0000-\u001f]{1,30}$/;
+  function num(raw) {
+    const s = nk(raw).replace(/[,，\s円%]/g, '');
+    if (s === '') return NaN;
+    return Number(s);
+  }
+  function rangeErr(v, lim) { return (!isFinite(v) || v < lim[0] || v > lim[1]) ? lim[0] + '〜' + lim[1] + 'の範囲の数字を入れてください' : ''; }
+  function setField(m, path, raw) {
+    const p = String(path).split('.');
+    const bad = msg => ({ok: false, msg});
+    const okv = () => ({ok: true});
+    const text = (max) => { const t = String(raw == null ? '' : raw).trim(); return t && t.length <= max && NAME_RE.test(t) ? t : null; };
+    if (GROUPS[p[0]]) {
+      const x = byId(m[p[0]], p[1]); if (!x) return bad('行がありません');
+      if (p[2] === 'rate') { const v = num(raw); const e = rangeErr(v, LIM.yen); if (e) return bad(e); x.rate = v; return okv(); }
+      if (p[2] === 'name') { const t = text(30); if (!t) return bad('名前は1〜30文字で入れてください（< > " は使えません）'); if (m[p[0]].some(y => y !== x && y.name === t)) return bad('同じ名前があります'); x.name = t; return okv(); }
+      return bad('項目がありません');
+    }
+    if (p[0] === 'works') {
+      const w = byId(m.works, p[1]); if (!w) return bad('工種がありません');
+      if (p[2] === 'q') { const v = num(raw); const e = rangeErr(v, LIM.q); if (e) return bad(e); w.q = v; return okv(); }
+      if (p[2] === 'mat') { const v = num(raw); const e = rangeErr(v, LIM.yen); if (e) return bad(e); w.mat = v; return okv(); }
+      if (p[2] === 'name') { const t = text(30); if (!t) return bad('名前は1〜30文字で入れてください（< > " は使えません）'); if (OH_WORD.includes(t)) return bad('「' + t + '」は過去案件の諸経費の行に使う名前です'); if (m.works.some(y => y !== w && normName(y.name) === normName(t))) return bad('同じ名前の工種があります（過去案件の取り込みで区別できなくなります）'); w.name = t; return okv(); }
+      if (p[2] === 'unit') { const t = text(8); if (!t) return bad('単位は1〜8文字'); w.unit = t; return okv(); }
+      if (p[2] === 'matNote') { const t = String(raw == null ? '' : raw).trim(); if (t.length > 30 || (t && !NAME_RE.test(t))) return bad('30文字まで'); w.matNote = t; return okv(); }
+      const g = {crew: 'labor', mach: 'machine', ves: 'vessel'}[p[2]];
+      if (g && byId(m[g], p[3])) { const v = num(raw); const e = rangeErr(v, LIM.cnt); if (e) return bad(e); if (v) w[p[2]][p[3]] = v; else delete w[p[2]][p[3]]; return okv(); }
+      return bad('項目がありません');
+    }
+    if (p[0] === 'corr') {
+      const c = byId(m.corr, p[1]); if (!c) return bad('補正がありません');
+      if (p[2] === 'f') { const v = num(raw); const e = rangeErr(v, LIM.f); if (e) return bad(e); c.f = v; return okv(); }
+      if (p[2] === 'th') { const v = num(raw); const e = rangeErr(v, LIM.th); if (e) return bad(e); c.th = v; return okv(); }
+      if (p[2] === 'name') { const t = text(30); if (!t) return bad('名前は1〜30文字'); c.name = t; return okv(); }
+      if (p[2] === 'when') { const t = text(12); if (!t) return bad('条件は1〜12文字'); c.when = t; if (t === '小規模' && c.th == null) c.th = 3; return okv(); }
+      if (p[2] === 'target') { if (!has(TARGETS, raw)) return bad('効かせる所が違います'); c.target = raw; return okv(); }
+      if (p[2] === 'scope') { if (!validScope(m, raw)) return bad('対象が違います'); c.scope = raw; return okv(); }
+      return bad('項目がありません');
+    }
+    if (p[0] === 'oh' && has(m.oh, p[1])) {
+      const v = num(raw); const e = rangeErr(v, (p[1] === 'kaikou' || p[1] === 'smallLine') ? LIM.yen : LIM.pct); if (e) return bad(e);
+      m.oh[p[1]] = v; return okv();
+    }
+    return bad('項目がありません');
+  }
+  function validScope(m, s) {
+    s = String(s);
+    if (s === 'all') return true;
+    if (s.indexOf('labor:') === 0) return !!byId(m.labor, s.slice(6));
+    if (s.indexOf('work:') === 0) return !!byId(m.works, s.slice(5));
+    return false;
+  }
+  function getField(m, path) {
+    const p = String(path).split('.');
+    if (GROUPS[p[0]]) return (byId(m[p[0]], p[1]) || {})[p[2]];
+    if (p[0] === 'works') { const w = byId(m.works, p[1]); if (!w) return undefined; return ['crew', 'mach', 'ves'].includes(p[2]) ? (w[p[2]][p[3]] || 0) : w[p[2]]; }
+    if (p[0] === 'corr') return (byId(m.corr, p[1]) || {})[p[2]];
+    return m[p[0]] ? m[p[0]][p[1]] : undefined;
+  }
+
+  // ---------------------------------------------------------------- 行を足す・消す
+  function newId(list, prefix) { let i = list.length + 1; while (list.some(x => x.id === prefix + i)) i++; return prefix + i; }
+  function addRow(m, kind) {
+    if (kind === 'works') {
+      if (m.works.length >= MAX_ROWS) return {ok: false, msg: '工種は' + MAX_ROWS + '行まで'};
+      let n = 1; while (m.works.some(w => w.name === '新しい工種' + n)) n++;
+      const id = newId(m.works, 'w');
+      m.works.push({id, name: '新しい工種' + n, unit: 'm³', q: 10, crew: {}, mach: {}, ves: {}, mat: 0, matNote: ''});
+      return {ok: true, id};
+    }
+    if (GROUPS[kind]) {
+      if (m[kind].length >= MAX_ROWS) return {ok: false, msg: MAX_ROWS + '行まで'};
+      let n = 1; while (m[kind].some(x => x.name === '新しい' + GROUPS[kind] + n)) n++;
+      const id = newId(m[kind], kind[0] + '_');
+      m[kind].push({id, name: '新しい' + GROUPS[kind] + n, rate: 0});
+      return {ok: true, id};
+    }
+    if (kind === 'corr') {
+      if (m.corr.length >= MAX_ROWS) return {ok: false, msg: MAX_ROWS + '行まで'};
+      const id = newId(m.corr, 'c_');
+      m.corr.push({id, name: '新しい補正', when: '海上', scope: 'all', target: 'output', f: 1});
+      return {ok: true, id};
+    }
+    return {ok: false, msg: '種類が違います'};
+  }
+  function removeRow(m, kind, id, cases, est) {
+    const usedIn = [];
+    if (kind === 'works') {
+      if (!byId(m.works, id)) return {ok: false, msg: '行がありません'};
+      const n = (cases || []).filter(c => c.items.some(it => it.w === id)).length;
+      if (n) usedIn.push('過去案件' + n + '件');
+      if (est && (est.items || []).some(it => it.w === id)) usedIn.push('新しい工事');
+      m.corr.filter(c => c.scope === 'work:' + id).forEach(c => usedIn.push('補正「' + c.name + '」の対象'));
+      if (usedIn.length) return {ok: false, msg: usedIn.join('・') + 'で使っているので消せません'};
+      m.works = m.works.filter(w => w.id !== id);
+      return {ok: true};
+    }
+    if (GROUPS[kind]) {
+      if (!byId(m[kind], id)) return {ok: false, msg: '行がありません'};
+      if (kind === 'labor') m.corr.filter(c => c.scope === 'labor:' + id).forEach(c => usedIn.push('補正「' + c.name + '」の対象'));
+      if (usedIn.length) return {ok: false, msg: usedIn.join('・') + 'で使っているので消せません'};
+      const g = {labor: 'crew', machine: 'mach', vessel: 'ves'}[kind];
+      m[kind] = m[kind].filter(x => x.id !== id);
+      m.works.forEach(w => { delete w[g][id]; });
+      return {ok: true};
+    }
+    if (kind === 'corr') {
+      if (!byId(m.corr, id)) return {ok: false, msg: '行がありません'};
+      m.corr = m.corr.filter(c => c.id !== id);
+      return {ok: true};
+    }
+    return {ok: false, msg: '種類が違います'};
+  }
+
+  // ---------------------------------------------------------------- ルール表の読み込み（JSON）：形・範囲・つながりを確かめる
+  const ID_RE = /^[A-Za-z][A-Za-z0-9_]{0,24}$/;
+  function sanitizeMaster(src) {
+    const def = defaultMaster();
+    const errors = [];
+    if (!src || typeof src !== 'object') return {m: def, errors: ['ルール表が入っていません']};
+    const m = {labor: [], machine: [], vessel: [], works: [], corr: [], oh: clone(def.oh)};
+    const takeList = (key, fn) => {
+      if (!Array.isArray(src[key])) { errors.push(key + '：一覧がないため初期値を使いました'); m[key] = clone(def[key]); return; }
+      src[key].slice(0, MAX_ROWS).forEach((x, i) => {
+        if (!x || typeof x !== 'object' || !ID_RE.test(String(x.id)) || byId(m[key], x.id)) { errors.push(key + ' ' + (i + 1) + '行目：idがないか重なっているため使いません'); return; }
+        const r = fn(x, i); if (r) m[key].push(r);
+      });
+    };
+    const nm = (x, i, key) => { const t = String(x.name == null ? '' : x.name).trim(); if (!t || t.length > 30 || !NAME_RE.test(t)) { errors.push(key + ' ' + (i + 1) + '行目：名前が使えないため飛ばしました'); return null; } return t; };
+    const nv = (v, lim, label) => { const n = Number(v); if (!isFinite(n) || n < lim[0] || n > lim[1]) { errors.push(label + '：範囲外のため初期値・0を使いました'); return null; } return n; };
+    ['labor', 'machine', 'vessel'].forEach(g => takeList(g, (x, i) => { const name = nm(x, i, g); if (!name) return null; const r = nv(x.rate, LIM.yen, GROUPS[g] + '「' + name + '」の単価'); return {id: String(x.id), name, rate: r == null ? 0 : r}; }));
+    const counts = (o, list, label) => { const out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(k => { if (!byId(list, k)) { errors.push(label + '：知らない「' + k + '」を外しました'); return; } const n = nv(o[k], LIM.cnt, label); if (n) out[k] = n; }); return out; };
+    takeList('works', (x, i) => {
+      const name = nm(x, i, 'works'); if (!name) return null;
+      if (m.works.some(w => normName(w.name) === normName(name))) { errors.push('工種「' + name + '」が重なっているため飛ばしました'); return null; }
+      const q = nv(x.q, LIM.q, name + 'の施工量');
+      const unit = String(x.unit == null ? '' : x.unit).trim().slice(0, 8);
+      return {id: String(x.id), name, unit: unit && NAME_RE.test(unit) ? unit : '式', q: q == null ? 1 : q,
+        crew: counts(x.crew, m.labor, name + 'の編成'), mach: counts(x.mach, m.machine, name + 'の機械'), ves: counts(x.ves, m.vessel, name + 'の作業船'),
+        mat: nv(x.mat, LIM.yen, name + 'の材料') || 0, matNote: NAME_RE.test(String(x.matNote || '')) ? String(x.matNote).slice(0, 30) : ''};
+    });
+    takeList('corr', (x, i) => {
+      const name = nm(x, i, 'corr'); if (!name) return null;
+      const when = String(x.when == null ? '' : x.when).trim();
+      if (!when || when.length > 12 || !NAME_RE.test(when)) { errors.push('補正「' + name + '」：条件が使えないため飛ばしました'); return null; }
+      const f = nv(x.f, LIM.f, '補正「' + name + '」の係数');
+      const c = {id: String(x.id), name, when, scope: validScope(m, x.scope) ? String(x.scope) : 'all', target: has(TARGETS, x.target) ? x.target : 'output', f: f == null ? 1 : f};
+      if (x.scope && !validScope(m, x.scope)) errors.push('補正「' + name + '」：対象が見つからないため「すべての工種」にしました');
+      if (when === '小規模' || x.th != null) { const th = nv(x.th, LIM.th, '補正「' + name + '」の閾値'); c.th = th == null ? 3 : th; }
+      return c;
+    });
+    if (src.oh && typeof src.oh === 'object') Object.keys(m.oh).forEach(k => { if (src.oh[k] === undefined) return; const v = nv(src.oh[k], (k === 'kaikou' || k === 'smallLine') ? LIM.yen : LIM.pct, OH_NAME[k]); if (v != null) m.oh[k] = v; });
+    return {m, errors};
+  }
+  function importMaster(text) {
+    let o;
+    try { o = JSON.parse(text); } catch (e) { return {ok: false, msg: 'JSONとして読めません'}; }
+    const src = o && o.master ? o.master : o;
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return {ok: false, msg: 'ルール表が入っていません'};
+    const s = sanitizeMaster(src);
+    const statuses = o && o.statuses && typeof o.statuses === 'object' ? cleanStatuses(o.statuses, s.m) : null;
+    return {ok: true, m: s.m, statuses, errors: s.errors};
+  }
+  function cleanStatuses(st, m) {
+    const valid = new Set(ruleKeys(m).map(k => k.key));
+    const out = {};
+    Object.keys(st).forEach(k => {
+      if (!valid.has(k) && !/^proc\.[A-Za-z0-9_-]{1,30}$/.test(k)) return;
+      const s = st[k] || {};
+      out[k] = {status: s.status === '要確認' ? '要確認' : '確定', who: str(s.who, 60), ask: str(s.ask, 200)};
+      if (k.indexOf('proc.') === 0) out[k].name = str(s.name, 60) || '手順';
+    });
+    return out;
+  }
+
+  // ---------------------------------------------------------------- 表（CSV・タブ区切り）
+  function parseTable(text) {
+    const s = String(text || '').replace(/^﻿/, '');
+    const firstLine = s.split(/\r?\n/).find(l => l.trim()) || '';
+    const d = firstLine.includes('\t') ? '\t' : ',';
+    const rows = [];
+    let row = [], cell = '', q = false, line = 1, start = 1;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (q) {
+        if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+        else { if (ch === '\n') line++; cell += ch; }
+      } else if (ch === '"' && cell === '') q = true;
+      else if (ch === d) { row.push(cell); cell = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && s[i + 1] === '\n') i++;
+        row.push(cell); rows.push({line: start, cells: row}); row = []; cell = ''; line++; start = line;
+      } else cell += ch;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push({line: start, cells: row}); }
+    return {delim: d, rows: rows.filter(r => r.cells.some(c => c.trim() !== ''))};
+  }
+  function csvCell(v) {
+    let s = v == null ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;   // 表計算ソフトの式として動かないように
+    return /[",\r\n]/.test(s) || /^\s|\s$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  const toCsv = rows => rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  function normName(s) { return nk(s).replace(/[\s　]/g, '').replace(/[（(]/g, '(').replace(/[）)]/g, ')'); }
+
+  const CASE_COLS = ['工事名', '施工月', '条件', '工種', '数量', '実績原価（円）', '特記', '使い道'];
+  const CASE_COL_HELP = [
+    '工事名：同じ工事名の行を1件にまとめる（必須）',
+    '施工月：1〜12（必須・同じ工事は同じ月）',
+    '条件：海上・潮待ち・夜間など。「・」区切り。なければ空欄',
+    '工種：ルール表の工種名。共通仮設費＋現場管理費の実績は「諸経費」の行に（1工事に1行・必須）',
+    '数量：工種の行は必須（諸経費の行は空欄）',
+    '実績原価（円）：工種の行は直接工事費、諸経費の行は共通仮設費＋現場管理費（必須）',
+    '特記：台風で中断など（任意）',
+    '使い道：直す／確かめる（任意。空欄ならおすすめで分ける）',
+  ];
+  function casesToCsv(cases, m) {
+    const rows = [CASE_COLS];
+    cases.forEach(c => {
+      const conds = (c.conds || []).join('・');
+      c.items.forEach((it, i) => rows.push([c.name, c.month, conds, (byId(m.works, it.w) || {}).name || it.w, it.q, c.actual.byWork[it.w], i === 0 ? c.note || '' : '', i === 0 ? (c.set === 'verify' ? '確かめる' : '直す') : '']));
+      rows.push([c.name, c.month, conds, '諸経費', '', c.actual.indirect, '', '']);
+    });
+    return toCsv(rows);
+  }
+  function templateCsv(m) {
+    const w1 = m.works[0], w2 = m.works[1] || m.works[0];
+    return toCsv([CASE_COLS,
+      ['〇〇港 護岸工事（例）', 6, '海上・潮待ち', w1 ? w1.name : '工種名', 500, 4200000, '', ''],
+      ['〇〇港 護岸工事（例）', 6, '海上・潮待ち', w2 ? w2.name : '工種名', 300, 3900000, '', ''],
+      ['〇〇港 護岸工事（例）', 6, '海上・潮待ち', '諸経費', '', 1500000, '', '']]);
+  }
+  function masterToCsv(m, statuses) {
+    const st = k => statusOf(statuses, k);
+    const rows = [['区分', '名前', '項目', '値', '単位', '判定']];
+    m.works.forEach(w => {
+      rows.push(['歩掛', w.name, '日当たり施工量', w.q, w.unit + '／日', st('work.' + w.id)]);
+      m.labor.forEach(l => { if (w.crew[l.id]) rows.push(['歩掛', w.name, l.name, w.crew[l.id], '人／日', '']); });
+      m.machine.forEach(x => { if (w.mach[x.id]) rows.push(['歩掛', w.name, x.name, w.mach[x.id], '台／日', '']); });
+      m.vessel.forEach(x => { if (w.ves[x.id]) rows.push(['歩掛', w.name, x.name, w.ves[x.id], '隻／日', '']); });
+      rows.push(['歩掛', w.name, '材料・処分費' + (w.matNote ? '（' + w.matNote + '）' : ''), w.mat, '円／' + w.unit, '']);
+    });
+    m.labor.forEach(x => rows.push(['労務単価', x.name, '単価', x.rate, '円／人日', st('rate.labor')]));
+    m.machine.forEach(x => rows.push(['機械', x.name, '単価', x.rate, '円／日', st('rate.machine')]));
+    m.vessel.forEach(x => rows.push(['作業船', x.name, '単価', x.rate, '円／日', st('rate.vessel')]));
+    m.corr.forEach(c => { rows.push(['補正', c.name, condText(c, m) + '／' + TARGETS[c.target], c.f, '倍', st('corr.' + c.id)]); if (c.when === '小規模') rows.push(['補正', c.name, '閾値', c.th, '日分', '']); });
+    Object.keys(OH_NAME).forEach(k => rows.push(['諸経費', OH_NAME[k], '', m.oh[k], (k === 'kaikou' || k === 'smallLine') ? '円' : '%', k === 'smallLine' ? '' : st('oh.' + k)]));
+    return toCsv(rows);
+  }
+
+  // 過去案件の取り込み：読めなかった行は理由つきで返す（黙って落とさない）。1件の工事に1つでも問題があれば、その工事は取り込まない
+  function importCases(text, m, opt) {
+    const o = opt || {};
+    const existing = o.existing || [];
+    const t = parseTable(text);
+    const errors = [];   // {lines, name, reasons:[]}
+    const warns = [];
+    if (!t.rows.length) return {ok: false, msg: '貼り付けた表が空です', cases: [], errors, warns, lineCount: 0};
+    if (t.rows.length > 5000) return {ok: false, msg: '5,000行までにしてください', cases: [], errors, warns, lineCount: t.rows.length};
+    let rows = t.rows;
+    let col = {name: 0, month: 1, cond: 2, work: 3, qty: 4, cost: 5, note: 6, set: 7};
+    const head = rows[0].cells.map(c => normName(c));
+    if (head.some(h => h.indexOf('工事名') === 0)) {
+      const find = (...keys) => head.findIndex(h => keys.some(k => h.indexOf(k) === 0));
+      const c2 = {name: find('工事名'), month: find('施工月', '月'), cond: find('条件'), work: find('工種'), qty: find('数量'), cost: find('実績原価', '実績'), note: find('特記', '備考'), set: find('使い道', '検証')};
+      const miss = ['name', 'month', 'work', 'qty', 'cost'].filter(k => c2[k] < 0);
+      if (miss.length) return {ok: false, msg: '見出しの行に「' + miss.map(k => ({name: '工事名', month: '施工月', work: '工種', qty: '数量', cost: '実績原価（円）'})[k]).join('」「') + '」がありません', cases: [], errors, warns, lineCount: rows.length};
+      col = c2; rows = rows.slice(1);
+    }
+    const groups = new Map();
+    const tagsKnown = new Set(BASE_TAGS.concat(m.corr.map(c => c.when), ['冬季', '小規模']));
+    rows.forEach(r => {
+      const raw0 = k => col[k] >= 0 && col[k] < r.cells.length ? String(r.cells[col[k]]).trim() : '';
+      const cell = k => nk(raw0(k)).trim();
+      const name = raw0('name').slice(0, 60);
+      const raw = r.cells.join(' | ').slice(0, 120);
+      const reasons = [];
+      if (r.cells.length < 6 && col.cost >= r.cells.length) reasons.push('列が足りません（6列以上・この行は' + r.cells.length + '列）');
+      const key = name || '（工事名なし・' + r.line + '行目）';
+      if (!groups.has(key)) groups.set(key, {name, lines: [], rows: [], reasons: []});
+      const g = groups.get(key);
+      g.lines.push(r.line);
+      if (!name) reasons.push('工事名が空です');
+      if (name && !NAME_RE.test(name)) reasons.push('工事名に使えない文字があります（< > " など）');
+      let mo = cell('month').replace(/月$/, '');
+      const ym = mo.match(/^\d{4}[\/\-年](\d{1,2})/); if (ym) mo = ym[1];
+      const month = Number(mo);
+      if (!(Number.isInteger(month) && month >= 1 && month <= 12)) reasons.push('施工月が1〜12ではありません（「' + cell('month') + '」）');
+      const wname = raw0('work');
+      const isOh = OH_WORD.map(normName).includes(normName(wname));
+      const w = isOh ? null : m.works.find(x => normName(x.name) === normName(wname));
+      if (!wname) reasons.push('工種が空です');
+      else if (!isOh && !w) reasons.push('工種「' + wname.slice(0, 30) + '」がルール表にありません（ルール表に足すか、名前をそろえる）');
+      const qty = num(cell('qty'));
+      if (!isOh && !(isFinite(qty) && qty > 0)) reasons.push('数量が数字ではないか0以下です（「' + cell('qty') + '」）');
+      const cost = num(cell('cost'));
+      if (!(isFinite(cost) && cost >= 0 && cost <= 1e12)) reasons.push('実績原価が数字ではありません（「' + cell('cost') + '」）');
+      const conds = raw0('cond') && !/^(なし|-|ー|―)$/.test(raw0('cond')) ? raw0('cond').split(/[・、,;；／\/\s]+/).filter(Boolean).map(x => x.slice(0, 12)) : [];
+      conds.forEach(c => { if (!NAME_RE.test(c)) reasons.push('条件「' + c + '」に使えない文字があります'); });
+      const note = raw0('note').slice(0, 100);
+      const setv = cell('set');
+      if (reasons.length) g.reasons.push(r.line + '行目：' + reasons.join('／') + '　[' + raw + ']');
+      g.rows.push({line: r.line, month, conds, isOh, w, qty, cost, note: NAME_RE.test(note) ? note : '', set: setv === '確かめる' ? 'verify' : setv === '直す' ? 'train' : ''});
+    });
+    const cases = [];
+    let seq = 1;
+    groups.forEach(g => {
+      const reasons = g.reasons.slice();
+      if (!reasons.length) {
+        const months = new Set(g.rows.map(x => x.month));
+        if (months.size > 1) reasons.push('同じ工事なのに施工月が違います（' + Array.from(months).join('・') + '）');
+        const ohRows = g.rows.filter(x => x.isOh);
+        if (!ohRows.length) reasons.push('「諸経費」の行がありません（共通仮設費＋現場管理費の実績がないと原価を比べられません）');
+        if (ohRows.length > 1) reasons.push('「諸経費」の行が' + ohRows.length + '行あります（1行にまとめる）');
+        const wr = g.rows.filter(x => !x.isOh);
+        if (!wr.length) reasons.push('工種の行がありません');
+        const seen = new Set();
+        wr.forEach(x => { if (seen.has(x.w.id)) reasons.push(x.line + '行目：工種「' + x.w.name + '」が同じ工事に2行あります（1行にまとめる）'); seen.add(x.w.id); });
+        if (existing.some(c => c.name === g.name) || cases.some(c => c.name === g.name)) reasons.push('同じ工事名がすでにあります');
+      }
+      if (reasons.length) { errors.push({name: g.name || '（工事名なし）', lines: g.lines, reasons}); return; }
+      const wr = g.rows.filter(x => !x.isOh);
+      const byWork = {};
+      wr.forEach(x => { byWork[x.w.id] = Math.round(x.cost); });
+      const indirect = Math.round(g.rows.find(x => x.isOh).cost);
+      const conds = Array.from(new Set([].concat(...g.rows.map(x => x.conds))));
+      conds.forEach(c => { if (!tagsKnown.has(c) && !warns.some(w => w.includes('「' + c + '」'))) warns.push('条件「' + c + '」はどの補正にも使われていません（ルール表の補正の条件に使えます）'); });
+      let id; do { id = 'i' + String(seq++).padStart(3, '0'); } while (existing.some(c => c.id === id));
+      cases.push({id, name: g.name, month: g.rows[0].month, conds, items: wr.map(x => ({w: x.w.id, q: x.qty})), note: (g.rows.find(x => x.note) || {}).note || '',
+        actual: {byWork, indirect, total: Object.values(byWork).reduce((s, v) => s + v, 0) + indirect}, set: (g.rows.find(x => x.set) || {}).set || ''});
+      if (cases.length >= 500) return;
+    });
+    // 使い道が空欄の案件は、おすすめで分ける
+    let k = 0;
+    cases.forEach(c => { if (!c.set) { c.set = k % 3 === 2 ? 'verify' : 'train'; k++; } });
+    return {ok: true, cases, errors, warns, lineCount: rows.length, delim: t.delim === '\t' ? 'タブ区切り' : 'カンマ区切り'};
+  }
+
+  // ---------------------------------------------------------------- AIの下書き（ルール候補）を読む・メモと照らす
+  function buildPrompt(memo, m) {
+    const keys = ruleKeys(m).map(k => '- ' + k.key + '（' + k.name + '）').join('\n');
+    return [
+      'あなたは建設の見積もり（積算）の手順を整理する補助です。',
+      '下の【ヒアリングメモ】は、ベテランの見積もり担当が話した見積もりの手順です。',
+      'メモに書いてあることだけを使い、見積もりのルールの候補を書き出してください。金額や係数を新しく決めたり、推測で足したりしないでください。数字はメモのとおりに書いてください。',
+      'メモのすべての行を、どれかの候補の根拠（source）にしてください。ルールにならない行は stage を「調整」にして理由を書いてください。',
+      '「くらい」「感じ」「場合による」などあいまいな所は status を「要確認」にし、誰に何を聞けば確定できるかを書いてください。',
+      '',
+      '出力はJSONだけ。形：',
+      '{"candidates":[{"stage":"工種|数量|歩掛|単価|補正|諸経費|調整のどれか","rule":"ルールの文（60字まで）","source":メモの行番号,"status":"確定|要確認","who":"聞く相手","ask":"聞くこと","key":"下のキーのどれか。当てはまらなければ空"}]}',
+      '',
+      'キーの一覧：',
+      keys,
+      '',
+      '【ヒアリングメモ】',
+      memoLines(memo).map((l, i) => (i + 1) + ': ' + l).join('\n'),
+    ].join('\n');
+  }
+  function memoLines(memo) { return String(memo || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean); }
+  function extractJSON(text) {
+    const s = String(text || '');
+    const a = s.indexOf('{');
+    const b = s.lastIndexOf('}');
+    if (a < 0 || b <= a) return null;
+    try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+  }
+  function str(v, max) { return typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : (typeof v === 'number' ? String(v) : ''); }
+  // 下書きを読む。知らない段階・ない行番号・知らないキーは「確認が必要」の印を付けて残す（勝手に直さない）
+  function parseDraft(text, m, memoCount) {
+    const o = extractJSON(text);
+    if (!o || !Array.isArray(o.candidates)) return {ok: false, msg: 'JSONの {"candidates":[...]} が見つかりません', items: []};
+    const valid = new Set(ruleKeys(m).map(k => k.key));
+    const items = [];
+    const skipped = [];
+    o.candidates.slice(0, 80).forEach((c, i) => {
+      if (!c || typeof c !== 'object') { skipped.push((i + 1) + '件目：形が違うため読めません'); return; }
+      const rule = str(c.rule, 120);
+      if (!rule) { skipped.push((i + 1) + '件目：ルールの文が空のため読めません'); return; }
+      const it = {id: 'c' + (i + 1), stage: '', rule, source: 0, status: c.status === '確定' ? '確定' : '要確認', who: str(c.who, 60), ask: str(c.ask, 200), key: ''};
+      if (STAGES.includes(c.stage)) it.stage = c.stage; else it.badStage = str(c.stage, 20) || '（空）';
+      const src = parseInt(c.source, 10);
+      if (src >= 1 && src <= (memoCount || 0) && String(src) === String(c.source).trim()) it.source = src; else it.badSource = str(String(c.source == null ? '' : c.source), 10) || '（空）';
+      const key = str(c.key, 40);
+      if (key && valid.has(key)) it.key = key; else if (key) it.badKey = key;
+      items.push(it);
+    });
+    if (!items.length) return {ok: false, msg: 'ルールの候補が1件もありません', items: [], skipped};
+    return {ok: true, items, skipped};
+  }
+  // 数字の取り出し：「1割5分」→0.15（0.85・1.15も同じ意味として扱う）、「30万」→30と300000
+  function numsIn(text) {
+    let t = String(text || '').replace(/m[²³]/g, 'm').normalize('NFKC');
+    const out = [];
+    t = t.replace(/(\d+(?:\.\d+)?)割(?:(\d+)分)?/g, (all, a, b) => { const x = Number(a) / 10 + (b ? Number(b) / 100 : 0); out.push({raw: all, vals: [x, 1 - x, 1 + x, x * 100]}); return ' '; });
+    t.replace(/(\d+(?:\.\d+)?)(\s*万)?/g, (all, a, man) => { const n = Number(a); out.push({raw: all.trim(), vals: man ? [n, n * 10000] : [n]}); return ' '; });
+    return out;
+  }
+  const sameNum = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+  function auditDraft(cands, memo, ignored) {
+    const lines = memoLines(memo);
+    const ign = ignored || {};
+    const issues = [];
+    const used = new Set();
+    cands.forEach((c, i) => {
+      const no = i + 1;
+      if (c.source >= 1 && c.source <= lines.length) used.add(c.source);
+      if (!c.stage) issues.push({kind: 'stage', cand: c.id, text: '候補' + no + '：段階「' + (c.badStage || '（空）') + '」は手順にありません（工種〜調整から選ぶ）'});
+      if (!(c.source >= 1 && c.source <= lines.length)) issues.push({kind: 'badline', cand: c.id, text: '候補' + no + '：根拠の行番号「' + (c.badSource || c.source || '（空）') + '」はメモにありません'});
+      if (c.badKey) issues.push({kind: 'key', cand: c.id, text: '候補' + no + '：連動先「' + c.badKey + '」はルール表にありません（選び直す）'});
+      if (c.source >= 1 && c.source <= lines.length) {
+        const memoNums = numsIn(lines[c.source - 1]);
+        const allowed = [].concat(...memoNums.map(x => x.vals));
+        const badN = numsIn(c.rule).filter(x => !x.vals.some(v => allowed.some(a => sameNum(a, v))));
+        if (badN.length) issues.push({kind: 'number', cand: c.id, text: '候補' + no + '：数字「' + badN.map(x => x.raw).join('・') + '」がメモ' + c.source + '行目にありません（メモの数字：' + (memoNums.map(x => x.raw).join('・') || 'なし') + '）'});
+      }
+    });
+    lines.forEach((l, i) => {
+      if (!used.has(i + 1) && !has(ign, String(i + 1))) issues.push({kind: 'unused', line: i + 1, text: 'メモ' + (i + 1) + '行目「' + l.slice(0, 30) + (l.length > 30 ? '…' : '') + '」がどのルール候補にも拾われていません'});
+    });
+    return {issues, used: used.size, total: lines.length, ignored: Object.keys(ign).filter(k => Number(k) <= lines.length && !used.has(Number(k))).length};
+  }
+  // 下書きから判定の初期値を作る（キーのあるものはルール表と同じ状態を持つ）
+  function statusesFromDraft(items) {
+    const st = {};
+    items.forEach(c => {
+      const k = c.key || ('proc.' + c.id);
+      st[k] = {status: c.status, who: c.who, ask: c.ask};
+      if (!c.key) st[k].name = c.rule.slice(0, 24);
+    });
+    return st;
+  }
+  // 行から候補の段階を推測（「候補を足す」のとき）
+  function guessStage(line) {
+    const t = String(line);
+    if (/管理費|仮設|回航/.test(t)) return '諸経費';
+    if (/潮|夜間|冬|海の上|小さい|落ち/.test(t)) return '補正';
+    if (/単価|見積をもら/.test(t)) return '単価';
+    if (/1日|歩掛/.test(t)) return '歩掛';
+    if (/数量/.test(t)) return '数量';
+    return '調整';
+  }
+
+  // ---------------------------------------------------------------- 保存データの読み直し（ブラウザに残した内容を信用しない）
+  function sanitizeCases(list, m) {
+    const out = [];
+    let dropped = 0;
+    (Array.isArray(list) ? list : []).slice(0, 500).forEach(c => {
+      try {
+        if (!c || !/^[a-z]\d{2,4}$/.test(String(c.id)) || out.some(x => x.id === c.id)) throw 0;
+        const name = String(c.name == null ? '' : c.name).trim().slice(0, 60);
+        const month = Number(c.month);
+        if (!name || !NAME_RE.test(name) || !(Number.isInteger(month) && month >= 1 && month <= 12)) throw 0;
+        const items = (Array.isArray(c.items) ? c.items : []).filter(it => it && byId(m.works, it.w) && Number(it.q) > 0).map(it => ({w: it.w, q: Number(it.q)}));
+        if (!items.length || items.length !== c.items.length) throw 0;
+        const byWork = {};
+        items.forEach(it => { const v = Number(c.actual && c.actual.byWork && c.actual.byWork[it.w]); if (!(isFinite(v) && v >= 0)) throw 0; byWork[it.w] = v; });
+        const indirect = Number(c.actual && c.actual.indirect);
+        if (!(isFinite(indirect) && indirect >= 0)) throw 0;
+        const conds = (Array.isArray(c.conds) ? c.conds : []).map(x => String(x).trim().slice(0, 12)).filter(x => x && NAME_RE.test(x)).slice(0, 10);
+        out.push({id: c.id, name, month, conds, items, note: NAME_RE.test(String(c.note || '')) ? String(c.note || '').slice(0, 100) : '',
+          actual: {byWork, indirect, total: Object.values(byWork).reduce((a, v) => a + v, 0) + indirect}, set: c.set === 'verify' ? 'verify' : 'train'});
+      } catch (e) { dropped++; }
+    });
+    return {cases: out, dropped};
+  }
+  function sanitizeCands(list, m, memoCount) {
+    const valid = new Set(ruleKeys(m).map(k => k.key));
+    const out = [];
+    (Array.isArray(list) ? list : []).slice(0, 80).forEach(c => {
+      if (!c || typeof c !== 'object') return;
+      const rule = str(c.rule, 120); if (!rule) return;
+      const id = /^c[a-z0-9]{1,6}$/.test(String(c.id)) && !out.some(x => x.id === c.id) ? c.id : 'c' + (out.length + 1) + 'x';
+      const it = {id, stage: STAGES.includes(c.stage) ? c.stage : '', rule, source: Number.isInteger(c.source) && c.source >= 1 && c.source <= memoCount ? c.source : 0,
+        status: c.status === '確定' ? '確定' : '要確認', who: str(c.who, 60), ask: str(c.ask, 200), key: valid.has(c.key) ? c.key : ''};
+      if (!it.stage) it.badStage = str(c.badStage, 20) || '（空）';
+      if (!it.source && c.badSource) it.badSource = str(String(c.badSource), 10);
+      if (c.badKey || (c.key && !valid.has(c.key))) it.badKey = str(c.badKey || c.key, 40);
+      out.push(it);
+    });
+    return out;
+  }
+  function sanitizeEst(e, m) {
+    const d = {name: '', month: 1, conds: [], items: []};
+    if (!e || typeof e !== 'object') return d;
+    const name = String(e.name == null ? '' : e.name).trim().slice(0, 40);
+    d.name = NAME_RE.test(name) ? name : '';
+    d.month = Number.isInteger(Number(e.month)) && e.month >= 1 && e.month <= 12 ? Number(e.month) : 1;
+    d.conds = (Array.isArray(e.conds) ? e.conds : []).map(x => String(x).trim().slice(0, 12)).filter(x => x && NAME_RE.test(x)).slice(0, 10);
+    d.items = (Array.isArray(e.items) ? e.items : []).slice(0, 40).filter(it => it && byId(m.works, it.w)).map(it => ({w: it.w, q: isFinite(Number(it.q)) && Number(it.q) >= 0 ? Number(it.q) : 0}));
+    return d;
+  }
+
+  // ---------------------------------------------------------------- 表示用
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+  const yen = v => Math.round(v).toLocaleString('ja-JP');
+  const sen = v => Math.round(v / 1000).toLocaleString('ja-JP');
+  const man = v => Math.round(v / 1e4).toLocaleString('ja-JP') + '万円';
+  const sign = v => (v > 0 ? '＋' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1);
+  function fmtF(v) { return Number(v).toFixed(2).replace(/0$/, '').replace(/\.$/, ''); }
+  function fmtNum(v) { const n = Number(v); return Math.abs(n) >= 1000 ? n.toLocaleString('ja-JP') : String(Math.round(n * 1000) / 1000); }
+
+  return {
+    STAGES, TARGETS, BASE_TAGS, SPECIAL, OH_WORD, OH_NAME, GROUPS, FEATURES, CASE_COLS, CASE_COL_HELP,
+    defaultMaster, clone, byId, ruleKeys, statusOf, condSet, applies, condText, calcCase, caseTags, pendingUse,
+    runPoc, autoSplit, failPattern, diagnose, devEstimate, findings, masterDiff,
+    setField, getField, validScope, addRow, removeRow, sanitizeMaster, importMaster, cleanStatuses,
+    parseTable, csvCell, toCsv, normName, casesToCsv, templateCsv, masterToCsv, importCases,
+    buildPrompt, memoLines, extractJSON, parseDraft, numsIn, auditDraft, statusesFromDraft, guessStage,
+    sanitizeCases, sanitizeCands, sanitizeEst, NAME_RE,
+    esc, yen, sen, man, sign, fmtF, fmtNum, pct,
+  };
+});
+
+;
+// 架空の過去案件（tools/gen_cases.mjs で自動作成。工事名・数量・実績原価はすべて架空）
+var MP_CASES = [{"id":"k01","name":"A港 護岸改良工事（その1）","month":6,"conds":["海上"],"items":[{"w":"ishi","q":1200},{"w":"narashi","q":800},{"w":"block","q":240}],"note":"","actual":{"byWork":{"ishi":12834000,"narashi":5322000,"block":32406000},"indirect":11691000,"total":62253000},"set":"train"},
+{"id":"k02","name":"A港 護岸改良工事（その2）","month":1,"conds":["海上","潮待ち"],"items":[{"w":"ishi","q":900},{"w":"narashi","q":600},{"w":"block","q":180}],"note":"","actual":{"byWork":{"ishi":9814000,"narashi":6539000,"block":29274000},"indirect":10805000,"total":56432000},"set":"train"},
+{"id":"k03","name":"B漁港 泊地浚渫工事","month":10,"conds":["海上"],"items":[{"w":"shunsetsu","q":18000}],"note":"","actual":{"byWork":{"shunsetsu":30781000},"indirect":7554000,"total":38335000},"set":"verify"},
+{"id":"k04","name":"B漁港 航路浚渫工事","month":2,"conds":["海上"],"items":[{"w":"shunsetsu","q":32000}],"note":"","actual":{"byWork":{"shunsetsu":60761000},"indirect":13773000,"total":74534000},"set":"train"},
+{"id":"k05","name":"C港 桟橋補修工事","month":7,"conds":["海上","潮待ち"],"items":[{"w":"sanbashi","q":120},{"w":"bougen","q":6}],"note":"","actual":{"byWork":{"sanbashi":8093000,"bougen":3708000},"indirect":3172000,"total":14973000},"set":"train"},
+{"id":"k06","name":"C港 桟橋補修工事（夜間）","month":9,"conds":["海上","夜間"],"items":[{"w":"sanbashi","q":60}],"note":"","actual":{"byWork":{"sanbashi":4724000},"indirect":1535000,"total":6259000},"set":"verify"},
+{"id":"k07","name":"D港 岸壁鋼矢板補強工事","month":5,"conds":[],"items":[{"w":"yaita","q":180},{"w":"concrete","q":240}],"note":"","actual":{"byWork":{"yaita":15879000,"concrete":7717000},"indirect":4787000,"total":28383000},"set":"train"},
+{"id":"k08","name":"D港 物揚場改良工事","month":11,"conds":[],"items":[{"w":"yaita","q":40},{"w":"concrete","q":60}],"note":"","actual":{"byWork":{"yaita":3340000,"concrete":2043000},"indirect":1377000,"total":6760000},"set":"train"},
+{"id":"k09","name":"E漁港 防波堤被覆工事","month":8,"conds":["海上","潮待ち"],"items":[{"w":"narashi","q":1000},{"w":"block","q":320}],"note":"","actual":{"byWork":{"narashi":9940000,"block":48045000},"indirect":13157000,"total":71142000},"set":"verify"},
+{"id":"k10","name":"E漁港 防舷材取替工事","month":4,"conds":["海上","潮待ち"],"items":[{"w":"bougen","q":10}],"note":"","actual":{"byWork":{"bougen":6227000},"indirect":2292000,"total":8519000},"set":"train"},
+{"id":"k11","name":"F港 護岸補修工事","month":3,"conds":[],"items":[{"w":"concrete","q":50}],"note":"","actual":{"byWork":{"concrete":1684000},"indirect":414000,"total":2098000},"set":"train"},
+{"id":"k12","name":"A港 航路浚渫工事（夜間）","month":6,"conds":["海上","夜間"],"items":[{"w":"shunsetsu","q":12000}],"note":"","actual":{"byWork":{"shunsetsu":20563000},"indirect":5331000,"total":25894000},"set":"verify"},
+{"id":"k13","name":"B漁港 防波堤基礎工事","month":9,"conds":["海上"],"items":[{"w":"ishi","q":2400},{"w":"narashi","q":1500}],"note":"","actual":{"byWork":{"ishi":24140000,"narashi":9414000},"indirect":8247000,"total":41801000},"set":"train"},
+{"id":"k14","name":"C港 防舷材・付属物取替工事","month":12,"conds":["海上","潮待ち"],"items":[{"w":"bougen","q":4}],"note":"","actual":{"byWork":{"bougen":2743000},"indirect":1479000,"total":4222000},"set":"train"},
+{"id":"k15","name":"D港 護岸嵩上げ工事","month":10,"conds":[],"items":[{"w":"concrete","q":420}],"note":"","actual":{"byWork":{"concrete":13057000},"indirect":2750000,"total":15807000},"set":"verify"},
+{"id":"k16","name":"E漁港 泊地浚渫工事","month":9,"conds":["海上"],"items":[{"w":"shunsetsu","q":22000}],"note":"台風で約2週間中断し、作業船の待機費がかかった","actual":{"byWork":{"shunsetsu":49123000},"indirect":10574000,"total":59697000},"set":"train"},
+{"id":"k17","name":"F港 桟橋補修工事","month":5,"conds":["海上"],"items":[{"w":"sanbashi","q":200}],"note":"","actual":{"byWork":{"sanbashi":13495000},"indirect":3171000,"total":16666000},"set":"train"},
+{"id":"k18","name":"A港 被覆ブロック補充工事","month":11,"conds":["海上"],"items":[{"w":"block","q":60}],"note":"","actual":{"byWork":{"block":8733000},"indirect":2803000,"total":11536000},"set":"verify"},
+{"id":"k19","name":"B漁港 物揚場鋼矢板工事","month":7,"conds":[],"items":[{"w":"yaita","q":90},{"w":"concrete","q":120}],"note":"","actual":{"byWork":{"yaita":7633000,"concrete":3594000},"indirect":2329000,"total":13556000},"set":"train"},
+{"id":"k20","name":"C港 岸壁基礎捨石工事","month":1,"conds":["海上","潮待ち"],"items":[{"w":"ishi","q":1600},{"w":"narashi","q":1100}],"note":"","actual":{"byWork":{"ishi":17330000,"narashi":11772000},"indirect":7068000,"total":36170000},"set":"train"}];
+if (typeof module === 'object' && module.exports) module.exports = MP_CASES;
+
+;
+// 架空のヒアリングメモと、AIの下書き（サンプルの返答）。人物・数字はすべて架空・仮
+// サンプルの返答には、AIにありがちな間違いをわざと3つ入れてある：数字の写し間違い（180→200）、メモ9行目の拾い漏れ、手順にない段階名（「経費」）
+var MP_MEMO = [
+  'まず図面から工種を拾う。数量は数量計算書の数字をそのまま使う。',
+  '歩掛は昔からの自分の表で見る。基礎捨石投入なら1日180m³くらい。',
+  '潜水士の捨石均しは1日40m²。ベテランの潜水士がいる班ならもう少し出る。',
+  '単価は、労務は年1回見直す表。船は船会社の見積をもらうけど、急ぎの時は去年の単価で出す。',
+  '海の上の作業は、陸より1割5分は落ちると思っておく。',
+  '潮待ちがある現場は、潜水の作業が2割くらい落ちる。いや、場所によってはもっとかな。',
+  '夜間は労務を3割増し。能率も1割は落ちる。',
+  '3日もかからない小さい工事は、段取りの割に進まないから2割落として見る。',
+  '冬の外海に面した現場は、波で船が止まる日があるから、船の費用を1割5分くらい多めに見る。',
+  '作業船を使うなら回航費を1種類30万くらい足す。',
+  '共通仮設は直接工事費の6%くらい。',
+  '現場管理費は14%。ただ、小さい現場だと割合は上がる感じがある。',
+  '一般管理費は会社の決まりで9%。',
+  '最後に全体を見て、過去の似た工事と比べて「こんなもんか」と調整する。',
+].join('\n');
+
+var MP_SAMPLE_RESPONSE = 'ヒアリングメモから、見積もりのルールの候補を書き出しました。あいまいな所は「要確認」にしています。\n```json\n' + JSON.stringify({candidates: [
+  {stage: '工種', rule: '図面から工種を拾い、工種ごとに見積もる', source: 1, status: '確定', who: '', ask: '', key: ''},
+  {stage: '数量', rule: '数量は数量計算書の数字をそのまま使う', source: 1, status: '確定', who: '', ask: '', key: ''},
+  {stage: '歩掛', rule: '基礎捨石投入は1日200m³で見る', source: 2, status: '確定', who: '', ask: '', key: 'work.ishi'},
+  {stage: '歩掛', rule: '捨石均し（潜水）は1日40m²。班によってはもっと出る', source: 3, status: '要確認', who: '積算担当Aさん', ask: 'ベテランの班だと1日何m²か。班ごとに分けるべきか', key: 'work.narashi'},
+  {stage: '単価', rule: '労務単価は年1回見直す表を使う', source: 4, status: '確定', who: '', ask: '', key: 'rate.labor'},
+  {stage: '単価', rule: '作業船は船会社の見積。急ぎの時は前年の単価を使う', source: 4, status: '要確認', who: '工務の担当', ask: '前年の単価で出した案件はどれか。見積とどれくらい差があったか', key: 'rate.vessel'},
+  {stage: '補正', rule: '海上作業は施工量を0.85倍にする', source: 5, status: '確定', who: '', ask: '', key: 'corr.sea'},
+  {stage: '補正', rule: '潮待ちのある現場は潜水の作業を0.8倍（場所によってはもっと落ちる）', source: 6, status: '要確認', who: '積算担当Aさん・潜水の班長', ask: '潮待ちで落ちる幅は現場ごとにどれくらいか。日報の実作業時間で確かめたい', key: 'corr.tide'},
+  {stage: '補正', rule: '夜間は労務費を3割増しにする', source: 7, status: '確定', who: '', ask: '', key: 'corr.nightPay'},
+  {stage: '補正', rule: '夜間は能率を1割落とす', source: 7, status: '確定', who: '', ask: '', key: 'corr.nightEff'},
+  {stage: '補正', rule: '3日かからない小さい工事は能率を2割落とす', source: 8, status: '要確認', who: '積算担当Aさん', ask: '「3日」「2割」の根拠。1日で終わる工事でも同じでよいか', key: 'corr.small'},
+  {stage: '諸経費', rule: '作業船を使うなら回航費を1種類30万円足す', source: 10, status: '確定', who: '', ask: '', key: 'oh.kaikou'},
+  {stage: '経費', rule: '共通仮設費は直接工事費の6%', source: 11, status: '確定', who: '', ask: '', key: 'oh.kyotsu'},
+  {stage: '諸経費', rule: '現場管理費は純工事費の14%', source: 12, status: '確定', who: '', ask: '', key: 'oh.genba'},
+  {stage: '諸経費', rule: '小さい現場は現場管理費の割合が上がる', source: 12, status: '要確認', who: '工務・経理の担当', ask: 'いくら未満の工事で何%になるか。過去の実績で確かめたい', key: 'oh.genbaSmall'},
+  {stage: '諸経費', rule: '一般管理費は会社の決まりで9%', source: 13, status: '確定', who: '', ask: '', key: 'oh.ippan'},
+  {stage: '調整', rule: '最後に過去の似た工事と比べて全体を調整する', source: 14, status: '要確認', who: '積算担当Aさん', ask: '最後の調整でどれくらい上下させたか。理由を残しているか', key: ''},
+]}, null, 1) + '\n```';
+
+if (typeof module === 'object' && module.exports) module.exports = {MP_MEMO, MP_SAMPLE_RESPONSE};
+
+;
+// 見積もりロジックの整理とPoC検証（デモ）— 画面
+(function () {
+  'use strict';
+  const MP = window.MP;
+  const DEF = MP.defaultMaster();
+  const esc = MP.esc;
+  const KEY = 'mitsumori_poc_demo_v2';
+  const TABS = ['hear', 'rules', 'cases', 'poc', 'est', 'dev', 'help'];
+  const $ = s => document.querySelector(s);
+  const memoCount = memo => MP.memoLines(memo).length;
+  const SAMPLE_EST = {name: 'G港 岸壁補修工事（見積もり中）', month: 1, conds: ['海上', '潮待ち'], items: [{w: 'narashi', q: 400}, {w: 'block', q: 90}, {w: 'bougen', q: 4}]};
+
+  // ---------------------------------------------------------------- 状態
+  function fresh() {
+    const d = MP.parseDraft(window.MP_SAMPLE_RESPONSE, DEF, memoCount(window.MP_MEMO));
+    return {m: MP.clone(DEF), memo: window.MP_MEMO, resp: window.MP_SAMPLE_RESPONSE, cands: d.items, statuses: MP.statusesFromDraft(d.items), ignored: {},
+      cases: MP.clone(window.MP_CASES), est: MP.clone(SAMPLE_EST), tol: 10, target: 80, excluded: {}, sel: null, tab: 'hear', feat: {},
+      memoEdit: false, hlLine: 0, hlCand: '', aiMsg: null, imp: null, impText: ''};
+  }
+  function load() {
+    const s = fresh();
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { raw = null; }
+    if (!raw || typeof raw !== 'object') return s;
+    try {
+      if (raw.m) s.m = MP.sanitizeMaster(raw.m).m;
+      if (raw.statuses && typeof raw.statuses === 'object') s.statuses = MP.cleanStatuses(raw.statuses, s.m);
+      if (typeof raw.memo === 'string') s.memo = raw.memo.slice(0, 8000);
+      if (Array.isArray(raw.cands)) s.cands = MP.sanitizeCands(raw.cands, s.m, memoCount(s.memo));
+      if (typeof raw.resp === 'string') s.resp = raw.resp.slice(0, 30000);
+      if (raw.ignored && typeof raw.ignored === 'object') Object.keys(raw.ignored).forEach(k => { if (/^\d{1,3}$/.test(k)) s.ignored[k] = String(raw.ignored[k] || '').slice(0, 60); });
+      if (Array.isArray(raw.cases)) s.cases = MP.sanitizeCases(raw.cases, s.m).cases;
+      if (raw.est) s.est = MP.sanitizeEst(raw.est, s.m);
+      if (raw.tol >= 1 && raw.tol <= 50) s.tol = Number(raw.tol);
+      if (raw.target >= 10 && raw.target <= 100) s.target = Number(raw.target);
+      if (raw.excluded && typeof raw.excluded === 'object') Object.keys(raw.excluded).forEach(k => { if (s.cases.some(c => c.id === k)) s.excluded[k] = String(raw.excluded[k] || '').slice(0, 100); });
+      if (raw.sel && s.cases.some(c => c.id === raw.sel)) s.sel = raw.sel;
+      if (TABS.includes(raw.tab)) s.tab = raw.tab;
+      if (raw.feat && typeof raw.feat === 'object') MP.FEATURES.forEach(f => { const v = raw.feat[f.id]; if (v && typeof v === 'object') s.feat[f.id] = {on: v.on !== false, days: isFinite(v.days) && v.days >= 0 && v.days <= 200 ? Number(v.days) : undefined}; });
+    } catch (e) { return fresh(); }
+    return s;
+  }
+  let S = load();
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({m: S.m, statuses: S.statuses, memo: S.memo, resp: S.resp, cands: S.cands, ignored: S.ignored, cases: S.cases, est: S.est,
+      tol: S.tol, target: S.target, excluded: S.excluded, sel: S.sel, tab: S.tab, feat: S.feat})); } catch (e) { /* 保存できない環境でも動く */ }
+  }
+  const poc = () => MP.runPoc(S.cases, S.m, {tol: S.tol, excluded: S.excluded});
+  const audit = () => MP.auditDraft(S.cands, S.memo, S.ignored);
+  const statusOf = k => MP.statusOf(S.statuses, k);
+  function setStatus(k, v) {
+    const cur = S.statuses[k] || {status: '確定', who: '', ask: ''};
+    cur.status = v === '要確認' ? '要確認' : '確定';
+    S.statuses[k] = cur;
+  }
+  const dev = (p) => MP.devEstimate(p || poc(), S.statuses, S.m, {target: S.target, feat: S.feat, aiIssues: audit().issues.length});
+
+  let toastT = 0;
+  function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); }
+
+  // ---------------------------------------------------------------- 部品
+  const sen = MP.sen;
+  const diffTx = d => MP.sign(d) + '%';
+  const rateTx = r => r == null ? '—' : r.toFixed(0);
+  const seg = key => {
+    const st = statusOf(key);
+    return '<span class="seg" role="group" aria-label="判定">' +
+      '<button type="button" class="s-ok" data-act="set-status" data-key="' + esc(key) + '" data-v="確定" aria-pressed="' + (st === '確定') + '">確定</button>' +
+      '<button type="button" class="s-ng" data-act="set-status" data-key="' + esc(key) + '" data-v="要確認" aria-pressed="' + (st === '要確認') + '">要確認</button></span>';
+  };
+  const fmtIn = v => v == null ? '' : Math.abs(v) >= 1000 ? Number(v).toLocaleString('ja-JP') : String(v);
+  function defVal(path) { try { return MP.getField(DEF, path); } catch (e) { return undefined; } }
+  function numCell(path, label) {
+    const v = MP.getField(S.m, path);
+    const dv = defVal(path);
+    const ch = dv !== undefined && Number(v) !== Number(dv);
+    return '<td class="n' + (ch ? ' chg' : '') + '" data-cell="' + esc(path) + '"><input class="inp num" type="text" inputmode="decimal" data-path="' + esc(path) + '" value="' + esc(fmtIn(v)) + '" aria-label="' + esc(label) + '">' +
+      '<span class="was"' + (ch ? '' : ' hidden') + '>元 ' + esc(fmtIn(dv)) + '</span></td>';
+  }
+  const txtInput = (path, label, size) => '<input class="inp txt" type="text" data-path="' + esc(path) + '" value="' + esc(MP.getField(S.m, path) || '') + '" aria-label="' + esc(label) + '"' + (size ? ' style="min-width:' + size + 'px"' : '') + '>';
+  const delBtn = (kind, id, label) => '<button type="button" class="x-btn" data-act="row-del" data-kind="' + kind + '" data-id="' + esc(id) + '" aria-label="' + esc(label) + 'を消す" title="消す">×</button>';
+  const addBtn = (kind, label) => '<button type="button" class="btn btn-sm" data-act="row-add" data-kind="' + kind + '">＋ ' + esc(label) + '</button>';
+  const workName = id => (MP.byId(S.m.works, id) || {}).name || id;
+  function allTags() {
+    const t = new Set(MP.BASE_TAGS);
+    S.m.corr.forEach(c => { if (!MP.SPECIAL[c.when]) t.add(c.when); });
+    S.cases.forEach(c => c.conds.forEach(x => t.add(x)));
+    return Array.from(t);
+  }
+  function download(name, text) {
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['﻿' + text], {type: 'text/csv;charset=utf-8'}));
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      toast(name + ' を保存しました');
+    } catch (e) { toast('保存できない環境です。表示した文字をコピーしてください'); }
+  }
+  function copyText(t, ta) {
+    const done = () => toast('コピーしました');
+    const fallback = () => { if (ta) { ta.value = t; ta.focus(); ta.select(); } try { document.execCommand('copy'); done(); } catch (e) { toast('選択しました。コピーしてください'); } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
+  }
+
+  // ---------------------------------------------------------------- 上の見出しの印
+  function pendingCount() {
+    const keys = new Set(MP.ruleKeys(S.m).map(k => k.key));
+    return Object.keys(S.statuses).filter(k => (keys.has(k) || k.indexOf('proc.') === 0) && statusOf(k) === '要確認').length;
+  }
+  function renderTabs() {
+    document.querySelectorAll('.tabs button').forEach(b => {
+      const on = b.dataset.tab === S.tab;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+    document.querySelectorAll('[role="tabpanel"]').forEach(p => p.classList.toggle('on', p.id === 'panel-' + S.tab));
+    const iss = audit().issues.length;
+    const pend = pendingCount();
+    const badge = (id, text, cls) => { const el = $('#ts-' + id); el.textContent = text; el.className = 'ts' + (cls ? ' ' + cls : ''); };
+    badge('hear', iss ? '確認' + iss : pend ? '要確認' + pend : '全部確定', iss || pend ? 'warn' : 'ok');
+    const ch = MP.masterDiff(DEF, S.m).length;
+    badge('rules', ch ? '直した' + ch : '仮', '');
+    badge('cases', S.cases.length + '件', '');
+    const p = poc();
+    badge('poc', p.verify.n ? p.verify.pass + '/' + p.verify.n : '—', p.verify.rate != null && p.verify.rate >= S.target ? 'ok' : 'warn');
+    const r = MP.calcCase(S.est, S.m);
+    const pu = MP.pendingUse(r, S.m, S.statuses).all.length;
+    badge('est', pu ? '要確認' + pu : S.est.items.length ? '確定' : '—', pu ? 'warn' : S.est.items.length ? 'ok' : '');
+    badge('dev', '約' + Math.round(dev(p).total) + '人日', '');
+  }
+
+  // ---------------------------------------------------------------- 1 手順の書き出し
+  function candKey(c) { return c.key || ('proc.' + c.id); }
+  function setCandKey(c, nk) {
+    const old = candKey(c);
+    const cur = S.statuses[old];
+    c.key = nk; delete c.badKey;
+    const now = candKey(c);
+    if (old !== now) {
+      if (cur && !S.statuses[now]) S.statuses[now] = Object.assign({}, cur);
+      if (old.indexOf('proc.') === 0) delete S.statuses[old];
+      if (now.indexOf('proc.') === 0) S.statuses[now] = Object.assign({status: c.status, who: c.who, ask: c.ask}, S.statuses[now] || {}, {name: c.rule.slice(0, 24)});
+    }
+  }
+  function renderHear() {
+    const lines = MP.memoLines(S.memo);
+    const au = audit();
+    const keys = MP.ruleKeys(S.m);
+    const keyName = {};
+    keys.forEach(k => { keyName[k.key] = k.name; });
+    const counts = {};
+    MP.STAGES.forEach(st => { counts[st] = {ok: 0, ng: 0}; });
+    S.cands.forEach(c => { if (counts[c.stage]) counts[c.stage][statusOf(candKey(c)) === '要確認' ? 'ng' : 'ok'] += 1; });
+    const flow = MP.STAGES.map((st, i) => '<li><span class="f-n">手順' + (i + 1) + '</span><p class="f-t">' + esc(st) + '</p><p class="f-c">' +
+      (counts[st].ok ? '<span class="ok">確定' + counts[st].ok + '</span>' : '') + (counts[st].ng ? '<span class="ng">要確認' + counts[st].ng + '</span>' : '') + (!counts[st].ok && !counts[st].ng ? '<span>候補なし</span>' : '') + '</p></li>').join('');
+    const pend = S.cands.filter(c => statusOf(candKey(c)) === '要確認').length;
+    const unusedSet = new Set(au.issues.filter(i => i.kind === 'unused').map(i => i.line));
+    const usedLines = new Set(S.cands.map(c => c.source));
+    const memoHtml = S.memoEdit
+      ? '<div class="memo-edit"><textarea class="inp" id="memoText" aria-label="ヒアリングメモ">' + esc(S.memo) + '</textarea></div>'
+      : '<ol>' + lines.map((l, i) => {
+        const n = i + 1;
+        const cls = [S.hlLine === n ? 'hl' : '', unusedSet.has(n) ? 'unused' : '', !usedLines.has(n) && S.ignored[String(n)] !== undefined ? 'ign' : ''].join(' ');
+        return '<li class="' + cls + '" id="memo-l' + n + '"><span class="ln">' + n + '</span><span class="lt">' + esc(l) + (unusedSet.has(n) ? '<span class="lt-mark">未使用</span>' : '') + (cls.includes('ign') ? '<span class="lt-ign">ルールにしない</span>' : '') + '</span></li>';
+      }).join('') + '</ol>';
+    const issuesBy = {};
+    au.issues.forEach(i => { if (i.cand) (issuesBy[i.cand] = issuesBy[i.cand] || []).push(i); });
+    const stageOpts = c => (c.stage ? '' : '<option value="" selected>（選ぶ：「' + esc(c.badStage || '') + '」は手順にない）</option>') + MP.STAGES.map(st => '<option' + (st === c.stage ? ' selected' : '') + '>' + esc(st) + '</option>').join('');
+    const srcOpts = c => (c.source ? '' : '<option value="0" selected>（選ぶ：「' + esc(c.badSource || '') + '」はない）</option>') + lines.map((l, i) => '<option value="' + (i + 1) + '"' + (c.source === i + 1 ? ' selected' : '') + '>メモ ' + (i + 1) + '行目</option>').join('');
+    const keyOpts = c => '<option value=""' + (!c.key ? ' selected' : '') + '>' + (c.badKey ? '（選び直す：「' + esc(c.badKey) + '」はない）' : '手順のルール（表の数字ではない）') + '</option>' + keys.map(k => '<option value="' + esc(k.key) + '"' + (c.key === k.key ? ' selected' : '') + '>ルール表：' + esc(k.name) + '</option>').join('');
+    const cands = S.cands.map((c, i) => {
+      const k = candKey(c);
+      const st = statusOf(k);
+      const s = S.statuses[k] || {};
+      const iss = issuesBy[c.id] || [];
+      const src = c.source && lines[c.source - 1] ? '<span class="c-quote">「' + esc(lines[c.source - 1].slice(0, 30)) + (lines[c.source - 1].length > 30 ? '…' : '') + '」</span>' : '';
+      return '<div class="cand ' + (iss.length ? 'issue' : st === '要確認' ? 'pend' : 'done') + (S.hlCand === c.id ? ' flash' : '') + '" id="cand-' + esc(c.id) + '"><span class="cn">' + (i + 1) + '</span><div class="cb">' +
+        (iss.length ? '<ul class="c-iss">' + iss.map(x => '<li>確認が必要：' + esc(x.text.replace(/^候補\d+：/, '')) + '</li>').join('') + '</ul>' : '') +
+        '<div class="c-top"><select class="inp c-stage-sel' + (c.stage ? '' : ' err') + '" data-cand="' + esc(c.id) + '" data-f="stage" aria-label="段階">' + stageOpts(c) + '</select>' +
+        '<input class="inp c-rule-in" data-cand="' + esc(c.id) + '" data-f="rule" value="' + esc(c.rule) + '" aria-label="ルールの文">' + seg(k) + '</div>' +
+        '<div class="c-meta"><label class="c-l">根拠<select class="inp' + (c.source ? '' : ' err') + '" data-cand="' + esc(c.id) + '" data-f="source" aria-label="根拠の行">' + srcOpts(c) + '</select></label>' +
+        (c.source ? '<button type="button" class="linkish" data-act="hl-line" data-n="' + c.source + '">メモで見る</button>' : '') + src + '</div>' +
+        '<div class="c-meta"><label class="c-l">連動<select class="inp' + (c.badKey ? ' err' : '') + '" data-cand="' + esc(c.id) + '" data-f="key" aria-label="連動するルール表の行">' + keyOpts(c) + '</select></label>' +
+        (c.key ? '<button type="button" class="btn btn-sm" data-act="goto-rule" data-key="' + esc(c.key) + '">ルール表へ</button>' : '') +
+        '<button type="button" class="btn btn-sm c-del" data-act="cand-del" data-id="' + esc(c.id) + '">候補を消す</button></div>' +
+        (st === '要確認' ? '<div class="c-ask"><label><span class="lbl">誰に聞く</span><input class="inp" data-ask="who" data-key="' + esc(k) + '" value="' + esc(s.who || '') + '" placeholder="例：積算担当の方"></label><label><span class="lbl">何を聞く</span><input class="inp" data-ask="ask" data-key="' + esc(k) + '" value="' + esc(s.ask || '') + '" placeholder="例：係数の根拠"></label></div>' : '') +
+        '</div></div>';
+    }).join('');
+    const ignoredList = Object.keys(S.ignored).filter(n => Number(n) <= lines.length && !usedLines.has(Number(n)));
+    const check = '<div class="recon ' + (au.issues.length ? 'warn' : 'ok') + '" id="recon"><div class="recon-h"><span class="recon-k">読み込みの照合</span>' +
+      '<span class="recon-v">メモ' + au.total + '行のうち <b>' + au.used + '行</b> をルール候補にした' + (au.ignored ? '・' + au.ignored + '行はルールにしない' : '') + '（候補' + S.cands.length + '件）</span>' +
+      '<span class="st ' + (au.issues.length ? 'ng' : 'ok') + '">確認が必要 ' + au.issues.length + '件</span></div>' +
+      (au.issues.length ? '<ol class="recon-list">' + au.issues.map(i => '<li><span>' + esc(i.text) + '</span><span class="btns">' +
+        (i.kind === 'unused' ? '<button type="button" class="btn btn-sm" data-act="cand-add" data-n="' + i.line + '">候補を足す</button><button type="button" class="btn btn-sm" data-act="line-ignore" data-n="' + i.line + '">ルールにしない</button>'
+          : '<button type="button" class="btn btn-sm" data-act="goto-cand" data-id="' + esc(i.cand) + '">候補を直す</button>') + '</span></li>').join('') + '</ol>'
+        : '<p class="recon-ok">メモのすべての行が候補になっているか、ルールにしないと決めてあります。数字・段階・行番号の食い違いはありません。</p>') +
+      (ignoredList.length ? '<p class="hint">ルールにしないと決めた行：' + ignoredList.map(n => 'メモ' + n + '行目 <button type="button" class="linkish" data-act="line-unignore" data-n="' + n + '">戻す</button>').join('、') + '</p>' : '') + '</div>';
+    const aiMsg = S.aiMsg ? '<p class="msg ' + (S.aiMsg.ok ? 'ok' : 'err') + '">' + esc(S.aiMsg.text) + '</p>' + (S.aiMsg.skipped && S.aiMsg.skipped.length ? '<ul class="msg warn">' + S.aiMsg.skipped.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>' : '') : '';
+    $('#panel-hear').innerHTML =
+      '<div class="lead"><h2>手順の書き出し</h2><p>ベテランの頭の中にある見積もりの手順を、ヒアリングメモからルールの候補にして並べ、1つずつ「確定／要確認」を決めます。AIの下書きはメモと照らし、食い違いは「確認が必要」に出します。</p></div>' +
+      '<div class="role"><div><span class="r-h">AIがやること（下書きだけ）</span>ヒアリングメモから、ルールの候補を書き出す。あいまいな言い方（「くらい」「感じ」）を要確認の候補にする。</div>' +
+      '<div><span class="r-h">PMがやること（決める）</span>下書きをメモと照らし、候補ごとに確定か要確認かを決める。要確認は「誰に・何を聞くか」を書く。金額はルール表と計算で出し、AIには決めさせない。</div></div>' +
+      '<section class="card"><div class="card-h"><h3>見積もりの手順<small>ルール候補 ' + S.cands.length + '件 ／ 要確認 ' + pend + '件</small></h3></div><ol class="flow">' + flow + '</ol></section>' +
+      '<section class="card">' + check + '<div class="hear">' +
+      '<div><div class="memo"><p class="memo-h"><span>ヒアリングメモ（架空・積算担当Aさん）</span><button type="button" class="btn btn-sm" data-act="memo-edit">' + (S.memoEdit ? '書き終えた' : '書き直す') + '</button></p>' + memoHtml + '</div>' +
+      '<p class="hint" style="margin-top:6px">黄赤の「未使用」は、どの候補にも拾われていない行です。</p></div>' +
+      '<div><div class="card-h" style="margin-bottom:6px"><h3>ルール候補（AIの下書き → PMが判定）</h3><button type="button" class="btn btn-sm" data-act="cand-add" data-n="0">＋ 候補を足す</button></div><div class="cands">' + cands + '</div></div>' +
+      '</div></section>' +
+      '<details class="ai-box more"' + (S.aiMsg ? ' open' : '') + '><summary>AIに下書きさせる（指示文をコピー → AIの返答を貼る）</summary>' +
+      '<p class="hint" style="margin-bottom:8px">このデモはAIにつながりません。お使いのAIに指示文を貼り、返ってきたJSONを②に貼ります。社名・人名はメモから外してから使います。読み込むと、ルール候補と判定が置き換わり、メモとの照合がやり直されます。</p>' +
+      '<div class="ai-steps"><div><p class="s-h"><b>1</b>指示文</p><textarea class="inp" id="promptView" readonly aria-label="AIへの指示文">' + esc(MP.buildPrompt(S.memo, S.m)) + '</textarea><div class="btns" style="margin-top:6px"><button type="button" class="btn" data-act="copy-prompt">指示文をコピー</button></div></div>' +
+      '<div><p class="s-h"><b>2</b>AIの返答を貼る</p><textarea class="inp" id="respText" aria-label="AIの返答">' + esc(S.resp) + '</textarea><div class="btns" style="margin-top:6px"><button type="button" class="btn-primary" data-act="read-resp">読み込む</button><button type="button" class="btn" data-act="sample-resp">サンプルの返答を入れる</button></div></div>' +
+      '<div><p class="s-h"><b>3</b>結果</p>' + (aiMsg || '<p class="hint">読み込むと、ここに件数が出ます。メモとの照合は上の「読み込みの照合」に出ます。</p>') + '</div></div></details>';
+  }
+
+  // ---------------------------------------------------------------- 2 ルール表
+  function liveBar() {
+    const p = poc();
+    const ch = MP.masterDiff(DEF, S.m).length;
+    return '<span class="lv-k">確かめる分の合格</span><span class="lv-v">' + (p.verify.n ? p.verify.pass + '／' + p.verify.n + '件' : '—') + '</span><span class="hint">±' + S.tol + '%</span><span class="lv-sep"></span>' +
+      '<span class="lv-k">参考：直す分</span><span class="lv-v">' + p.train.pass + '／' + p.train.n + '件</span><span class="lv-sep"></span><span class="lv-k">直した所</span><span class="lv-v">' + ch + '</span>' +
+      '<div class="btns"><button type="button" class="btn btn-sm" data-act="goto" data-tab="poc">PoC検証を見る</button></div>';
+  }
+  function renderRules() {
+    const m = S.m;
+    const w1 = m.works.map(x => '<tr data-key="work.' + esc(x.id) + '"><th>' + txtInput('works.' + x.id + '.name', '工種名', 150) + '</th><td>' + txtInput('works.' + x.id + '.unit', x.name + 'の単位', 50) + '</td>' + numCell('works.' + x.id + '.q', x.name + 'の日当たり施工量') +
+      m.labor.map(l => numCell('works.' + x.id + '.crew.' + l.id, x.name + 'の' + l.name)).join('') +
+      numCell('works.' + x.id + '.mat', x.name + 'の材料・処分費') + '<td>' + txtInput('works.' + x.id + '.matNote', x.name + 'の材料の中身', 90) + '</td><td>' + seg('work.' + x.id) + '</td><td class="c">' + delBtn('works', x.id, x.name) + '</td></tr>').join('');
+    const w2 = m.works.map(x => '<tr><th>' + esc(x.name) + '</th>' + m.machine.map(t => numCell('works.' + x.id + '.mach.' + t.id, x.name + 'の' + t.name)).join('') + m.vessel.map(t => numCell('works.' + x.id + '.ves.' + t.id, x.name + 'の' + t.name)).join('') + '</tr>').join('');
+    const rateTbl = (title, g, unit, key, label) => '<div><h4>' + title + '<span class="karinote">仮の数字</span></h4><div class="tw"><table class="tbl"><thead><tr><th>名前</th><th class="n">' + unit + '</th><th></th></tr></thead><tbody>' +
+      m[g].map(x => '<tr><th>' + txtInput(g + '.' + x.id + '.name', label + 'の名前', 110) + '</th>' + numCell(g + '.' + x.id + '.rate', x.name + 'の単価') + '<td class="c">' + delBtn(g, x.id, x.name) + '</td></tr>').join('') +
+      '<tr class="sum" data-key="' + key + '"><th>判定</th><td colspan="2">' + seg(key) + '</td></tr></tbody></table></div><div class="btns" style="margin-top:6px">' + addBtn(g, label + 'を足す') + '</div></div>';
+    const scopeOpts = c => '<option value="all"' + (c.scope === 'all' ? ' selected' : '') + '>すべての工種</option>' +
+      m.labor.map(l => '<option value="labor:' + esc(l.id) + '"' + (c.scope === 'labor:' + l.id ? ' selected' : '') + '>' + esc(l.name) + 'が入る工種</option>').join('') +
+      m.works.map(w => '<option value="work:' + esc(w.id) + '"' + (c.scope === 'work:' + w.id ? ' selected' : '') + '>工種「' + esc(w.name) + '」だけ</option>').join('');
+    const tgtOpts = c => Object.keys(MP.TARGETS).map(t => '<option value="' + t + '"' + (c.target === t ? ' selected' : '') + '>' + esc(MP.TARGETS[t]) + '</option>').join('');
+    const corr = m.corr.map(c => '<tr data-key="corr.' + esc(c.id) + '"><th>' + txtInput('corr.' + c.id + '.name', '補正の名前', 110) + '</th>' +
+      '<td><input class="inp txt" list="condTags" data-path="corr.' + esc(c.id) + '.when" value="' + esc(c.when) + '" aria-label="' + esc(c.name) + 'の条件" style="min-width:90px"></td>' +
+      '<td><select class="inp" data-path="corr.' + esc(c.id) + '.scope" aria-label="' + esc(c.name) + 'の対象">' + scopeOpts(c) + '</select></td>' +
+      '<td><select class="inp" data-path="corr.' + esc(c.id) + '.target" aria-label="' + esc(c.name) + 'の効かせる所">' + tgtOpts(c) + '</select></td>' +
+      numCell('corr.' + c.id + '.f', c.name + 'の係数') + (c.when === '小規模' ? numCell('corr.' + c.id + '.th', c.name + 'の閾値（日）') : '<td class="c sub">—</td>') + '<td>' + seg('corr.' + c.id) + '</td><td class="c">' + delBtn('corr', c.id, c.name) + '</td></tr>').join('');
+    const oh = [
+      ['oh.kyotsu', '共通仮設費率', '%', '直接工事費に対して', 'oh.kyotsu'],
+      ['oh.kaikou', '回航費', '円', '使う作業船1種類あたり', 'oh.kaikou'],
+      ['oh.genba', '現場管理費率', '%', '純工事費に対して', 'oh.genba'],
+      ['oh.smallLine', '小さい工事の境目', '円', '純工事費がこれ未満なら下の率', ''],
+      ['oh.genbaSmall', '小さい工事の現場管理費率', '%', '境目未満の工事', 'oh.genbaSmall'],
+      ['oh.ippan', '一般管理費率（参考）', '%', '工事原価に対して。原価の比べ合わせには入れない', 'oh.ippan'],
+    ].map(r => '<tr' + (r[4] ? ' data-key="' + r[4] + '"' : '') + '><th>' + r[1] + '</th><td class="small">' + r[3] + '</td>' + numCell(r[0], r[1]) + '<td class="c">' + r[2] + '</td><td>' + (r[4] ? seg(r[4]) : '<span class="hint">上の率と同じ判定</span>') + '</td></tr>').join('');
+    $('#panel-rules').innerHTML =
+      '<div class="lead"><h2>ルール表</h2><p>歩掛・単価・補正係数・諸経費率を直すと、PoCの原価案がすぐ計算し直されます。工種・職種・機械・作業船・補正は行を足し・消せます。数字はすべて仮です。</p></div>' +
+      '<div class="live" id="liveBar">' + liveBar() + '</div>' +
+      '<datalist id="condTags">' + allTags().concat(Object.keys(MP.SPECIAL)).map(t => '<option value="' + esc(t) + '">').join('') + '</datalist>' +
+      '<section class="card"><div class="card-h"><h3>歩掛表（人の編成と材料）<span class="karinote">仮の数字</span></h3><span class="hint">1日の編成（人）と、1日に進む量で手間を表します</span></div>' +
+      '<p class="tw-hint">表は横に動かせます</p><div class="tw"><table class="tbl"><thead><tr><th>工種</th><th>単位</th><th class="n">日当たり<br>施工量</th>' + m.labor.map(l => '<th class="n">' + esc(l.name) + '<span class="unit">人／日</span></th>').join('') +
+      '<th class="n">材料・処分費<span class="unit">円／単位</span></th><th>材料の中身</th><th>判定</th><th></th></tr></thead><tbody>' + w1 + '</tbody></table></div>' +
+      '<div class="btns" style="margin-top:6px">' + addBtn('works', '工種を足す') + '<span class="hint">職種の列は下の「労務単価」で足せます。過去案件や新しい工事で使っている工種は消せません。</span></div></section>' +
+      '<section class="card"><div class="card-h"><h3>歩掛表（機械・作業船の編成）<span class="karinote">仮の数字</span></h3><span class="hint">台・隻／日。列は下の「機械」「作業船」で足せます</span></div>' +
+      '<div class="tw"><table class="tbl"><thead><tr><th>工種</th>' + m.machine.map(t => '<th class="n">' + esc(t.name) + '</th>').join('') + m.vessel.map(t => '<th class="n">' + esc(t.name) + '</th>').join('') + '</tr></thead><tbody>' + w2 + '</tbody></table></div></section>' +
+      '<section class="card"><div class="card-h"><h3>単価表</h3><span class="hint">労務は円／人日、機械・作業船は運転手込みの円／日</span></div><div class="rates">' +
+      rateTbl('労務単価（職種）', 'labor', '円／人日', 'rate.labor', '職種') + rateTbl('機械', 'machine', '円／日', 'rate.machine', '機械') + rateTbl('作業船', 'vessel', '円／日', 'rate.vessel', '作業船') + '</div></section>' +
+      '<section class="card"><div class="card-h"><h3>条件の補正<span class="karinote">仮の数字</span></h3><span class="hint">条件は過去案件の「条件」の言葉と同じにします（冬季＝12〜2月の海上、小規模＝数量が閾値の日数に満たない）</span></div>' +
+      '<div class="tw"><table class="tbl"><thead><tr><th>補正</th><th>条件</th><th>対象</th><th>効かせる所</th><th class="n">係数</th><th class="n">閾値<span class="unit">日分</span></th><th>判定</th><th></th></tr></thead><tbody>' + corr + '</tbody></table></div>' +
+      '<div class="btns" style="margin-top:6px">' + addBtn('corr', '補正を足す') + '</div></section>' +
+      '<section class="card"><div class="card-h"><h3>諸経費<span class="karinote">仮の数字</span></h3><span class="hint">原価案＝直接工事費＋共通仮設費＋現場管理費</span></div>' +
+      '<div class="tw"><table class="tbl"><thead><tr><th>項目</th><th>かけ方</th><th class="n">値</th><th>単位</th><th>判定</th></tr></thead><tbody>' + oh + '</tbody></table></div></section>' +
+      '<section class="card"><div class="card-h"><h3>ルール表の書き出し・読み込み</h3><span class="hint">CSVはExcelで開ける形（書き出し用）。JSONはこの画面への読み込み用</span></div>' +
+      '<div class="btns"><button type="button" class="btn" data-act="rules-csv">CSVで書き出す</button><button type="button" class="btn" data-act="rules-csv-save">CSVをファイルに保存</button><button type="button" class="btn" data-act="export">JSONで書き出す</button><button type="button" class="btn" data-act="import">貼ったJSONを読み込む</button><button type="button" class="btn" data-act="reset-master">ルール表だけ最初の数字に戻す</button></div>' +
+      '<div class="io"><textarea class="inp" id="ioText" aria-label="ルール表の書き出し・読み込み" placeholder="書き出すとここに出ます。JSONを読み込むときは、ここに貼ってください"></textarea><p id="ioMsg"></p></div></section>';
+  }
+  function refreshLive() {
+    const lb = $('#liveBar');
+    if (lb) lb.innerHTML = liveBar();
+    renderTabs();
+  }
+
+  // ---------------------------------------------------------------- 3 過去案件
+  function renderCases() {
+    const nv = S.cases.filter(c => c.set === 'verify').length;
+    const imp = S.imp;
+    const impHtml = !imp ? '' : !imp.ok ? '<p class="msg err">' + esc(imp.msg) + '</p>' :
+      '<p class="msg ' + (imp.errors.length ? 'warn' : 'ok') + '">' + esc(imp.delim) + 'で' + imp.lineCount + '行を読み、' + imp.added + '件の工事を' + (imp.mode === 'add' ? '足しました' : '取り込みました（置き換え）') + '。' +
+      (imp.errors.length ? '取り込まなかった工事が' + imp.errors.length + '件あります（下に理由）。' : '読めなかった行はありません。') + '</p>' +
+      (imp.errors.length ? '<div class="tw imp-err"><table class="tbl"><thead><tr><th>取り込まなかった工事</th><th>行</th><th>理由</th></tr></thead><tbody>' +
+        imp.errors.map(e => '<tr><th>' + esc(e.name) + '</th><td class="n">' + esc(e.lines.length > 1 ? e.lines[0] + '〜' + e.lines[e.lines.length - 1] : e.lines[0]) + '</td><td><ul>' + e.reasons.map(r => '<li>' + esc(r) + '</li>').join('') + '</ul></td></tr>').join('') + '</tbody></table></div>' : '') +
+      (imp.warns.length ? '<ul class="msg warn">' + imp.warns.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>' : '');
+    const rows = S.cases.map((c, i) => '<tr><td class="n">' + (i + 1) + '</td><th class="cname">' + esc(c.name) + (c.note ? '<span class="unit">特記：' + esc(c.note) + '</span>' : '') + '</th><td class="c">' + c.month + '月</td><td>' + MP.caseTags(c, S.m).map(t => '<span class="tag">' + esc(t) + '</span>').join('') + '</td>' +
+      '<td class="small what-col">' + c.items.map(it => esc(workName(it.w)) + ' ' + MP.fmtNum(it.q) + esc((MP.byId(S.m.works, it.w) || {}).unit || '')).join('<br>') + '</td><td class="n">' + sen(c.actual.total) + '</td>' +
+      '<td><select class="inp set-sel ' + (c.set === 'verify' ? 'v' : '') + '" data-act="set-use" data-id="' + esc(c.id) + '" aria-label="' + esc(c.name) + 'の使い道"><option value="train"' + (c.set !== 'verify' ? ' selected' : '') + '>直す</option><option value="verify"' + (c.set === 'verify' ? ' selected' : '') + '>確かめる</option></select></td>' +
+      '<td class="c">' + delBtn('case', c.id, c.name) + '</td></tr>').join('');
+    $('#panel-cases').innerHTML =
+      '<div class="lead"><h2>過去案件</h2><p>社内の過去の工事（工種ごとの数量と実績原価）をExcelやCSVから貼って取り込み、「直す分」と「確かめる分」に分けます。合格率は、ルールを直すのに使っていない「確かめる分」だけで出します。</p></div>' +
+      '<div class="live"><span class="lv-k">過去案件</span><span class="lv-v">' + S.cases.length + '件</span><span class="lv-sep"></span><span class="lv-k">直す分</span><span class="lv-v">' + (S.cases.length - nv) + '件</span><span class="lv-sep"></span><span class="lv-k">確かめる分</span><span class="lv-v">' + nv + '件</span>' +
+      '<div class="btns"><button type="button" class="btn btn-sm" data-act="auto-split">おすすめで分ける（3件に1件を確かめる分に）</button></div></div>' +
+      '<section class="card"><div class="card-h"><h3>社内の過去案件を取り込む<small>Excelからの貼り付け（タブ区切り）・CSV</small></h3></div>' +
+      '<p class="hint" style="margin-bottom:6px">1行＝1つの工種。同じ工事名の行を1件の工事にまとめます。1件の工事のどこかに読めない所があれば、その工事は取り込まずに理由を出します（黙って落としません）。</p>' +
+      '<div class="tw"><table class="tbl cols"><thead><tr><th>列</th>' + MP.CASE_COLS.map((c, i) => '<th>' + String.fromCharCode(65 + i) + '：' + esc(c) + (i >= 6 ? '<span class="unit">任意</span>' : '') + '</th>').join('') + '</tr></thead><tbody>' +
+      '<tr><th>中身</th>' + MP.CASE_COL_HELP.map(h => '<td class="small">' + esc(h.replace(/^[^：]+：/, '')) + '</td>').join('') + '</tr>' +
+      '<tr><th>例</th><td>〇〇港 護岸工事</td><td class="n">6</td><td>海上・潮待ち</td><td>' + esc(workName(S.m.works[0] ? S.m.works[0].id : '')) + '</td><td class="n">500</td><td class="n">4,200,000</td><td></td><td></td></tr>' +
+      '<tr><th>例</th><td>〇〇港 護岸工事</td><td class="n">6</td><td>海上・潮待ち</td><td>諸経費</td><td></td><td class="n">1,500,000</td><td></td><td></td></tr></tbody></table></div>' +
+      '<div class="btns" style="margin:8px 0 6px"><button type="button" class="btn" data-act="tpl-copy">雛形CSVをコピー</button><button type="button" class="btn" data-act="tpl-save">雛形CSVをファイルに保存</button><span class="hint">1行目に見出し（工事名…）があれば、列の順番が違っても見出しで読みます</span></div>' +
+      '<textarea class="inp" id="impText" aria-label="過去案件の表を貼る" placeholder="Excelで範囲を選んでコピーし、ここに貼り付けます（CSVの中身でも可）">' + esc(S.impText) + '</textarea>' +
+      '<div class="btns" style="margin-top:6px"><button type="button" class="btn-primary" data-act="imp-replace">取り込んで置き換える</button><button type="button" class="btn" data-act="imp-add">今の案件に足す</button><button type="button" class="btn" data-act="imp-bad-sample">わざと間違えた例を入れる</button></div>' +
+      '<div id="impResult">' + impHtml + '</div><p class="hint" style="margin-top:6px">取り込んだ内容はこのブラウザの中にだけ残ります。外へは送りません。</p></section>' +
+      '<section class="card"><div class="card-h"><h3>過去案件の一覧<small>金額は千円・使い道はここで変えられます</small></h3><div class="btns"><button type="button" class="btn btn-sm" data-act="cases-csv">CSVで書き出す</button><button type="button" class="btn btn-sm" data-act="cases-csv-save">ファイルに保存</button><button type="button" class="btn btn-sm" data-act="cases-sample">架空のサンプルに戻す</button></div></div>' +
+      '<textarea class="inp" id="casesOut" aria-label="過去案件のCSV" hidden></textarea>' +
+      (S.cases.length ? '<div class="tw"><table class="tbl"><thead><tr><th class="n">No</th><th>工事名</th><th class="c">施工月</th><th>条件</th><th class="what-col">工種と数量</th><th class="n">実績原価</th><th>使い道</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+        : '<p class="empty">過去案件がありません。上に貼って取り込んでください。</p>') + '</section>';
+  }
+
+  // ---------------------------------------------------------------- 4 PoC検証
+  function ordered(p) { return p.rows.filter(r => r.set === 'train').concat(p.rows.filter(r => r.set === 'verify')); }
+  function chartSvg(p) {
+    const rows = ordered(p);
+    const narrow = window.innerWidth <= 760;
+    const W = narrow ? 420 : 1000, H = narrow ? 270 : 240, L = narrow ? 40 : 46, R = narrow ? 4 : 10, T = 26, B = 30;
+    const fs = narrow ? 11 : 12;
+    const maxAbs = Math.max(S.tol + 5, ...rows.map(r => Math.abs(r.diff)));
+    const lim = Math.ceil(maxAbs / 5) * 5;
+    const y = v => T + (lim - v) / (2 * lim) * (H - T - B);
+    const nT = rows.filter(r => r.set === 'train').length;
+    const step = (W - L - R) / Math.max(1, rows.length);
+    const x = i => L + step * (i + 0.5);
+    let g = '<rect x="' + L + '" y="' + y(S.tol) + '" width="' + (W - L - R) + '" height="' + (y(-S.tol) - y(S.tol)) + '" fill="#e5f3ec"/>';
+    if (nT < rows.length) g += '<rect x="' + (L + step * nT) + '" y="' + (T - 4) + '" width="' + (step * (rows.length - nT)) + '" height="' + (H - T - B + 4) + '" fill="none" stroke="#000" stroke-width="1.2"/>';
+    for (let v = -lim; v <= lim; v += 5) {
+      g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + (v === 0 ? '#000' : '#d0d0d0') + '" stroke-width="' + (v === 0 ? 1.2 : 0.6) + '"/>';
+      if (v % 10 === 0 || lim <= 15) g += '<text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="' + fs + '" fill="#4a4a4a">' + (v > 0 ? '+' : '') + v + '%</text>';
+    }
+    g += '<text x="' + (L + step * nT / 2) + '" y="' + (T - 9) + '" text-anchor="middle" font-size="' + fs + '" fill="#4a4a4a">直す分（参考）</text>';
+    if (nT < rows.length) g += '<text x="' + (L + step * (nT + (rows.length - nT) / 2)) + '" y="' + (T - 9) + '" text-anchor="middle" font-size="' + fs + '" font-weight="700" fill="#000">確かめる分</text>';
+    g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(S.tol) + '" y2="' + y(S.tol) + '" stroke="#00845b" stroke-width="1.2" stroke-dasharray="5 3"/><line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(-S.tol) + '" y2="' + y(-S.tol) + '" stroke="#00845b" stroke-width="1.2" stroke-dasharray="5 3"/>';
+    rows.forEach((r, i) => {
+      const cx = x(i), cy = y(r.diff);
+      const sel = S.sel === r.id;
+      const no = S.cases.indexOf(r.c) + 1;
+      let mark;
+      if (r.excluded) mark = '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#fff" stroke="#707070" stroke-width="1.5" stroke-dasharray="2 2"/>';
+      else if (r.pass) mark = '<circle cx="' + cx + '" cy="' + cy + '" r="' + (narrow ? 5 : 6.5) + '" fill="#00845b"/>';
+      else mark = '<rect x="' + (cx - 6.5) + '" y="' + (cy - 6.5) + '" width="13" height="13" fill="#ee7800" stroke="#000" stroke-width="1"/>';
+      g += '<g data-act="sel-case" data-id="' + esc(r.id) + '" style="cursor:pointer"><rect x="' + (cx - step / 2) + '" y="' + T + '" width="' + step + '" height="' + (H - T - B + 20) + '" fill="' + (sel ? '#ececec' : 'transparent') + '"/>' + mark +
+        '<text x="' + cx + '" y="' + (H - 10) + '" text-anchor="middle" font-size="' + fs + '" font-weight="' + (sel ? 700 : 400) + '" fill="#000">' + no + '</text><title>' + esc(r.c.name) + '：' + diffTx(r.diff) + '</title></g>';
+    });
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="過去案件ごとの差（%）。左が直す分、右の枠が確かめる分。緑の帯が合格ライン">' + g + '</svg>';
+  }
+  function renderPoc() {
+    if (!S.cases.length) { $('#panel-poc').innerHTML = '<div class="lead"><h2>PoC検証</h2></div><p class="empty">過去案件がありません。「3 過去案件」で取り込んでください。</p>'; return; }
+    const p = poc();
+    if (!S.sel || !S.cases.some(c => c.id === S.sel)) {
+      const fails = p.rows.filter(r => !r.pass && !r.excluded && r.set === 'train');
+      const withCorr = fails.filter(r => MP.diagnose(r.c, S.m, S.statuses).causes.some(x => x.kind === 'corr')).sort((a, b) => a.diff - b.diff);
+      S.sel = (withCorr[0] || fails[0] || p.rows[0]).id;
+    }
+    const v = p.verify, t = p.train;
+    const good = v.rate != null && v.rate >= S.target;
+    const pat = p.pattern.length
+      ? '<div class="pattern"><h4>直す分で外れた案件に多い条件</h4><ul>' + p.pattern.slice(0, 3).map(x => '<li>外れた' + x.failTotal + '件のうち <b>' + x.fail + '件</b> が' + esc(x.name) + 'の案件（合格した' + x.passTotal + '件では' + x.passWith + '件）。うち' + x.under + '件はルールの方が安い</li>').join('') + '</ul></div>'
+      : (t.fails ? '<div class="pattern"><h4>直す分の外れに共通の条件は見当たりません</h4><p>1件ずつ内訳を見て、歩掛・単価のずれを確かめます。</p></div>' : '<div class="pattern ok"><h4>直す分はすべて合格ラインの中です</h4><p>確かめる分の結果で、ルールが他の工事にも当たるかを見ます。</p></div>');
+    const rowHtml = r => {
+      const tags = MP.caseTags(r.c, S.m);
+      const no = S.cases.indexOf(r.c) + 1;
+      const st = r.excluded ? '<span class="st ex">外した</span>' : r.pass ? '<span class="st ok">合格</span>' : '<span class="st ng">外れ</span>';
+      return '<tr class="click' + (S.sel === r.id ? ' sel' : '') + '" data-act="sel-case" data-id="' + esc(r.id) + '"><td class="n">' + no + '</td><td>' + esc(r.c.name) + '</td><td>' + tags.map(x => '<span class="tag">' + esc(x) + '</span>').join('') + '</td>' +
+        '<td class="n">' + sen(r.genka) + '</td><td class="n">' + sen(r.actual) + '</td><td class="n' + (!r.pass && !r.excluded ? ' d-bad' : '') + '">' + diffTx(r.diff) + '</td><td class="c">' + st + '</td>' +
+        '<td class="c"><input type="checkbox" data-act="exclude" data-id="' + esc(r.id) + '" ' + (r.excluded ? 'checked' : '') + ' aria-label="' + esc(r.c.name) + 'を比較から外す"></td></tr>';
+    };
+    const cardHtml = r => '<div class="ccard' + (S.sel === r.id ? ' sel' : '') + '" data-act="sel-case" data-id="' + esc(r.id) + '"><span class="cc-n">' + (S.cases.indexOf(r.c) + 1) + '</span><span class="cc-t">' + esc(r.c.name) + '</span>' +
+      (r.excluded ? '<span class="st ex">外した</span>' : r.pass ? '<span class="st ok">合格 ' + diffTx(r.diff) + '</span>' : '<span class="st ng">外れ ' + diffTx(r.diff) + '</span>') +
+      '<span class="cc-m">原価案 ' + sen(r.genka) + '千円／実績 ' + sen(r.actual) + '千円　' + esc(MP.caseTags(r.c, S.m).join('・')) + '</span></div>';
+    const tr = p.rows.filter(r => r.set === 'train'), vr = p.rows.filter(r => r.set === 'verify');
+    const grp = (label, sub, list, cls) => '<tr class="grp ' + cls + '"><th colspan="8">' + label + '<span class="unit">' + sub + '</span></th></tr>' + (list.length ? list.map(rowHtml).join('') : '<tr><td colspan="8" class="hint">なし</td></tr>');
+    $('#panel-poc').innerHTML =
+      '<div class="lead"><h2>PoC検証</h2><p>過去案件に今のルールを当て、原価案と実績原価の差を見ます。合格率は「確かめる分」（ルールを直すのに使っていない案件）だけで出し、「直す分」の当たり具合は参考です。分け方は「3 過去案件」で変えられます。</p></div>' +
+      '<div class="kpis"><div class="kpi"><span class="k">合格ライン（実績との差）</span><span class="tol">±<input class="inp num" id="tolInp" type="text" inputmode="decimal" value="' + S.tol + '" aria-label="合格ライン（%）">%</span></div>' +
+      '<div class="kpi ' + (good ? 'good' : 'bad') + '"><span class="k">確かめる分の合格</span><span class="v">' + v.pass + '<small>／' + v.n + '件</small></span></div>' +
+      '<div class="kpi ' + (good ? 'good' : 'bad') + '"><span class="k">合格率（確かめる分・目標' + S.target + '%）</span><span class="v">' + rateTx(v.rate) + '<small>%</small></span></div>' +
+      '<div class="kpi ref"><span class="k">参考：直す分の合格</span><span class="v">' + t.pass + '<small>／' + t.n + '件</small></span></div>' +
+      '<div class="kpi"><span class="k">比較から外した</span><span class="v">' + p.excludedCount + '<small>件</small></span></div></div>' +
+      (v.n < 5 ? '<p class="msg warn">確かめる分が' + v.n + '件しかありません。5件以上にすると、合格率がぶれにくくなります（「3 過去案件」で変えられます）。</p>' : '') + pat +
+      '<div class="chart"><div class="chart-h"><b>案件ごとの差（原価案−実績）÷実績</b><span class="legend"><span><i style="background:#00845b;border-radius:50%"></i>合格</span><span><i style="background:#ee7800;border:1px solid #000"></i>外れ</span><span><i style="border:1.5px dashed #707070;border-radius:50%"></i>外した</span><span><i style="background:#e5f3ec;border:1px dashed #00845b"></i>合格ライン</span></span></div>' + chartSvg(p) + '</div>' +
+      '<div class="poc-grid"><div><div class="card-h" style="margin-bottom:6px"><h3>過去案件の一覧<small>金額は千円・クリックで内訳</small></h3></div>' +
+      '<div class="tw case-table"><table class="tbl"><thead><tr><th class="n">No</th><th>工事名（架空）</th><th>条件</th><th class="n">原価案</th><th class="n">実績原価</th><th class="n">差</th><th class="c">判定</th><th class="c">外す</th></tr></thead><tbody>' +
+      grp('直す分（ルールを合わせる・参考）', t.n + '件中' + t.pass + '件が合格', tr, 'g-train') + grp('確かめる分（合格率を出す）', v.n + '件中' + v.pass + '件が合格', vr, 'g-verify') + '</tbody></table></div>' +
+      '<div class="case-cards"><p class="cc-grp">直す分（参考）</p>' + tr.map(cardHtml).join('') + '<p class="cc-grp v">確かめる分</p>' + vr.map(cardHtml).join('') + '</div></div>' +
+      '<div id="detail">' + detailHtml(p) + '</div></div>';
+  }
+  function detailHtml(p) {
+    const c = S.cases.find(x => x.id === S.sel);
+    const row = p.rows.find(r => r.id === S.sel);
+    const no = S.cases.indexOf(c) + 1;
+    const d = MP.diagnose(c, S.m, S.statuses);
+    const maxAbs = Math.max(1, ...d.comps.map(x => Math.abs(x.diff)));
+    const comps = d.comps.map(x => {
+      const wpct = Math.abs(x.diff) / maxAbs * 50;
+      const bar = '<span class="axis"></span><span class="bar' + (x.diff > 0 ? ' pos' : '') + '" style="' + (x.diff < 0 ? 'right:50%' : 'left:50%') + ';width:' + wpct.toFixed(1) + '%"></span>';
+      return '<tr><th>' + esc(x.name) + (x.kind === 'work' ? '<span class="unit">' + MP.fmtNum(x.qty) + esc(x.unit) + '・' + x.days.toFixed(1) + '日</span>' : '') + '</th><td class="n">' + sen(x.calc) + '</td><td class="n">' + sen(x.actual) + '</td><td class="n">' + (x.diff > 0 ? '+' : '') + sen(x.diff) + '</td><td class="bar-cell bar-col">' + bar + '</td></tr>';
+    }).join('');
+    const eff = d.effects.length ? '<div class="tw"><table class="tbl"><thead><tr><th>補正</th><th class="n">係数</th><th>判定</th><th class="n">効いた額</th></tr></thead><tbody>' +
+      d.effects.map(e => '<tr><th>' + esc(e.name) + '<span class="unit">' + esc(e.works.join('・')) + '</span></th><td class="n">' + MP.fmtF(e.f) + '</td><td>' + (e.status === '要確認' ? '<span class="st ng">要確認</span>' : '<span class="st ok">確定</span>') + '</td><td class="n">' + (e.amount > 0 ? '+' : '') + sen(e.amount) + '</td></tr>').join('') + '</tbody></table></div>'
+      : '<p class="hint">この案件にかかる補正はありません。</p>';
+    const keyFor = cs => cs.kind === 'corr' ? 'corr.' + cs.id : cs.kind === 'work' ? 'work.' + cs.id : cs.kind === 'oh' ? 'oh.' + cs.id : '';
+    const causes = d.causes.map(cs => '<li class="' + (cs.kind === 'note' ? 'note' : '') + '">' + esc(cs.text) +
+      (keyFor(cs) ? '<div class="btns"><button type="button" class="btn btn-sm" data-act="goto-rule" data-key="' + esc(keyFor(cs)) + '">ルール表で直す</button></div>' : '') + '</li>').join('');
+    const calcRows = d.r.items.map(it => {
+      const fs = it.applied.filter(a => a.target === 'output').map(a => a.name + MP.fmtF(a.f)).join(' × ');
+      const ls = it.applied.filter(a => a.target !== 'output').map(a => a.name + MP.fmtF(a.f)).join('、');
+      return '<li>' + esc(it.name) + '：標準 ' + MP.fmtNum(it.baseQ) + esc(it.unit) + '／日' + (fs ? ' × ' + esc(fs) : '') + ' ＝ ' + it.effQ.toFixed(1) + esc(it.unit) + '／日 → ' + MP.fmtNum(it.qty) + esc(it.unit) + '÷ ' + it.effQ.toFixed(1) + ' ＝ ' + it.days.toFixed(1) + '日' + (ls ? '（' + esc(ls) + '）' : '') +
+        '<br><span class="hint">労務 ' + sen(it.labor) + '＋機械 ' + sen(it.machine) + '＋作業船 ' + sen(it.vessel) + '＋材料 ' + sen(it.material) + ' ＝ ' + sen(it.direct) + '千円</span></li>';
+    }).join('');
+    const r = d.r;
+    return '<div class="detail"><div class="detail-h"><p class="t">No.' + no + '　' + esc(c.name) + '<span class="use ' + row.set + '">' + (row.set === 'verify' ? '確かめる分' : '直す分') + '</span></p><p class="s">' + MP.caseTags(c, S.m).map(t => '<span class="tag">' + esc(t) + '</span>').join('') + c.month + '月施工　原価案 ' + MP.yen(r.genka) + '円 ／ 実績 ' + MP.yen(c.actual.total) + '円 ／ 差 <b>' + diffTx(d.diffPct) + '</b>　' +
+      (row.excluded ? '<span class="st ex">比較から外した</span>' : row.pass ? '<span class="st ok">合格</span>' : '<span class="st ng">外れ</span>') + '</p></div><div class="detail-b">' +
+      (row.set === 'verify' ? '<p class="msg info">確かめる分の案件です。この案件に合わせてルールを直すと、確かめる意味がなくなります。直すときは直す分の案件で原因を探します。</p>' : '') +
+      '<h4>原因の候補</h4><ol class="causes">' + causes + '</ol>' +
+      '<h4>工種ごとの内訳（千円）</h4><div class="tw"><table class="tbl"><thead><tr><th>工種</th><th class="n">原価案</th><th class="n">実績</th><th class="n">差</th><th class="bar-col">安い ← → 高い</th></tr></thead><tbody>' + comps +
+      '<tr class="sum"><th>原価（計）</th><td class="n">' + sen(r.genka) + '</td><td class="n">' + sen(c.actual.total) + '</td><td class="n">' + (d.totalDiff > 0 ? '+' : '') + sen(d.totalDiff) + '</td><td class="bar-col"></td></tr></tbody></table></div>' +
+      '<h4>補正の効き（その補正がないときとの差・千円）</h4>' + eff +
+      '<details class="more" style="margin-top:10px"><summary>計算の中身を見る（ルール表だけで出している）</summary><ul class="small" style="display:grid;gap:4px">' + calcRows +
+      '<li>直接工事費 ' + sen(r.direct) + ' ＋ 共通仮設費 ' + sen(r.kyotsu) + '（' + MP.fmtF(S.m.oh.kyotsu) + '%＋回航費' + r.vesselTypes + '種類）＋ 現場管理費 ' + sen(r.genba) + '（' + MP.fmtF(r.genbaRate) + '%' + (r.small ? '・小さい工事' : '') + '）＝ 原価案 ' + sen(r.genka) + '千円</li></ul></details>' +
+      '<div class="excl"><input type="checkbox" id="exclChk" data-act="exclude" data-id="' + esc(c.id) + '" ' + (row.excluded ? 'checked' : '') + '><label for="exclChk">この案件を比較から外す（特殊事情があるとき）</label>' +
+      (row.excluded ? '<span class="small">理由</span><input class="inp" data-act-input="excl-reason" data-id="' + esc(c.id) + '" value="' + esc(S.excluded[c.id] || '') + '" placeholder="例：台風で中断" aria-label="外す理由">' : '') + '</div>' +
+      '</div></div>';
+  }
+
+  // ---------------------------------------------------------------- 5 新しい工事（原価案と内訳）
+  function renderEst() {
+    const e = S.est;
+    const r = MP.calcCase(e, S.m);
+    const pu = MP.pendingUse(r, S.m, S.statuses);
+    const p = poc();
+    const tags = allTags();
+    const mark = list => list.length ? '<span class="pmark" title="' + esc(list.join('、')) + '">要確認</span>' : '';
+    const items = e.items.map((it, i) => '<tr><td><select class="inp" data-est="w" data-i="' + i + '" aria-label="工種">' + S.m.works.map(w => '<option value="' + esc(w.id) + '"' + (w.id === it.w ? ' selected' : '') + '>' + esc(w.name) + '</option>').join('') + '</select></td>' +
+      '<td class="n"><input class="inp num" data-est="q" data-i="' + i + '" value="' + esc(fmtIn(it.q)) + '" inputmode="decimal" aria-label="数量"></td><td>' + esc((MP.byId(S.m.works, it.w) || {}).unit || '') + '</td><td class="c"><button type="button" class="x-btn" data-act="est-del" data-i="' + i + '" aria-label="この工種を消す">×</button></td></tr>').join('');
+    const lines = r.items.map(it => {
+      const pi = pu.items.find(x => x.w === it.w) || {pending: []};
+      const fsx = it.applied.map(a => a.name + MP.fmtF(a.f)).join('・');
+      const w = MP.byId(S.m.works, it.w);
+      const crew = S.m.labor.filter(l => w.crew[l.id]).map(l => l.name + w.crew[l.id]).join('・');
+      const eq = S.m.machine.filter(x => w.mach[x.id]).map(x => x.name + w.mach[x.id]).concat(S.m.vessel.filter(x => w.ves[x.id]).map(x => x.name + w.ves[x.id])).join('・');
+      return '<tr class="wrow' + (pi.pending.length ? ' pend' : '') + '"><th>' + esc(it.name) + mark(pi.pending) + '<span class="what-m">' + MP.fmtNum(it.qty) + esc(it.unit) + (it.qty ? '・単価' + MP.yen(it.direct / it.qty) + '円' : '') + '</span></th><td class="n m-hide">' + MP.fmtNum(it.qty) + '</td><td class="c m-hide">' + esc(it.unit) + '</td><td class="n m-hide">' + (it.qty ? MP.yen(it.direct / it.qty) : '—') + '</td><td class="n">' + MP.yen(it.direct) + '</td>' +
+        '<td class="small">施工量 ' + it.effQ.toFixed(1) + esc(it.unit) + '／日・' + it.days.toFixed(1) + '日' + (fsx ? '<br>補正：' + esc(fsx) : '') + (pi.pending.length ? '<br><b class="pm-tx">要確認：' + esc(pi.pending.join('、')) + '</b>' : '') + '</td></tr>' +
+        '<tr class="sub"><th>　労務費</th><td class="m-hide"></td><td class="m-hide"></td><td class="m-hide"></td><td class="n">' + MP.yen(it.labor) + '</td><td class="small">' + esc(crew || '—') + '</td></tr>' +
+        (it.machine ? '<tr class="sub"><th>　機械費</th><td class="m-hide"></td><td class="m-hide"></td><td class="m-hide"></td><td class="n">' + MP.yen(it.machine) + '</td><td class="small" rowspan="1">' + esc(S.m.machine.filter(x => w.mach[x.id]).map(x => x.name + w.mach[x.id]).join('・')) + '</td></tr>' : '') +
+        (it.vessel ? '<tr class="sub"><th>　作業船費</th><td class="m-hide"></td><td class="m-hide"></td><td class="m-hide"></td><td class="n">' + MP.yen(it.vessel) + '</td><td class="small">' + esc(S.m.vessel.filter(x => w.ves[x.id]).map(x => x.name + w.ves[x.id]).join('・')) + '</td></tr>' : '') +
+        (it.material ? '<tr class="sub"><th>　材料・処分費</th><td class="m-hide"></td><td class="m-hide"></td><td class="m-hide"></td><td class="n">' + MP.yen(it.material) + '</td><td class="small">' + esc(w.matNote || '') + '</td></tr>' : '') + (eq ? '' : '');
+    }).join('');
+    const oh = S.m.oh;
+    const sheet = !r.items.length ? '<p class="empty">工種を1つ以上入れると、工事内訳書の形で原価案が出ます。</p>' :
+      '<div class="tw"><table class="tbl sheet"><thead><tr><th>名称</th><th class="n m-hide">数量</th><th class="c m-hide">単位</th><th class="n m-hide">単価（円）</th><th class="n">金額（円）</th><th>摘要</th></tr></thead><tbody>' +
+      '<tr class="sec"><th colspan="6">直接工事費</th></tr>' + lines +
+      '<tr class="sum"><th>直接工事費 計</th><td class="m-hide"></td><td class="m-hide"></td><td class="m-hide"></td><td class="n">' + MP.yen(r.direct) + '</td><td></td></tr>' +
+      '<tr class="' + (pu.oh.kyotsu.length ? 'pend' : '') + '"><th>共通仮設費' + mark(pu.oh.kyotsu) + '</th><td class="n m-hide">1</td><td class="c m-hide">式</td><td class="m-hide"></td><td class="n">' + MP.yen(r.kyotsu) + '</td><td class="small">直接工事費×' + MP.fmtF(oh.kyotsu) + '%＋回航費' + MP.yen(oh.kaikou) + '円×' + r.vesselTypes + '種類</td></tr>' +
+      '<tr class="sum"><th>純工事費</th><td class="m-hide"></td><td class="m-hide"></td><td class="m-hide"></td><td class="n">' + MP.yen(r.jun) + '</td><td></td></tr>' +
+      '<tr class="' + (pu.oh.genba.length ? 'pend' : '') + '"><th>現場管理費' + mark(pu.oh.genba) + '</th><td class="n m-hide">1</td><td class="c m-hide">式</td><td class="m-hide"></td><td class="n">' + MP.yen(r.genba) + '</td><td class="small">純工事費×' + MP.fmtF(r.genbaRate) + '%' + (r.small ? '（' + MP.man(oh.smallLine) + '未満の小さい工事）' : '') + '</td></tr>' +
+      '<tr class="grand"><th>工事原価（原価案）</th><td class="m-hide"></td><td class="m-hide"></td><td class="m-hide"></td><td class="n">' + MP.yen(r.genka) + '</td><td class="small">ルール表と計算だけで出した金額</td></tr>' +
+      '<tr class="ref"><th>一般管理費（参考）' + mark(pu.oh.ippan) + '</th><td class="m-hide"></td><td class="m-hide"></td><td class="m-hide"></td><td class="n">' + MP.yen(r.ippan) + '</td><td class="small">工事原価×' + MP.fmtF(oh.ippan) + '%</td></tr>' +
+      '<tr class="ref"><th>合計（参考）</th><td class="m-hide"></td><td class="m-hide"></td><td class="m-hide"></td><td class="n">' + MP.yen(r.total) + '</td><td></td></tr></tbody></table></div>';
+    $('#panel-est').innerHTML =
+      '<div class="lead"><h2>新しい工事の原価案</h2><p>工種・数量・条件を入れると、今のルール表で原価案と内訳を出します。要確認のルールを使っている所には印が付きます。</p></div>' +
+      '<section class="card"><div class="est-in"><div class="est-f"><label><span class="lbl">工事名</span><input class="inp" data-est="name" value="' + esc(e.name) + '" placeholder="例：〇〇港 岸壁補修工事"></label>' +
+      '<label><span class="lbl">施工月</span><select class="inp" data-est="month">' + Array.from({length: 12}, (_, i) => '<option value="' + (i + 1) + '"' + (e.month === i + 1 ? ' selected' : '') + '>' + (i + 1) + '月</option>').join('') + '</select></label>' +
+      '<div><span class="lbl">条件</span><div class="chk">' + tags.map(t => '<label><input type="checkbox" data-est="cond" value="' + esc(t) + '"' + (e.conds.includes(t) ? ' checked' : '') + '>' + esc(t) + '</label>').join('') + '</div><p class="hint">冬季（12〜2月の海上）と小規模は、施工月と数量から自動で付きます</p></div></div>' +
+      '<div><span class="lbl">工種と数量</span><div class="tw"><table class="tbl"><thead><tr><th>工種</th><th class="n">数量</th><th>単位</th><th></th></tr></thead><tbody>' + (items || '<tr><td colspan="4" class="hint">まだありません</td></tr>') + '</tbody></table></div>' +
+      '<div class="btns" style="margin-top:6px"><button type="button" class="btn btn-sm" data-act="est-add">＋ 工種を足す</button><button type="button" class="btn btn-sm" data-act="est-sample">例に戻す</button></div></div></div></section>' +
+      '<section class="card"><div class="sheet-h"><div><p class="sheet-t">工事内訳書（原価案）</p><p class="sheet-s">' + esc(e.name || '（工事名なし）') + '　' + e.month + '月施工　条件：' + esc(MP.caseTags(e, S.m).join('・') || 'なし') + '</p></div>' +
+      '<dl class="sheet-tb"><div><dt>工事原価（原価案）</dt><dd>' + MP.yen(r.genka) + '円</dd></div><div><dt>確かめる分の合格率</dt><dd>' + (p.verify.n ? rateTx(p.verify.rate) + '%（±' + S.tol + '%）' : '—') + '</dd></div></dl></div>' +
+      (pu.all.length ? '<p class="msg warn"><b>要確認のルールを使っています（' + pu.all.length + '）</b>：' + esc(pu.all.join('、')) + '。確定するまでは、この原価案は仮です。</p>' : (r.items.length ? '<p class="msg ok">使っているルールはすべて確定です。</p>' : '')) +
+      sheet + '<div class="btns" style="margin-top:8px"><button type="button" class="btn" data-act="print">印刷する</button><span class="hint">数字はすべて仮。金額はAIではなく、ルール表と計算で出しています</span></div></section>';
+  }
+
+  // ---------------------------------------------------------------- 6 開発見積もり
+  function renderDev() {
+    const p = poc();
+    const au = audit();
+    const dv = MP.devEstimate(p, S.statuses, S.m, {target: S.target, feat: S.feat, aiIssues: au.issues.length});
+    const fd = MP.findings(p, S.m, S.statuses, S.cases, DEF, {aiIssues: au.issues, memoTotal: au.total, memoUsed: au.used, ignored: au.ignored, excludedReasons: S.excluded});
+    const rows = dv.lines.map(l => '<tr' + (l.on ? '' : ' class="off"') + '><td class="c">' + (l.editable ? '<input type="checkbox" data-act="feat-on" data-id="' + l.id + '" ' + (l.on ? 'checked' : '') + ' aria-label="' + esc(l.name) + 'を含める">' : '<span class="hint">自動</span>') + '</td>' +
+      '<th class="fname">' + esc(l.name) + '<span class="what-m">' + esc(l.what) + (l.note ? '（' + esc(l.note) + '）' : '') + '</span></th><td class="small what-col">' + esc(l.what) + '</td><td class="n">' + (l.editable && !l.perCase ? '<input class="inp num" data-feat-days="' + l.id + '" value="' + l.days + '" inputmode="decimal" aria-label="' + esc(l.name) + 'の人日" style="width:70px">' : (l.on ? l.days : '<s>' + l.days + '</s>')) + '</td><td class="small what-col">' + esc(l.note || '') + '</td></tr>').join('');
+    $('#panel-dev').innerHTML =
+      '<div class="lead"><h2>開発見積もりのたたき台</h2><p>PoCの結果（確かめる分の合格率・要確認のルール数・AIの読み込みの確認）から、作る機能と工数の目安を出します。人日は仮の目安で、単価や体制は打ち合わせで決めます。</p></div>' +
+      '<div class="judge ' + (dv.go ? 'go' : 'wait') + '"><p class="j-stamp">' + (dv.go ? '開発の見積もりに<br>進めてよい' : 'PoCを続けて<br>ルールを詰める') + '</p><div class="j-b">' +
+      '<p>確かめる分の合格率 <b>' + rateTx(p.verify.rate) + '%</b>（±' + S.tol + '%・' + p.verify.pass + '／' + p.verify.n + '件）／ 目標 <input class="inp num" id="targetInp" value="' + S.target + '" inputmode="decimal" aria-label="合格率の目標（%）">% ／ 要確認のルール <b>' + dv.pending.length + '件</b> ／ 読み込みの確認 <b>' + au.issues.length + '件</b></p>' +
+      '<p class="hint">進める条件（案）：確かめる分が5件以上で合格率が目標以上、要確認が3件以下、AIの読み込みの確認が0件。</p>' +
+      (dv.reasons.length ? '<ul class="j-why">' + dv.reasons.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') + '</div></div>' +
+      '<section class="card"><div class="card-h"><h3>作る機能と工数の目安<span class="karinote">人日・仮</span></h3><span class="tot">約 ' + Math.round(dv.total) + '〜' + Math.round(dv.high) + ' 人日</span></div>' +
+      '<div class="tw"><table class="tbl"><thead><tr><th class="c">含める</th><th>機能</th><th class="what-col">中身</th><th class="n">人日</th><th class="what-col">根拠</th></tr></thead><tbody>' + rows +
+      '<tr class="sum"><td></td><th class="fname">合計<span class="what-m">幅＋' + Math.round(dv.unc * 100) + '%</span></th><td class="small what-col">幅＝10%＋要確認' + dv.pending.length + '件×3%＋読み込みの確認' + au.issues.length + '件×3%' + (dv.below ? '＋合格率が目標未満15%' : '') + '（＋' + Math.round(dv.unc * 100) + '%）</td><td class="n">' + dv.total + '〜' + dv.high + '</td><td class="what-col"></td></tr></tbody></table></div>' +
+      '<p class="hint" style="margin-top:6px">PoCで要確認のルールを確かめ、合格率が上がるほど、幅は狭くなります。</p></section>' +
+      '<div class="dev-grid"><div class="fbox kn"><h3>PoCで分かったこと</h3><ol>' + fd.known.map(t => '<li><span>' + esc(t) + '</span></li>').join('') + '</ol></div>' +
+      '<div class="fbox unk"><h3>まだ分からないこと（次に聞く・確かめる）</h3><ol>' + (fd.unknown.length ? fd.unknown.map(t => '<li><span>' + esc(t) + '</span></li>').join('') : '<li><span>なし</span></li>') + '</ol></div></div>';
+  }
+
+  // ---------------------------------------------------------------- 使い方
+  function renderHelp() {
+    const steps = [
+      ['30秒', '「1 手順の書き出し」：AIの下書きをメモと照らす', 'サンプルの下書きには間違いが3つ（数字180→200・メモ9行目の拾い漏れ・手順にない段階「経費」）。「読み込みの照合」に出るので、候補の文を直す・段階を選ぶ・「候補を足す」で片付けます。'],
+      ['20秒', '「3 過去案件」：取り込みと分け方', '雛形CSVをコピーし、Excelから貼って取り込めます。「わざと間違えた例を入れる」で、読めない行が理由つきで出るのを確かめられます。20件は「直す分14件・確かめる分6件」に分けてあります。'],
+      ['60秒', '「4 PoC検証」：直す分で原因を探して直す', '初期のルールでは確かめる分の合格は3/6件。直す分の外れを押して「ルール表で直す」：潮待ち 0.80→0.65、小規模 0.80→0.70、小さい工事の現場管理費率 14→18、桟橋補修の施工量 6→5。台風の案件は「比較から外す」。'],
+      ['20秒', '確かめる分で結果を見る', '直したあと、確かめる分は5/6件（1件は外れが残る）。直す分（参考）は12/13件。外れの残った1件は「まだ分からないこと」に入ります。'],
+      ['20秒', '「5 新しい工事」：原価案と内訳', '工種・数量・条件を入れると、工事内訳書の形で原価案が出ます。要確認のルールを使っている行に黄赤の印。'],
+      ['20秒', '「6 開発見積もり」', '確かめる分の合格率・要確認の数・読み込みの確認の数から判定。直したルールを「確定」にし、読み込みの確認が0件になると「進めてよい」になります。'],
+    ];
+    $('#panel-help').innerHTML = '<div class="lead"><h2>使い方（3分）</h2><p>「最初の状態に戻す」（いちばん下）から始めると、下の数字のとおりに動きます。</p></div>' +
+      '<ol class="help-steps">' + steps.map((s, i) => '<li><span class="hs-n">' + (i + 1) + '<br>' + s[0] + '</span><div class="hs-b"><b>' + s[1] + '</b>' + s[2] + '</div></li>').join('') + '</ol>' +
+      '<section class="card"><div class="card-h"><h3>このデモの考え方</h3></div><ul class="small" style="display:grid;gap:4px">' +
+      '<li>・金額はルール表（歩掛・単価・補正・諸経費）と計算だけで出します。AIはヒアリングメモからルールの候補を書き出す下書きだけで、金額や係数は決めません。</li>' +
+      '<li>・AIの下書きは、メモの行・数字・段階と機械で照らします。拾われていない行や数字の食い違いが残っている間は、開発に進めません。</li>' +
+      '<li>・過去案件は「直す分」と「確かめる分」に分け、合格率は確かめる分だけで出します（直した案件で当たるのは当たり前のため）。</li>' +
+      '<li>・外れた案件は「ルールのずれ」と「特殊事情」に分けます。特殊事情は比較から外し、本番では理由つきの手入力欄にします。</li>' +
+      '<li>・工事名・数量・実績原価・ヒアリングの内容はすべて架空、数字はすべて仮です。実在の積算基準の値ではありません。</li>' +
+      '<li>・入れた内容はこのブラウザの中にだけ残ります（外へは送りません）。</li></ul></section>';
+  }
+
+  const RENDER = {hear: renderHear, rules: renderRules, cases: renderCases, poc: renderPoc, est: renderEst, dev: renderDev, help: renderHelp};
+  function renderAll() { renderTabs(); Object.values(RENDER).forEach(f => f()); }
+  function renderCurrent() { renderTabs(); RENDER[S.tab](); }
+  function go(tab) { S.tab = tab; save(); renderCurrent(); window.scrollTo(0, 0); }
+  function gotoRule(key) {
+    S.tab = 'rules'; save(); renderCurrent();
+    const tr = document.querySelector('#panel-rules tr[data-key="' + CSS.escape(key) + '"]');
+    if (!tr) return;
+    tr.classList.add('hl');
+    tr.scrollIntoView({block: 'center'});
+    const inp = tr.querySelector('input.inp.num') || tr.querySelector('input.inp');
+    if (inp) inp.focus({preventScroll: true});
+    setTimeout(() => tr.classList.remove('hl'), 4000);
+  }
+  function gotoCand(id) {
+    S.hlCand = id; renderHear();
+    const el = $('#cand-' + CSS.escape(id));
+    if (el) { el.scrollIntoView({block: 'center'}); const i = el.querySelector('select.err, .c-rule-in'); if (i) i.focus({preventScroll: true}); }
+    setTimeout(() => { S.hlCand = ''; const e2 = $('#cand-' + CSS.escape(id)); if (e2) e2.classList.remove('flash'); }, 3000);
+  }
+  function doImport(mode) {
+    const ta = $('#impText');
+    S.impText = ta ? ta.value.slice(0, 500000) : '';
+    const res = MP.importCases(S.impText, S.m, {existing: mode === 'add' ? S.cases : []});
+    if (res.ok && res.cases.length) {
+      if (mode === 'add') S.cases = S.cases.concat(res.cases);
+      else { S.cases = res.cases; S.excluded = {}; S.sel = null; }
+    }
+    S.imp = Object.assign({mode, added: res.ok ? res.cases.length : 0}, res);
+    save(); renderCurrent();
+  }
+  const BAD_SAMPLE = [MP.CASE_COLS.join('\t'),
+    'H港 物揚場補修工事\t5\t海上\t護岸コンクリート打設\t80\t2,950,000\t\t',
+    'H港 物揚場補修工事\t5\t海上\t諸経費\t\t610,000\t\t',
+    'I港 防波堤工事\t13\t海上・潮待ち\t被覆ブロック据付\t120\t16,800,000\t\t',
+    'I港 防波堤工事\t13\t海上・潮待ち\t諸経費\t\t3,100,000\t\t',
+    'J漁港 航路工事\t8\t海上・高波\t浚渫（バックホウ）\t5000\t9,000,000\t\t',
+    'J漁港 航路工事\t8\t海上・高波\t諸経費\t\t1,800,000\t\t',
+    'K港 岸壁工事\t10\t\t鋼矢板打設\t六十\t5,200,000\t\t',
+    'L港 桟橋工事\t4\t海上・高波\t桟橋補修（断面修復）\t40\t2,300,000\t\t確かめる',
+    'L港 桟橋工事\t4\t海上・高波\t諸経費\t\t520,000\t\t'].join('\n');
+
+  // ---------------------------------------------------------------- 操作
+  document.addEventListener('click', e => {
+    const tb = e.target.closest('.tabs button');
+    if (tb) { go(tb.dataset.tab); return; }
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    const act = el.dataset.act;
+    if (act === 'exclude' || act === 'set-use') return; // change で扱う
+    if (act === 'goto') go(el.dataset.tab);
+    else if (act === 'set-status') {
+      setStatus(el.dataset.key, el.dataset.v); save();
+      if (S.tab === 'rules') { document.querySelectorAll('#panel-rules [data-act="set-status"][data-key="' + CSS.escape(el.dataset.key) + '"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === el.dataset.v))); refreshLive(); }
+      else renderCurrent();
+    } else if (act === 'hl-line') {
+      S.hlLine = Number(el.dataset.n); S.memoEdit = false; renderHear();
+      const li = $('#memo-l' + S.hlLine); if (li) li.scrollIntoView({block: 'nearest'});
+    } else if (act === 'memo-edit') {
+      if (S.memoEdit) { const ta = $('#memoText'); if (ta) S.memo = ta.value.slice(0, 8000); S.cands.forEach(c => { if (c.source > memoCount(S.memo)) { c.badSource = String(c.source); c.source = 0; } }); }
+      S.memoEdit = !S.memoEdit; save(); renderCurrent();
+    } else if (act === 'goto-rule') gotoRule(el.dataset.key);
+    else if (act === 'goto-cand') gotoCand(el.dataset.id);
+    else if (act === 'cand-add') {
+      const n = Number(el.dataset.n) || 0;
+      const line = MP.memoLines(S.memo)[n - 1] || '';
+      let k = S.cands.length + 1; while (S.cands.some(c => c.id === 'c' + k)) k++;
+      const c = {id: 'c' + k, stage: n ? MP.guessStage(line) : '調整', rule: n ? line.slice(0, 60) : '新しいルール', source: n, status: '要確認', who: '', ask: '', key: ''};
+      if (!n) c.badSource = '（選ぶ）';
+      S.cands.push(c);
+      S.statuses['proc.' + c.id] = {status: '要確認', who: '', ask: '', name: c.rule.slice(0, 24)};
+      save(); renderTabs(); gotoCand(c.id); toast('候補を足しました。文・段階・連動先を確かめてください');
+    } else if (act === 'cand-del') {
+      const c = S.cands.find(x => x.id === el.dataset.id);
+      if (c) { if (!c.key) delete S.statuses['proc.' + c.id]; S.cands = S.cands.filter(x => x !== c); save(); renderCurrent(); toast('候補を消しました'); }
+    } else if (act === 'line-ignore') { S.ignored[String(el.dataset.n)] = 'ルールにしない'; save(); renderCurrent(); }
+    else if (act === 'line-unignore') { delete S.ignored[String(el.dataset.n)]; save(); renderCurrent(); }
+    else if (act === 'copy-prompt') copyText(MP.buildPrompt(S.memo, S.m), $('#promptView'));
+    else if (act === 'sample-resp') { S.resp = window.MP_SAMPLE_RESPONSE; const ta = $('#respText'); if (ta) ta.value = S.resp; save(); }
+    else if (act === 'read-resp') {
+      const ta = $('#respText'); S.resp = ta ? ta.value.slice(0, 30000) : S.resp;
+      const d = MP.parseDraft(S.resp, S.m, memoCount(S.memo));
+      if (d.ok) {
+        S.cands = d.items; S.statuses = Object.assign(MP.statusesFromDraft(d.items)); S.ignored = {};
+        const au = audit();
+        S.aiMsg = {ok: true, text: 'ルール候補を' + d.items.length + '件読み込みました（要確認 ' + d.items.filter(c => c.status === '要確認').length + '件）。メモ' + au.total + '行のうち' + au.used + '行が使われ、確認が必要なものが' + au.issues.length + '件あります。', skipped: d.skipped};
+      } else S.aiMsg = {ok: false, text: d.msg, skipped: d.skipped};
+      save(); renderCurrent();
+    } else if (act === 'sel-case') {
+      S.sel = el.dataset.id; save(); renderPoc();
+      if (window.innerWidth <= 1080) { const dt = $('#detail'); if (dt && e.target.closest('.case-table, .case-cards')) dt.scrollIntoView({block: 'start'}); }
+    } else if (act === 'row-add') {
+      const r = MP.addRow(S.m, el.dataset.kind);
+      if (!r.ok) { toast(r.msg); return; }
+      save(); renderCurrent(); toast('行を足しました（数字は0か仮の値です）');
+    } else if (act === 'row-del') {
+      const kind = el.dataset.kind, id = el.dataset.id;
+      if (kind === 'case') {
+        S.cases = S.cases.filter(c => c.id !== id); delete S.excluded[id]; if (S.sel === id) S.sel = null;
+        save(); renderCurrent(); toast('案件を一覧から外しました'); return;
+      }
+      const r = MP.removeRow(S.m, kind, id, S.cases, S.est);
+      if (!r.ok) { toast(r.msg); return; }
+      const sk = kind === 'works' ? 'work.' + id : kind === 'corr' ? 'corr.' + id : '';
+      if (sk) { delete S.statuses[sk]; S.cands.forEach(c => { if (c.key === sk) { c.key = ''; c.badKey = sk; } }); }
+      save(); renderCurrent(); toast('行を消しました');
+    } else if (act === 'rules-csv') { $('#ioText').value = MP.masterToCsv(S.m, S.statuses); $('#ioMsg').innerHTML = '<span class="msg ok" style="display:block">CSVで書き出しました。Excelに貼るか、ファイルに保存できます。</span>'; }
+    else if (act === 'rules-csv-save') download('ルール表_仮.csv', MP.masterToCsv(S.m, S.statuses));
+    else if (act === 'export') {
+      $('#ioText').value = JSON.stringify({note: 'ルール表（仮の数字）', master: S.m, statuses: S.statuses}, null, 1);
+      $('#ioMsg').innerHTML = '<span class="msg ok" style="display:block">JSONで書き出しました。コピーして共有できます。</span>';
+    } else if (act === 'import') {
+      const r = MP.importMaster($('#ioText').value);
+      if (!r.ok) { $('#ioMsg').innerHTML = '<span class="msg err" style="display:block">' + esc(r.msg) + '</span>'; return; }
+      const lost = S.cases.filter(c => c.items.some(it => !MP.byId(r.m.works, it.w))).length;
+      if (lost) { $('#ioMsg').innerHTML = '<span class="msg err" style="display:block">読み込むと、過去案件' + lost + '件の工種がルール表からなくなります。工種をそろえてから読み込んでください。</span>'; return; }
+      S.m = r.m; if (r.statuses) S.statuses = Object.assign({}, S.statuses, r.statuses); S.est = MP.sanitizeEst(S.est, S.m); save(); renderCurrent();
+      $('#ioMsg').innerHTML = '<span class="msg ' + (r.errors.length ? 'warn' : 'ok') + '" style="display:block">読み込みました。' + (r.errors.length ? '使わなかった値：' + esc(r.errors.slice(0, 5).join('／')) : '') + '</span>';
+    } else if (act === 'reset-master') {
+      const lost = S.cases.filter(c => c.items.some(it => !MP.byId(DEF.works, it.w))).length;
+      if (lost) { toast('過去案件' + lost + '件が足した工種を使っているので戻せません'); return; }
+      S.m = MP.clone(DEF); S.est = MP.sanitizeEst(S.est, S.m); save(); renderCurrent(); toast('ルール表を最初の数字に戻しました');
+    } else if (act === 'tpl-copy') copyText(MP.templateCsv(S.m), $('#impText'));
+    else if (act === 'tpl-save') download('過去案件_雛形.csv', MP.templateCsv(S.m));
+    else if (act === 'imp-replace') doImport('replace');
+    else if (act === 'imp-add') doImport('add');
+    else if (act === 'imp-bad-sample') { S.impText = BAD_SAMPLE; const ta = $('#impText'); if (ta) ta.value = BAD_SAMPLE; toast('間違いを含む例を入れました。「今の案件に足す」で確かめられます'); }
+    else if (act === 'cases-csv') { const o = $('#casesOut'); o.hidden = false; o.value = MP.casesToCsv(S.cases, S.m); o.focus(); toast('CSVで書き出しました'); }
+    else if (act === 'cases-csv-save') download('過去案件.csv', MP.casesToCsv(S.cases, S.m));
+    else if (act === 'cases-sample') { S.cases = MP.clone(window.MP_CASES); S.excluded = {}; S.sel = null; S.imp = null; save(); renderCurrent(); toast('架空のサンプル20件に戻しました'); }
+    else if (act === 'auto-split') { S.cases = MP.autoSplit(S.cases); save(); renderCurrent(); toast('3件に1件を確かめる分にしました'); }
+    else if (act === 'est-add') { const w = S.m.works[0]; if (w) { S.est.items.push({w: w.id, q: w.q}); save(); renderCurrent(); } }
+    else if (act === 'est-del') { S.est.items.splice(Number(el.dataset.i), 1); save(); renderCurrent(); }
+    else if (act === 'est-sample') { S.est = MP.sanitizeEst(MP.clone(SAMPLE_EST), S.m); save(); renderCurrent(); }
+    else if (act === 'print') window.print();
+    else if (act === 'reset-ask') $('#resetConfirm').hidden = false;
+    else if (act === 'reset-cancel') $('#resetConfirm').hidden = true;
+    else if (act === 'reset-do') { try { localStorage.removeItem(KEY); } catch (er) { /* なし */ } S = fresh(); $('#resetConfirm').hidden = true; renderAll(); window.scrollTo(0, 0); toast('最初の状態に戻しました'); }
+  });
+
+  document.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.path) {
+      const r = MP.setField(S.m, t.dataset.path, t.value);
+      if (!r.ok) { t.classList.add('err'); toast(r.msg); const v0 = MP.getField(S.m, t.dataset.path); t.value = t.tagName === 'SELECT' ? v0 : (t.classList.contains('num') ? fmtIn(v0) : v0); setTimeout(() => t.classList.remove('err'), 1600); return; }
+      t.classList.remove('err');
+      save();
+      if (t.classList.contains('num')) {
+        const v = MP.getField(S.m, t.dataset.path);
+        t.value = fmtIn(v);
+        const td = t.closest('td');
+        const dv = defVal(t.dataset.path);
+        if (td) { const ch = dv !== undefined && Number(v) !== Number(dv); td.classList.toggle('chg', ch); const was = td.querySelector('.was'); if (was) was.hidden = !ch; }
+        refreshLive();
+      } else { renderCurrent(); }
+    } else if (t.dataset.cand) {
+      const c = S.cands.find(x => x.id === t.dataset.cand);
+      if (!c) return;
+      const f = t.dataset.f;
+      if (f === 'stage' && MP.STAGES.includes(t.value)) { c.stage = t.value; delete c.badStage; }
+      else if (f === 'rule') { const v = String(t.value).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 120); if (v) c.rule = v; else { toast('ルールの文が空です'); } }
+      else if (f === 'source') { const n = Number(t.value); if (n >= 1 && n <= memoCount(S.memo)) { c.source = n; delete c.badSource; } }
+      else if (f === 'key') setCandKey(c, t.value);
+      save(); renderCurrent();
+    } else if (t.id === 'tolInp') {
+      const v = Number(String(t.value).replace(/[^\d.]/g, ''));
+      if (v >= 1 && v <= 50) S.tol = v; else toast('1〜50の範囲で入れてください');
+      save(); renderPoc(); renderTabs();
+    } else if (t.id === 'targetInp') {
+      const v = Number(String(t.value).replace(/[^\d.]/g, ''));
+      if (v >= 10 && v <= 100) S.target = v; else toast('10〜100の範囲で入れてください');
+      save(); renderDev(); renderTabs();
+    } else if (t.dataset.act === 'exclude') {
+      if (t.checked) S.excluded[t.dataset.id] = S.excluded[t.dataset.id] || ''; else delete S.excluded[t.dataset.id];
+      S.sel = t.dataset.id; save(); renderPoc(); renderTabs();
+    } else if (t.dataset.act === 'set-use') {
+      const c = S.cases.find(x => x.id === t.dataset.id);
+      if (c) { c.set = t.value === 'verify' ? 'verify' : 'train'; save(); renderCurrent(); }
+    } else if (t.dataset.act === 'feat-on') {
+      S.feat[t.dataset.id] = Object.assign({}, S.feat[t.dataset.id], {on: t.checked}); save(); renderDev(); renderTabs();
+    } else if (t.dataset.featDays) {
+      const v = Number(String(t.value).replace(/[^\d.]/g, ''));
+      if (isFinite(v) && v >= 0 && v <= 200 && String(t.value).trim() !== '') S.feat[t.dataset.featDays] = Object.assign({}, S.feat[t.dataset.featDays], {days: v}); else toast('0〜200の範囲で入れてください');
+      save(); renderDev(); renderTabs();
+    } else if (t.dataset.est) {
+      const k = t.dataset.est;
+      if (k === 'name') { const v = String(t.value).trim().slice(0, 40); if (v && !MP.NAME_RE.test(v)) { toast('使えない文字があります（< > " など）'); t.value = S.est.name; return; } S.est.name = v; }
+      else if (k === 'month') S.est.month = Number(t.value) || 1;
+      else if (k === 'cond') { const set = new Set(S.est.conds); if (t.checked) set.add(t.value); else set.delete(t.value); S.est.conds = Array.from(set); }
+      else if (k === 'w') { const it = S.est.items[Number(t.dataset.i)]; if (it && MP.byId(S.m.works, t.value)) it.w = t.value; }
+      else if (k === 'q') { const v = Number(String(t.value).replace(/[,，\s]/g, '')); const it = S.est.items[Number(t.dataset.i)]; if (it && isFinite(v) && v >= 0 && v <= 1e7) it.q = v; else toast('0以上の数字を入れてください'); }
+      save(); renderCurrent();
+    }
+  });
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.ask) {
+      const k = t.dataset.key;
+      S.statuses[k] = Object.assign({status: '要確認', who: '', ask: ''}, S.statuses[k]);
+      S.statuses[k][t.dataset.ask] = t.value.slice(0, t.dataset.ask === 'who' ? 60 : 200);
+      save();
+    } else if (t.id === 'memoText') { S.memo = t.value.slice(0, 8000); save(); }
+    else if (t.id === 'respText') { S.resp = t.value.slice(0, 30000); save(); }
+    else if (t.id === 'impText') { S.impText = t.value.slice(0, 500000); }
+    else if (t.dataset.actInput === 'excl-reason') { S.excluded[t.dataset.id] = t.value.slice(0, 100); save(); }
+  });
+  $('.tabs').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const bs = [...document.querySelectorAll('.tabs button')];
+    const i = bs.findIndex(b => b.dataset.tab === S.tab);
+    const n = bs[(i + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length];
+    go(n.dataset.tab); n.focus();
+  });
+  let wasNarrow = window.innerWidth <= 760;
+  window.addEventListener('resize', () => { const n = window.innerWidth <= 760; if (n !== wasNarrow) { wasNarrow = n; if (S.tab === 'poc') renderPoc(); } });
+
+  renderAll();
+  window.MP_APP = {state: () => S, poc, audit, dev};
+})();
+
+</script>
+</body>
+</html>
